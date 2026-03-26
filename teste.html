@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        img {
+            position: relative;
+        }
+    </style>
+</head>
+<body id="body">
+    <img src="C:\Users\anton\OneDrive\Documentos\vs code\player.png" id="playerimage">
+    <script>
+        let player = document.getElementById("playerimage")
+        let body = document.getElementById("body");
+        let xaxis = 0;
+        let yaxis = 0;
+        body.addEventListener("keydown", function (event) {
+            if (event.key == "d") {
+                debugger;
+                xaxis += 10;
+                player.style.left = xaxis + 'px';
+            }
+            if (event.key == "a") {
+                debugger;
+                xaxis -= 10;
+                player.style.left = xaxis + 'px';
+            }
+            if (event.key == "w") {
+                debugger;
+                yaxis -= 10;
+                player.style.top = yaxis + 'px';
+            }
+            if (event.key == "s") {
+                debugger;
+                yaxis += 10;
+                player.style.top = yaxis + 'px';
+            }
+        });
+    </script>
+</body>
+</html>

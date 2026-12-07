@@ -20,8 +20,6 @@ This is a personal project to learn front-end game development in the browser. T
 
 Open `teste.html` in a web browser and press W, A, S and D.
 
-Note: the image in `teste.html` points to a local Windows path, so the player image may not load from this repository. The image file `player.png` is included in the repository.
-
 ## Project Status
 
 Early stage. The base structure and mechanics are being developed.

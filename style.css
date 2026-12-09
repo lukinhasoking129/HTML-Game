@@ -1,0 +1,24 @@
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #16171a;
+}
+
+#game,
+#ui {
+  position: fixed;
+  inset: 0;
+}
+
+#ui {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f1ffd4;
+  font-family: system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  pointer-events: none;
+}

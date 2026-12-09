@@ -1,0 +1,48 @@
+import { createRng } from '../core/rng.js';
+import { createPool } from '../core/pool.js';
+import { SpatialGrid } from '../core/grid.js';
+import { HERO } from '../data/balance.js';
+import { createPlayer, updatePlayer } from './player.js';
+import { spawnEnemy, updateEnemies } from './enemies.js';
+import { updateSpawner } from './spawner.js';
+
+export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1 } } = {}) {
+  const heroStats = { ...HERO, damageMul: 1, areaMul: 1 };
+  return {
+    rng: createRng(seed),
+    time: 0,
+    spawnAcc: 0,
+    player: createPlayer(heroStats),
+    enemies: createPool(() => ({}), 450),
+    gems: createPool(() => ({}), 1200),
+    effects: [],
+    events: [],
+    grid: new SpatialGrid(64),
+    view,
+    stats: { kills: 0, damageByWeapon: {} },
+    inventory: { weapons: { clawSwipe: 1 }, passives: {} },
+    heroStats,
+    ichor: 0,
+    pendingLevelUps: 0,
+    level: 1,
+    xp: 0,
+    state: 'playing',
+  };
+}
+
+export function stepWorld(world, dt, move) {
+  if (world.state !== 'playing') return;
+  updatePlayer(world, dt, move);
+  updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));
+  world.grid.clear();
+  for (const e of world.enemies.items) world.grid.insert(e);
+  updateEnemies(world, dt);
+  // Task 5: updateWeapons(world, dt); updateContact(world, dt);
+  // Task 6: updateGems(world, dt);
+  for (let i = world.effects.length - 1; i >= 0; i--) {
+    const fx = world.effects[i];
+    fx.t += dt;
+    if (fx.t >= fx.life) world.effects.splice(i, 1);
+  }
+  world.time += dt;
+}

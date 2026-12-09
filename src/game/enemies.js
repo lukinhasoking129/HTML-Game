@@ -1,0 +1,104 @@
+import { ENEMIES, hpScale } from '../data/enemies.js';
+import { visibleRect } from '../core/camera.js';
+import { spawnPoint } from './spawner.js';
+
+const SEP_MAX = 60; // max separation speed per enemy, in units/s
+const WAVE_AMP = 0.6; // sideways bend of the 'wave' movement, relative to the direction to the hero
+const KNOCK_DECAY = 8; // knockback fades with exp(-8 * dt)
+const RESPAWN_FACTOR = 1.5; // enemies beyond this many diagonals of the view are moved back
+
+const neighbours = []; // reused buffer for grid queries
+
+// `elite` is accepted for the planned elite variant; it has no effect yet.
+export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
+  const e = world.enemies.spawn();
+  if (e === null) return null;
+  const def = ENEMIES[type];
+  const hp = def.hp * hpScale(world.time / 60);
+  e.type = type;
+  e.x = x;
+  e.y = y;
+  e.vx = 0;
+  e.vy = 0;
+  e.kx = 0;
+  e.ky = 0;
+  e.hp = hp;
+  e.maxHp = hp;
+  e.radius = def.radius;
+  e.flash = 0;
+  e.contactCd = 0;
+  e.facing = 1;
+  e.phase = world.rng.range(0, 2 * Math.PI);
+  return e;
+}
+
+export function updateEnemies(world, dt) {
+  const p = world.player;
+  const rect = visibleRect({ x: p.x, y: p.y }, world.view.w, world.view.h, world.view.zoom);
+  const diag = Math.hypot(rect.x1 - rect.x0, rect.y1 - rect.y0);
+  const farDist = RESPAWN_FACTOR * diag;
+  const knockDecay = Math.exp(-KNOCK_DECAY * dt);
+
+  for (const e of world.enemies.items) {
+    const def = ENEMIES[e.type];
+
+    // Direction to the hero; zero when on top of it, so no NaN.
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const dist = Math.hypot(dx, dy);
+    let dirX = 0;
+    let dirY = 0;
+    if (dist >= 1e-6) {
+      dirX = dx / dist;
+      dirY = dy / dist;
+    }
+    if (dx !== 0) e.facing = dx > 0 ? 1 : -1;
+
+    if (def.move === 'wave') {
+      const s = Math.sin(world.time * 4 + e.phase) * WAVE_AMP;
+      // perp = (-dir.y, dir.x)
+      const nx = dirX - dirY * s;
+      const ny = dirY + dirX * s;
+      const len = Math.hypot(nx, ny);
+      if (len >= 1e-6) {
+        dirX = nx / len;
+        dirY = ny / len;
+      }
+    }
+
+    // Light separation from overlapping neighbours, capped at SEP_MAX.
+    let sepX = 0;
+    let sepY = 0;
+    neighbours.length = 0;
+    world.grid.query(e.x, e.y, e.radius, neighbours);
+    for (const o of neighbours) {
+      if (o === e) continue;
+      const ox = e.x - o.x;
+      const oy = e.y - o.y;
+      const d = Math.hypot(ox, oy);
+      const sum = e.radius + o.radius;
+      // Coincident centres: push along a fixed direction taken from the phase.
+      const ux = d >= 1e-6 ? ox / d : Math.cos(e.phase);
+      const uy = d >= 1e-6 ? oy / d : Math.sin(e.phase);
+      const overlap = (sum - d) / sum;
+      sepX += ux * overlap;
+      sepY += uy * overlap;
+    }
+    const sepLen = Math.hypot(sepX, sepY);
+    const sepK = SEP_MAX / Math.max(1, sepLen);
+
+    e.vx = dirX * def.speed + e.kx + sepX * sepK;
+    e.vy = dirY * def.speed + e.ky + sepY * sepK;
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    e.kx *= knockDecay;
+    e.ky *= knockDecay;
+    e.flash = Math.max(0, e.flash - dt);
+
+    if (Math.hypot(e.x - p.x, e.y - p.y) > farDist) {
+      const pt = spawnPoint(rect, world.rng);
+      e.x = pt.x;
+      e.y = pt.y;
+    }
+  }
+}

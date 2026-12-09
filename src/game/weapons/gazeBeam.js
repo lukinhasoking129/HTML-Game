@@ -19,13 +19,14 @@ export function fireGazeBeam(world, lv, mods) {
   aims.length = 0;
   world.grid.query(ox, oy, length, aims);
   const targets = aims
-    .filter((e) => dist(e) <= length)
+    .filter((e) => e.hp > 0 && dist(e) <= length) // killed earlier this step: still in the grid
     .sort((a, b) => dist(a) - dist(b))
     .slice(0, lv.beams);
   if (targets.length === 0) return false;
 
   const struck = new Set(); // an enemy takes at most one hit per shot
   for (const target of targets) {
+    if (target.hp <= 0) continue; // killed by an earlier beam in this same shot
     const dx = target.x - ox;
     const dy = target.y - oy;
     const d = Math.hypot(dx, dy);
@@ -39,7 +40,7 @@ export function fireGazeBeam(world, lv, mods) {
     cands.length = 0;
     world.grid.query((ox + x2) / 2, (oy + y2) / 2, length / 2 + width, cands);
     for (const e of cands) {
-      if (struck.has(e)) continue;
+      if (e.hp <= 0 || struck.has(e)) continue;
       if (!segmentHitsCircle(ox, oy, x2, y2, width / 2, e.x, e.y, e.radius)) continue;
       struck.add(e);
       applyDamage(world, e, amount, 'gazeBeam');

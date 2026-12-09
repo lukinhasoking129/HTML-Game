@@ -4,6 +4,8 @@ import { createWorld } from '../src/game/world.js';
 import { spawnEnemy } from '../src/game/enemies.js';
 import { updateWeapons } from '../src/game/weapons/index.js';
 import { applyDamage, updateContact } from '../src/game/combat.js';
+import { fireGazeBeam } from '../src/game/weapons/gazeBeam.js';
+import { WEAPONS } from '../src/data/weapons.js';
 
 const DT = 1 / 60;
 
@@ -89,4 +91,20 @@ test('Gaze Beam with no target does not fire and its timer stays at the cooldown
   runWeapons(world, 200);
   assert.equal(world.effects.length, 0);
   assert.equal(world.weaponTimers.gazeBeam, 1.4);
+});
+
+test('beam ignores enemies killed earlier in the same step', () => {
+  const world = createWorld({ seed: 1 });
+  const dead = spawnEnemy(world, 'crawler', 100, 0);
+  const live = spawnEnemy(world, 'crawler', 0, 100);
+  refreshGrid(world);
+  // Killed by the claw earlier this step: released from the pool but still in the grid.
+  applyDamage(world, dead, 50, 'clawSwipe');
+  assert.equal(dead.hp, 0);
+  fireGazeBeam(world, WEAPONS.gazeBeam.levels[0], { damageMul: 1, areaMul: 1 });
+  const fx = world.effects.find((f) => f.kind === 'beam');
+  assert.ok(fx, 'beam fired');
+  assert.ok(Math.abs(fx.x2) < 1 && fx.y2 > 0, `beam pointed at (${fx.x2}, ${fx.y2}), not at the live enemy`);
+  assert.equal(live.hp, 0);
+  assert.equal(world.stats.damageByWeapon.gazeBeam, 10);
 });

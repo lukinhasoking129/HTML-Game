@@ -1,5 +1,6 @@
 // Level-up screen: one card per option from rollCards. Keys 1-3, Left/Right to move focus, Enter or click to pick.
 import { make, button } from './dom.js';
+import { cardIconSrc } from './labels.js';
 
 const DIGIT_INDEX = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 };
 const SETTLE_MS = 200; // ignore input this long after the cards appear, so a fast double-click cannot pick the next roll
@@ -24,7 +25,13 @@ export function mount(root, { cards, onPick }) {
     b.append(make('span', 'ag-card-key', String(i + 1)));
     const tag = tagFor(card);
     if (tag) b.append(make('span', 'ag-tag', tag));
-    b.append(make('span', 'ag-card-name', card.name), make('span', 'ag-card-text', card.text));
+    const icon = make('img', 'ag-card-icon');
+    icon.src = cardIconSrc(card);
+    icon.alt = card.name;
+    icon.width = 64;
+    icon.height = 64;
+    icon.draggable = false;
+    b.append(icon, make('span', 'ag-card-name', card.name), make('span', 'ag-card-text', card.text));
     return b;
   });
 

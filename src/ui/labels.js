@@ -1,0 +1,29 @@
+// Text and icon lookups for the UI: chest toast, HUD slot row, card icons. Pure logic: no DOM.
+import { ITEMS } from '../data/items.js';
+
+const HUD_SLOTS_PER_KIND = 4;
+
+// Two lines: the item the chest granted, then the ichor it added.
+export function chestToastText(card) {
+  const head = card.kind === 'heal' || card.kind === 'ichor' ? card.name : `${card.name} LV ${card.to}`;
+  return [`CHEST · ${head}`, `+${ITEMS.chest.ichor} ICHOR`];
+}
+
+// 4 weapon slots, then 4 passive slots. Owned items in insertion order; empty slots are null.
+export function hudSlots(inventory) {
+  const owned = (table, kind) => Object.entries(table)
+    .filter(([, level]) => level > 0)
+    .slice(0, HUD_SLOTS_PER_KIND)
+    .map(([id, level]) => ({ id, level, kind }));
+  const weapons = owned(inventory.weapons, 'weapon');
+  const passives = owned(inventory.passives, 'passive');
+  const pad = (list) => [...list, ...Array(HUD_SLOTS_PER_KIND - list.length).fill(null)];
+  return [...pad(weapons), ...pad(passives)];
+}
+
+// Heal and ichor cards have no icon of their own; they use the pickup art.
+export function cardIconSrc(card) {
+  if (card.kind === 'heal') return 'assets/item-heal.svg';
+  if (card.kind === 'ichor') return 'assets/item-ichor.svg';
+  return `assets/icons/${card.id}.svg`;
+}

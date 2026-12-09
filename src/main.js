@@ -11,6 +11,7 @@ import { MAX_ALIVE } from './data/waves.js';
 import { make } from './ui/dom.js';
 import * as title from './ui/title.js';
 import * as hud from './ui/hud.js';
+import { chestToastText } from './ui/labels.js';
 import * as cards from './ui/cards.js';
 import * as pause from './ui/pause.js';
 import * as gameover from './ui/gameover.js';
@@ -168,6 +169,7 @@ startLoop({
     const t0 = performance.now();
     if ((window.devicePixelRatio || 1) !== dpr) resize(); // browser zoom or a monitor change without a resize event
     drawFrame(ctx, world, cam, world.view, cache, world.player.animT);
+    for (const ev of world.events) if (ev.type === 'chest') hud.toast(chestToastText(ev.card));
     world.events.length = 0;
     if (HUD_MODES.has(mode)) hud.update(world);
     perf.work += performance.now() - t0;

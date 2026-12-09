@@ -48,6 +48,8 @@ body {
   box-sizing: border-box;
   background: var(--ag-veil);
   pointer-events: auto;
+  overflow-y: auto; /* short screens: scroll instead of cutting cards off */
+  justify-content: safe center;
 }
 
 /* Title: a free 200px band in the middle keeps the hero (at the window centre) unveiled. */
@@ -222,6 +224,14 @@ body {
   text-transform: uppercase;
 }
 
+.ag-card-icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
 .ag-card-name {
   margin-top: 8px;
   font-family: var(--ag-title);
@@ -245,6 +255,23 @@ body {
   .ag-cards {
     flex-direction: column;
     align-items: center;
+    gap: 12px;
+  }
+
+  /* Compact cards so three fit a phone screen: icon on the left, text on the right. */
+  .ag-card {
+    width: min(340px, 100%);
+    min-height: 0;
+    padding: 40px 14px 14px 82px;
+    gap: 6px;
+  }
+
+  .ag-card-icon {
+    position: absolute;
+    left: 14px;
+    top: 40px;
+    width: 54px;
+    height: 54px;
   }
 }
 
@@ -285,6 +312,119 @@ body {
 
 .ag-kills {
   right: 20px;
+}
+
+.ag-ichor {
+  position: absolute;
+  top: 52px;
+  right: 20px;
+  font-family: var(--ag-title);
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--ag-glow);
+  text-shadow: 3px 3px 0 var(--ag-ink);
+}
+
+/* Weapon and passive slots, bottom left above the HP box: 4 weapons on the top row, 4 passives below. */
+.ag-slots {
+  position: absolute;
+  left: 20px;
+  bottom: 76px; /* clears the HP box (bottom 20 px, ~44 px tall) */
+  display: grid;
+  grid-template-columns: repeat(4, 40px);
+  gap: 6px;
+}
+
+.ag-slot {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--ag-trim);
+  background: var(--ag-veil);
+}
+
+.ag-slot.empty {
+  border-style: dashed;
+  border-color: rgba(7, 128, 149, 0.35);
+  background: transparent;
+}
+
+.ag-slot img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.ag-slot-lv {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-family: var(--ag-title);
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--ag-bone);
+  text-shadow: 1px 1px 0 var(--ag-ink);
+}
+
+/* Chest toast, under the timer. Hidden until .on is added. */
+.ag-toast {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+  font-family: var(--ag-title);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-shadow: 2px 2px 0 var(--ag-ink);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.ag-toast.on {
+  opacity: 1;
+}
+
+.ag-toast-line {
+  font-size: 18px;
+}
+
+.ag-toast-line + .ag-toast-line {
+  font-size: 15px;
+  color: var(--ag-glow);
+}
+
+@media (max-width: 700px) {
+  .ag-toast {
+    top: 88px; /* below ICHOR, which sits under KILLS on narrow screens */
+  }
+
+  .ag-slots {
+    grid-template-columns: repeat(4, 30px);
+    gap: 4px;
+  }
+
+  .ag-slot {
+    width: 30px;
+    height: 30px;
+  }
+
+  .ag-slot img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .ag-slot-lv {
+    font-size: 9px;
+  }
 }
 
 .ag-timer {

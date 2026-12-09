@@ -99,3 +99,35 @@ test('Vein Pools with no foe on screen: updateWeapons keeps the timer parked at 
   updateWeapons(world, 1);
   assert.equal(world.weaponTimers.veinPools, cooldown);
 });
+
+test('Blood Nova level 5: a foe standing on the hero takes 2 hits (60), the second at least 0.3 s after the first', () => {
+  const world = createWorld();
+  const e = place(world, 0, 0);
+  rebuildGrid(world);
+  fireBloodNova(world, WEAPONS.bloodNova.levels[4], mods);
+  const hitTimes = [];
+  let last = e.hp;
+  let now = 0;
+  for (let i = 0; i < 90; i++) {
+    now += DT;
+    updateNovas(world, DT);
+    if (e.hp < last) {
+      hitTimes.push(now);
+      last = e.hp;
+    }
+  }
+  assert.equal(1e6 - e.hp, 60);
+  assert.equal(hitTimes.length, 2);
+  assert.ok(hitTimes[1] - hitTimes[0] >= 0.3 - 1e-9);
+});
+
+test('Vein Pools level 2 with three foes on screen: two pools, at two different foes', () => {
+  const world = createWorld();
+  place(world, 100, 0);
+  place(world, 0, 100);
+  place(world, -100, 0);
+  assert.equal(fireVeinPools(world, WEAPONS.veinPools.levels[1], mods), true);
+  assert.equal(world.pools.count, 2);
+  const [a, b] = world.pools.items;
+  assert.ok(a.x !== b.x || a.y !== b.y);
+});

@@ -1,9 +1,12 @@
-// Runs each owned weapon on its own timer.
+// Runs each owned weapon: timed ones (FIRE) on their own timer, continuous ones (TICK) every step.
 import { WEAPONS, WEAPON_ORDER } from '../../data/weapons.js';
 import { fireClawSwipe } from './clawSwipe.js';
 import { fireGazeBeam } from './gazeBeam.js';
+import { fireTentacleLash } from './tentacleLash.js';
+import { tickBoneOrbit } from './boneOrbit.js';
 
-const FIRE = { clawSwipe: fireClawSwipe, gazeBeam: fireGazeBeam };
+const FIRE = { clawSwipe: fireClawSwipe, gazeBeam: fireGazeBeam, tentacleLash: fireTentacleLash };
+const TICK = { boneOrbit: tickBoneOrbit };
 
 // A timer starts at 0, so the first shot lands one cooldown in.
 export function updateWeapons(world, dt) {
@@ -12,6 +15,10 @@ export function updateWeapons(world, dt) {
     const level = world.inventory.weapons[id] ?? 0;
     if (level < 1) continue;
     const lv = WEAPONS[id].levels[Math.min(level, 5) - 1];
+    if (TICK[id]) {
+      TICK[id](world, lv, mods, dt);
+      continue;
+    }
     let t = (world.weaponTimers[id] ?? 0) + dt;
     if (t >= lv.cooldown) {
       // A weapon with nothing to hit parks its timer at the cooldown until it can fire.

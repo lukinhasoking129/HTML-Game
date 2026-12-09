@@ -27,6 +27,7 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.radius = def.radius;
   e.flash = 0;
   e.contactCd = 0;
+  e.orbitHitAt = -Infinity;
   e.facing = 1;
   e.phase = world.rng.range(0, 2 * Math.PI);
   return e;

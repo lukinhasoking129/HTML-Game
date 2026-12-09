@@ -28,6 +28,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     stats: { kills: 0, damageByWeapon: {} },
     inventory: { weapons: { clawSwipe: 1 }, passives: {} },
     weaponTimers: {},
+    orbit: { angle: 0, cycleT: 0, active: true, shards: [] }, // Bone Orbit state
     heroStats,
     ichor: 0,
     pendingLevelUps: 0,

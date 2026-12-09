@@ -84,7 +84,7 @@ test('with 4 passives owned, no newPassive is offered', () => {
 
 test('with all weapons and passives at level 5, only heal and ichor are offered', () => {
   const world = createWorld({ seed: 1 });
-  world.inventory.weapons = { clawSwipe: 5, gazeBeam: 5 };
+  world.inventory.weapons = { clawSwipe: 5, gazeBeam: 5, boneOrbit: 5, tentacleLash: 5 };
   world.inventory.passives = { thickHide: 5, quickTendrils: 5, abyssalPull: 5, sharpBone: 5, manyEyes: 5, hunger: 5 };
   const cards = rollCards(world);
   assert.deepEqual(cards.map((c) => c.kind), ['heal', 'ichor']);

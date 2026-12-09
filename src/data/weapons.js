@@ -75,4 +75,4 @@ export const WEAPONS = {
 };
 
 // Each new weapon joins WEAPON_ORDER in the task that creates its module, so cards never offer one without code.
-export const WEAPON_ORDER = ['clawSwipe', 'gazeBeam'];
+export const WEAPON_ORDER = ['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash'];

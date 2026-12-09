@@ -1,5 +1,6 @@
 // Bone Orbit: shards circle the hero on a cycle of active and off time, cutting the foes they touch.
 import { applyDamage } from '../combat.js';
+import { awayFrom } from '../geom.js';
 
 const hits = []; // reused buffer for grid queries
 
@@ -30,13 +31,8 @@ export function tickBoneOrbit(world, lv, mods, dt) {
       if (e.hp <= 0) continue; // killed earlier this step: still in the grid
       if (world.time - e.orbitHitAt < lv.hitCooldown) continue;
       e.orbitHitAt = world.time;
-      const dx = e.x - p.x;
-      const dy = e.y - p.y;
-      const d = Math.hypot(dx, dy);
-      // Push away from the hero; if they overlap exactly, push along the facing.
-      const ux = d >= 1e-6 ? dx / d : p.facing;
-      const uy = d >= 1e-6 ? dy / d : 0;
-      applyDamage(world, e, amount, 'boneOrbit', ux * lv.knockback, uy * lv.knockback);
+      const u = awayFrom(p.x, p.y, e.x, e.y, p.facing); // push away from the hero
+      applyDamage(world, e, amount, 'boneOrbit', u.x * lv.knockback, u.y * lv.knockback);
     }
   }
 }

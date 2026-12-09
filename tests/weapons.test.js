@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { WEAPONS, WEAPON_ORDER } from '../src/data/weapons.js';
 import { inArc, segmentHitsCircle } from '../src/game/geom.js';
 
-test('WEAPON_ORDER lists the four weapons so far', () => {
-  assert.deepEqual(WEAPON_ORDER, ['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash']);
+test('WEAPON_ORDER lists the six weapons so far', () => {
+  assert.deepEqual(WEAPON_ORDER, ['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash', 'bloodNova', 'veinPools']);
 });
 
 test('Claw Swipe levels 1 to 5 match the sheet', () => {

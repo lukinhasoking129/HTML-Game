@@ -15,6 +15,15 @@ export function inArc(ox, oy, dirX, dirY, arcRad, range, x, y, r) {
   return ang <= arcRad / 2 + margin;
 }
 
+// Unit direction from (ox, oy) toward (x, y); the facing when they overlap exactly, so no NaN.
+export function awayFrom(ox, oy, x, y, facing) {
+  const dx = x - ox;
+  const dy = y - oy;
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-6) return { x: facing, y: 0 };
+  return { x: dx / d, y: dy / d };
+}
+
 // True if circle (cx, cy, r) is within halfWidth + r of the segment (x1,y1)-(x2,y2).
 export function segmentHitsCircle(x1, y1, x2, y2, halfWidth, cx, cy, r) {
   const vx = x2 - x1;

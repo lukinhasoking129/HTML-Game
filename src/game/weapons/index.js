@@ -4,8 +4,16 @@ import { fireClawSwipe } from './clawSwipe.js';
 import { fireGazeBeam } from './gazeBeam.js';
 import { fireTentacleLash } from './tentacleLash.js';
 import { tickBoneOrbit } from './boneOrbit.js';
+import { fireBloodNova, updateNovas } from './bloodNova.js';
+import { fireVeinPools, updatePools } from './veinPools.js';
 
-const FIRE = { clawSwipe: fireClawSwipe, gazeBeam: fireGazeBeam, tentacleLash: fireTentacleLash };
+const FIRE = {
+  clawSwipe: fireClawSwipe,
+  gazeBeam: fireGazeBeam,
+  tentacleLash: fireTentacleLash,
+  bloodNova: fireBloodNova,
+  veinPools: fireVeinPools,
+};
 const TICK = { boneOrbit: tickBoneOrbit };
 
 // A timer starts at 0, so the first shot lands one cooldown in.
@@ -27,4 +35,7 @@ export function updateWeapons(world, dt) {
     }
     world.weaponTimers[id] = t;
   }
+  // Nova rings and pools age every step, outside the timers above.
+  updateNovas(world, dt);
+  updatePools(world, dt);
 }

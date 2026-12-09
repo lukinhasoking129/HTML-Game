@@ -21,8 +21,8 @@ function rebuildGrid(world) {
   for (const e of world.enemies.items) world.grid.insert(e);
 }
 
-test('WEAPON_ORDER lists the four weapons, in order', () => {
-  assert.deepEqual(WEAPON_ORDER, ['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash']);
+test('WEAPON_ORDER lists the six weapons, in order', () => {
+  assert.deepEqual(WEAPON_ORDER, ['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash', 'bloodNova', 'veinPools']);
 });
 
 test('Bone Orbit level 1: two shards 80 from the hero, 180 apart', () => {

@@ -29,6 +29,8 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     inventory: { weapons: { clawSwipe: 1 }, passives: {} },
     weaponTimers: {},
     orbit: { angle: 0, cycleT: 0, active: true, shards: [] }, // Bone Orbit state
+    novas: [], // Blood Nova rings
+    pools: createPool(() => ({}), 32), // Vein Pools
     heroStats,
     ichor: 0,
     pendingLevelUps: 0,

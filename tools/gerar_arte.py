@@ -4,7 +4,7 @@
 import math, random, sys
 from pathlib import Path
 
-# uso: gerar_arte.py [pasta]  -> heroi (hero.svg, hero-blink.svg), inimigos e chao (padrao: assets/)
+# uso: gerar_arte.py [pasta]  -> heroi (hero.svg, hero-blink.svg), inimigos, chao e cristais gem-*.svg (padrao: assets/)
 #      gerar_arte.py --conceitos <pasta>  -> so os conceitos de heroi hero-a/b/c.svg, hero-b1/b2/b3.svg
 #                                            e o heroi escolhido hero-vigia.svg + hero-vigia-piscando.svg
 ARGS = sys.argv[1:]
@@ -338,6 +338,79 @@ def brute(k, d, T=ROXO, seed=37):
             [A.lasca([(112, 99), (122, 106), (127, 114)], 0.45)])
     A.grupo([(tremer(tentaculo([(100, 36), (113, 52), (118, 72), (112, 92), (108, 100)], [28, 26, 24, 24, 20], 8), 0.6, r), T['base'], 1)])
     return A
+
+
+# ---------------------------------------------------------------- cristais de XP (spec 6.3)
+# Lasca de cristal: poligono torto de cantos vivos, contorno preto de recorte (no minimo 1 px no jogo, mesmo passando
+# dos 2,7%: peca minuscula) e 3 facetas chapadas SEM linha preta entre elas (o preto engoliria a peca):
+# claro nos lados virados para a luz (cima-esquerda), escuro nos virados para baixo-direita, base no resto.
+GEMA_OSSO = dict(dest=OSSO, base='#c7cc9b', somb='#949968')   # sombra do osso puxada para o amarelo (L 199 / 148)
+GEMA_AGUA = dict(dest='#a8f0e2', base='#3fc4c0', somb='#078095')  # verde-agua do olho do heroi (L 224 / 167 / 104)
+LUZ_GEMA = (-0.6, -0.8)
+
+
+def facetas(p, c, T):
+    """p: contorno da lasca; c: o ponto de dentro onde as facetas se encontram. Cada triangulo (c, p[i], p[i+1])
+    pega o tom pela normal do lado; triangulos seguidos do mesmo tom viram um leque so (sem emenda)."""
+    s = 1 if area(p) > 0 else -1
+    n = len(p)
+    tons = []
+    for i in range(n):
+        (x1, y1), (x2, y2) = p[i], p[(i + 1) % n]
+        L = math.hypot(x2 - x1, y2 - y1)
+        luz = (s * (y2 - y1) * LUZ_GEMA[0] - s * (x2 - x1) * LUZ_GEMA[1]) / L
+        tons.append('dest' if luz > 0.3 else 'somb' if luz < -0.3 else None)
+    i0 = next(i for i in range(n) if tons[i] != tons[i - 1])   # comeca numa troca de tom: nenhum leque da a volta
+    leques, cor, pts = [], None, []
+    for j in range(n + 1):
+        i = (i0 + j) % n
+        if j == n or tons[i] != cor:
+            if cor:
+                leques.append((T[cor], [c] + pts + [p[i]]))
+            cor, pts = tons[i], []
+        pts.append(p[i])
+    return leques
+
+
+def cristal(k, d, T, seed, lascas, brilho=None):
+    """lascas: (contorno, centro das facetas), da de tras para a da frente; cada uma tem o proprio contorno,
+    entao a da frente corta a de tras com o preto (le como 2 pontas).
+    brilho: (cor, linha, largura em px no jogo), um risco fino no lado claro da lasca da frente (nunca um ponto:
+    ponto claro dentro de contorno preto vira olho)."""
+    A = Arte(seed, k, d)
+    for i, (p, c) in enumerate(lascas):
+        p = tremer(p, 1.0, A.rnd)
+        Ti = T[i] if isinstance(T, list) else T   # uma lista da um tom por lasca
+        det = facetas(p, c, Ti)
+        if brilho and i == len(lascas) - 1:
+            cor, linha, px = brilho
+            det.append((cor, membro(linha, [0] + [px * CONTORNO_MIN / k] * (len(linha) - 2) + [0])))
+        A.grupo([(p, Ti['base'], 1)], det)
+    return A
+
+
+def gema_p(k, d, T=GEMA_AGUA, seed=101):
+    """valor 1: lasca simples de 5 lados, a ponta de cima tomba um pouco para a direita. Verde-agua claro, nunca o
+    vinho do crawler: no jogo o vinho lia como resto de inimigo, nao como premio."""
+    return cristal(k, d, T, seed, [([(56, 0), (80, 36), (48, 100), (22, 60), (30, 22)], (54, 50))])
+
+
+def gema_m(k, d, T=GEMA_OSSO, seed=103):
+    """valor 5: o losango da pequena, mais alto e com o ombro direito lascado (um lado a mais); a faceta de osso e so
+    a de cima-esquerda, o resto e sombra do osso (toda clara, roubaria a atencao do olho do heroi).
+    Lados quase verticais dos dois lados viram um grao/semente: o mais largo fica no alto, como na pequena."""
+    return cristal(k, d, T, seed, [([(52, 0), (72, 18), (86, 36), (48, 108), (20, 62), (28, 22)], (50, 46))])
+
+
+def gema_g(k, d, T=None, seed=107):
+    """valor 20: 2 pontas - a lasca principal, alta e torta, e uma menor de tras apontando para cima-esquerda,
+    bem mais baixa (com as duas pontas na mesma altura a silhueta vira um coracao). A de tras nos tons do heroi,
+    a da frente no verde-agua com um risco de osso: toda escura, a mais valiosa sumia no chao.
+    (HEROI e definido mais abaixo.)"""
+    T = T or [HEROI, GEMA_AGUA]
+    tras = ([(-6, 26), (28, 48), (40, 88), (24, 96), (2, 62)], (18, 62))
+    frente = ([(60, 0), (84, 26), (90, 52), (72, 102), (40, 112), (32, 70), (40, 24)], (64, 56))
+    return cristal(k, d, T, seed, [tras, frente], brilho=(OSSO, [(56, 10), (46, 30), (42, 54)], 1.0))
 
 
 def chao(seed=5, L=256, n=20, dmin=44):
@@ -828,3 +901,6 @@ if __name__ == '__main__':
         gerar(flyer, 60, 'enemy-flyer.svg')
         gerar(brute, 180, 'enemy-brute.svg')
         chao()
+        gerar(gema_p, 27, 'gem-small.svg')    # cristais de XP: 0,27 / 0,33 / 0,42 do heroi (1,5x a spec original)
+        gerar(gema_m, 33, 'gem-medium.svg')
+        gerar(gema_g, 42, 'gem-large.svg')

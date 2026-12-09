@@ -13,20 +13,62 @@ const EDGE_DEFAULT = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\mse
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Runs inside the page (serialized with toString): starts a run and plays it with invincibility.
+// Runs inside the page (serialized with toString): plays a run with the game's loop frozen,
+// then draws one frame by hand so the picture is exactly the chosen moment.
 async function playGame() {
+  for (let i = 0; i < 50 && !document.querySelector('.ag-btn-big'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100)); // title screen still mounting
+  }
   document.querySelector('.ag-btn-big').click();
+  window.requestAnimationFrame = () => 0; // freeze the game's own loop
+  await new Promise((resolve) => setTimeout(resolve, 150)); // let its last pending frame run
   const W = await import('/src/game/world.js');
   const L = await import('/src/game/levelup.js');
+  const hud = await import('/src/ui/hud.js');
+  const { drawFrame } = await import('/src/render/draw.js');
+  const { loadSprites, createSpriteCache } = await import('/src/render/sprites.js');
+  const { createCamera } = await import('/src/core/camera.js');
   const g = window.__game;
   g.invincible = true;
-  for (let f = 0; f < 2700; f++) {
-    if (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
-    W.stepWorld(g, 1 / 60, { x: Math.cos(f / 120), y: Math.sin(f / 120) });
-  }
-  while (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
+  let f = 0;
+  // Card 0 by default; Gaze Beam is not in the starting kit, so take its card when offered.
+  const pick = (cards) => cards.find((c) => c.id === 'gazeBeam') ?? cards[0];
+  const tick = () => {
+    if (g.state === 'levelup') L.applyCard(g, pick(L.rollCards(g, 3)));
+    W.stepWorld(g, 1 / 60, { x: Math.cos(f / 240), y: Math.sin(f / 240) });
+    f++;
+  };
+  const beamNow = () => g.effects.some((fx) => fx.kind === 'beam' && fx.t <= 1 / 60);
+  const ready = () => g.state === 'playing' && beamNow() && g.gems.count >= 8;
+  for (let i = 0; i < 6000; i++) tick(); // 100 s of game time
+  let extraSteps = 0;
+  while (!ready() && extraSteps < 900) { tick(); extraSteps++; }
+  while (g.state === 'levelup') L.applyCard(g, pick(L.rollCards(g, 3)));
   g.invincible = false;
-  return { time: g.time, level: g.level, enemies: g.enemies.count, mode: window.__ui.mode };
+  g.player.hp = Math.round(g.heroStats.maxHp * 0.72); // a full bar looks fake
+  const names = [
+    'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute',
+    'floor', 'gem-small', 'gem-medium', 'gem-large',
+  ];
+  const cache = createSpriteCache(await loadSprites(names), window.devicePixelRatio || 1);
+  const cam = createCamera();
+  cam.x = g.player.x;
+  cam.y = g.player.y;
+  drawFrame(document.getElementById('game').getContext('2d'), g, cam, g.view, cache, g.time);
+  hud.update(g);
+  const types = {};
+  for (const e of g.enemies.items) types[e.type] = (types[e.type] ?? 0) + 1;
+  return {
+    time: g.time,
+    level: g.level,
+    enemies: g.enemies.count,
+    gems: g.gems.count,
+    beam: beamNow(),
+    types,
+    mode: window.__ui.mode,
+    extraSteps,
+    capped: !ready(),
+  };
 }
 
 async function portInUse() {
@@ -138,7 +180,6 @@ async function capture(url, outPath, session) {
     const text = evaluated.exceptionDetails.exception?.description ?? evaluated.exceptionDetails.text;
     throw new Error(`game script failed: ${text}`);
   }
-  await sleep(800);
   const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
   const target = path.resolve(outPath);
   fs.mkdirSync(path.dirname(target), { recursive: true });

@@ -5,12 +5,14 @@ import { heroPose } from './pose.js';
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
 const actors = []; // reused each frame
-const blink = { next: -1, until: -1 };
+const blink = { next: -1, until: -1, last: 0 };
 
 const randomGap = () => 3 + Math.random() * 2;
 
 // Blink for 120 ms every 3 to 5 s. Render-only state, so it lives here and not in the world.
 function heroBlinking(t) {
+  if (t < blink.last) blink.next = blink.until = -1; // a new run or the title restarted animT
+  blink.last = t;
   if (blink.next < 0) blink.next = t + randomGap();
   if (t >= blink.next) {
     blink.until = t + 0.12;

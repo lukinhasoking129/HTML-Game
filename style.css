@@ -1,3 +1,15 @@
+:root {
+  --ag-title: "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif;
+  --ag-text: "Segoe UI", system-ui, sans-serif;
+  --ag-bone: #f1ffd4;
+  --ag-glow: #3fc4c0;
+  --ag-wine: #b0213a;
+  --ag-panel: #0d315a;
+  --ag-ink: #010101;
+  --ag-trim: #078095;
+  --ag-veil: rgba(10, 27, 44, 0.84);
+}
+
 html,
 body {
   margin: 0;
@@ -11,14 +23,275 @@ body {
   inset: 0;
 }
 
+/* The UI root never catches clicks; only the layers that need them turn pointer events on. */
 #ui {
+  color: var(--ag-bone);
+  font-family: var(--ag-text);
+  pointer-events: none;
+}
+
+.ag-hud,
+.ag-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.ag-layer {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #f1ffd4;
-  font-family: system-ui, sans-serif;
+  gap: 24px;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--ag-veil);
+  pointer-events: auto;
+}
+
+.ag-h1 {
+  margin: 0;
+  font-family: var(--ag-title);
+  font-size: clamp(44px, 9vw, 120px);
   font-weight: 900;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--ag-ink);
+  text-align: center;
+}
+
+.ag-h1.ag-lose {
+  color: var(--ag-wine);
+}
+
+.ag-h2 {
+  margin: 0;
+  font-family: var(--ag-title);
+  font-size: clamp(32px, 5vw, 64px);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--ag-ink);
+}
+
+.ag-tagline {
+  margin: 0;
+  color: var(--ag-glow);
+  font-size: clamp(16px, 2.4vw, 24px);
+  font-weight: 600;
+}
+
+.ag-hint {
+  margin: 0;
+  opacity: 0.7;
+  font-size: 14px;
+  letter-spacing: 0.05em;
+}
+
+.ag-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ag-btn {
+  min-width: 240px;
+  padding: 12px 28px;
+  background: var(--ag-panel);
+  color: var(--ag-bone);
+  border: 3px solid var(--ag-ink);
+  box-shadow: inset 0 0 0 1px var(--ag-trim);
+  font-family: var(--ag-title);
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.08s, border-color 0.08s;
+}
+
+.ag-btn:hover,
+.ag-btn:focus-visible {
+  border-color: var(--ag-glow);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.ag-btn:focus {
+  outline: none;
+}
+
+.ag-btn-big {
+  min-width: 300px;
+  padding: 16px 40px;
+  font-size: 28px;
+}
+
+.ag-panel {
+  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 32px;
+  box-sizing: border-box;
+  background: var(--ag-panel);
+  border: 3px solid var(--ag-ink);
+  box-shadow: inset 0 0 0 1px var(--ag-trim);
+}
+
+.ag-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+  font-family: var(--ag-title);
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ag-row span:last-child {
+  color: var(--ag-glow);
+}
+
+.ag-cards {
+  display: flex;
+  gap: 20px;
+}
+
+.ag-card {
+  position: relative;
+  width: 220px;
+  min-width: 0;
+  min-height: 260px;
+  padding: 44px 16px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+}
+
+.ag-card-key {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  font-family: var(--ag-title);
+  font-size: 20px;
+  color: var(--ag-glow);
+  text-shadow: 2px 2px 0 var(--ag-ink);
+}
+
+.ag-tag {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 2px 8px;
+  background: var(--ag-glow);
+  color: #0a1b2c;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ag-card-name {
+  margin-top: 8px;
+  font-family: var(--ag-title);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0 var(--ag-ink);
+}
+
+.ag-card-text {
+  font-family: var(--ag-text);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.4;
+}
+
+@media (max-width: 700px) {
+  .ag-cards {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+
+/* HUD: pointer-events stay off so the game underneath keeps every click. */
+.ag-hud {
   pointer-events: none;
+}
+
+.ag-xp {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: var(--ag-ink);
+}
+
+.ag-xp-fill {
+  height: 100%;
+  width: 0;
+  background: var(--ag-glow);
+}
+
+.ag-lv,
+.ag-kills {
+  position: absolute;
+  top: 20px;
+  font-family: var(--ag-title);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-shadow: 3px 3px 0 var(--ag-ink);
+}
+
+.ag-lv {
+  left: 20px;
+}
+
+.ag-kills {
+  right: 20px;
+}
+
+.ag-timer {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--ag-title);
+  font-size: 28px;
+  font-weight: 900;
+  text-shadow: 3px 3px 0 var(--ag-ink);
+}
+
+.ag-hp {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--ag-title);
+  font-size: 18px;
+  font-weight: 900;
+  text-shadow: 2px 2px 0 var(--ag-ink);
+}
+
+.ag-hp-track {
+  width: 160px;
+  height: 12px;
+  background: var(--ag-ink);
+}
+
+.ag-hp-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--ag-wine);
 }

@@ -7,6 +7,7 @@ import { updateDirector } from '../src/game/spawner.js';
 import { splitXp } from '../src/game/pickups.js';
 import { visibleRect } from '../src/core/camera.js';
 import { ENEMIES, ELITE, hpScale } from '../src/data/enemies.js';
+import { MAX_ALIVE } from '../src/data/waves.js';
 
 const DT = 1 / 60;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -126,4 +127,18 @@ test('with 440 alive, the 2:00 wave makes only 10 and nothing breaks', () => {
   assert.doesNotThrow(() => updateDirector(world, spawn));
   assert.equal(made.length, 10);
   assert.equal(world.enemies.count, 450);
+});
+
+test('a full enemy pool keeps nextEliteAt until a slot frees, then the elite is born', () => {
+  const world = createWorld({ seed: 8 });
+  for (let i = 0; i < MAX_ALIVE; i++) spawnEnemy(world, 'crawler', 0, 0);
+  const { made, spawn } = makeSpawn(world);
+  world.time = 90;
+  updateDirector(world, spawn);
+  assert.equal(made.length, 0);
+  assert.equal(world.nextEliteAt, 90);
+  world.enemies.release(world.enemies.items[0]);
+  updateDirector(world, spawn);
+  assert.equal(made.filter((e) => e.elite).length, 1);
+  assert.equal(world.nextEliteAt, 180);
 });

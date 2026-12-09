@@ -16,7 +16,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Claw Swipe** slashes in an arc where you face
   - **Gaze Beam** fires a piercing beam from the eye at the nearest foe
   - **Bone Orbit** keeps bone shards circling you
-  - **Tentacle Lash** whips the foes in front of you
+  - **Tentacle Lash** whips the foes on both sides of you
   - **Blood Nova** bursts a ring of blood that pushes foes away
   - **Vein Pools** opens pools of corrupt blood under foes that keep hurting them
   - Up to 4 weapons and 4 passives per run
@@ -37,7 +37,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 
 - Fixed-step loop with a frame cap
 - Spatial hash grid for collisions
-- Swap-remove object pools (450 enemies, 1200 gems)
+- Swap-remove object pools (450 enemies, 1200 gems, 200 pickups, 200 enemy shots, 32 vein pools)
 - Seeded RNG (mulberry32), so a run can be repeated with `?seed=N`
 - Pure game logic tested in Node with `node:test`; the DOM and canvas stay out of it
 - Headless balance simulator: bots play full 8-minute runs in Node (`tools/sim.js`), and balance tests pin the level curve and the time to the first level-up
@@ -92,7 +92,7 @@ style.css             screen and HUD styles
 src/
   main.js             entry point: loop, screens, sprite loading
   core/               engine basics: camera, input, loop, grid, object pool, seeded RNG
-  data/               balance and content tables: weapons, passives, enemies, waves
+  data/               balance and content tables: weapons, passives, enemies, items, waves
   game/               game rules: world step, player, enemies, combat, pickups, level-up
   game/weapons/       one module per weapon
   render/             drawing, sprite cache, hero pose

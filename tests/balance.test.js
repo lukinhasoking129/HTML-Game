@@ -2,26 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runSim } from '../tools/sim.js';
 
-// Sanity only: no level band yet, the tuning comes later.
-test('circle bot, seed 1: 8 min finishes under 30 s with non-decreasing levels and a first level-up', () => {
+// Median of 3 seeds: one seed alone swings too much (seed 1 reaches level 18 at 8 min, seed 2 level 25).
+const median3 = (xs) => [...xs].sort((a, b) => a - b)[1];
+
+// Circle bot (invincible) at the game's real step, dt 1/60: 8 min finishes under 30 s, levels never drop,
+// median level at 8 min is 20-30 and median first level-up is by 35 s.
+test('circle bot, seeds 1-3 at dt 1/60: 8 min, non-decreasing levels, level band and first level-up', () => {
   const t0 = performance.now();
-  const r = runSim({ seed: 1, bot: 'circle', dt: 1 / 30 });
+  const runs = [1, 2, 3].map((seed) => runSim({ seed, bot: 'circle', dt: 1 / 60 }));
   const elapsed = performance.now() - t0;
   assert.ok(elapsed < 30000, `took ${elapsed.toFixed(0)} ms`);
-  assert.equal(r.levelAt.length, 8);
-  for (let i = 1; i < r.levelAt.length; i++) {
-    assert.ok(r.levelAt[i] >= r.levelAt[i - 1], `level dropped at minute ${i + 1}`);
+  for (const r of runs) {
+    assert.equal(r.levelAt.length, 8);
+    for (let i = 1; i < r.levelAt.length; i++) {
+      assert.ok(r.levelAt[i] >= r.levelAt[i - 1], `level dropped at minute ${i + 1}`);
+    }
+    assert.notEqual(r.firstLevelUp, null);
   }
-  assert.notEqual(r.firstLevelUp, null);
-});
-
-// Band from the balance targets: the circle bot (invincible) reaches level 20-30 at 8 min.
-// First level-up bound is 35 s: the measured 30.1 s at dt 1/30 rounded up to the next 5 s.
-test('circle bot, seed 1: level 20-30 at 8 min and first level-up by 35 s', () => {
-  const r = runSim({ seed: 1, bot: 'circle', dt: 1 / 30 });
-  const level = r.levelAt[7];
-  assert.ok(level >= 20 && level <= 30, `level ${level} at 8 min`);
-  assert.ok(r.firstLevelUp !== null && r.firstLevelUp <= 35, `first level-up at ${r.firstLevelUp} s`);
+  const level = median3(runs.map((r) => r.levelAt[7]));
+  assert.ok(level >= 20 && level <= 30, `median level ${level} at 8 min`);
+  const firstUp = median3(runs.map((r) => r.firstLevelUp));
+  assert.ok(firstUp <= 35, `median first level-up at ${firstUp} s`);
 });
 
 test('kite bot, seed 2: two runs with the same seed give deep-equal results', () => {

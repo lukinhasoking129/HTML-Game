@@ -1,4 +1,4 @@
-// In-run HUD: XP bar, level, timer, kills and hero HP. Pointer events pass through it.
+// In-run HUD: XP bar, level, timer, kills, hero HP, weapon and passive slots, Ichor counter and chest toast. Pointer events pass through it.
 import { xpToNext } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/passives.js';

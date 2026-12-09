@@ -41,8 +41,8 @@ export function updateDirector(world, spawn) {
     const rect = visibleRect({ x: world.player.x, y: world.player.y }, world.view.w, world.view.h, world.view.zoom);
     const type = pickEnemyType(world.time / 60, world.rng, SPAWNABLE);
     const { x, y } = spawnPoint(rect, world.rng);
-    spawn(type, x, y, { elite: true });
-    world.nextEliteAt = (Math.floor(world.time / ELITE.every) + 1) * ELITE.every;
+    // A full pool returns null: keep nextEliteAt so the elite is retried on the next step.
+    if (spawn(type, x, y, { elite: true })) world.nextEliteAt = (Math.floor(world.time / ELITE.every) + 1) * ELITE.every;
   }
   while (world.waveIndex < SPECIAL_WAVES.length && SPECIAL_WAVES[world.waveIndex].at <= world.time) {
     for (const group of SPECIAL_WAVES[world.waveIndex].groups) spawnGroup(world, group, spawn);

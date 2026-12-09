@@ -130,6 +130,16 @@ test('spitter out of range holds shotT at every - windup, windup false', () => {
   assert.equal(world.shots.count, 0);
 });
 
+test('firing a shot pushes a shot event at the spitter', () => {
+  const world = createWorld();
+  const e = spawnEnemy(world, 'spitter', 250, 0);
+  fireShot(world, e);
+  const ev = world.events.find((ev) => ev.type === 'shot');
+  assert.ok(ev, 'no shot event');
+  assert.equal(ev.x, e.x);
+  assert.equal(ev.y, e.y);
+});
+
 test('spitter in range shows windup before it fires', () => {
   const world = createWorld();
   const { every, windup } = ENEMIES.spitter.shot;

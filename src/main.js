@@ -43,6 +43,7 @@ let world = createWorld({
 let dpr = 1;
 let sprites = null; // loaded below
 let cache = null; // created after the sprites load
+let pendingChestToast = null; // kept while a level-up screen covers the HUD; the last chest wins
 
 // Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
 function resize() {
@@ -106,7 +107,7 @@ function toTitle() {
   show('title');
 }
 
-// Stress: no spawner, the hero cannot die, and the pool is filled around the hero.
+// Stress: no spawner, the hero cannot die, and the pool is filled around the hero with Spitters and elites too.
 function stress(w) {
   w.spawning = false;
   w.invincible = true;
@@ -114,13 +115,14 @@ function stress(w) {
     const a = w.rng.range(0, 2 * Math.PI);
     const d = w.rng.range(200, 900);
     const k = i % 10;
-    const type = k < 6 ? 'crawler' : k < 9 ? 'flyer' : 'brute';
-    spawnEnemy(w, type, w.player.x + Math.cos(a) * d, w.player.y + Math.sin(a) * d);
+    const type = k < 5 ? 'crawler' : k < 8 ? 'flyer' : k === 8 ? 'spitter' : 'brute';
+    spawnEnemy(w, type, w.player.x + Math.cos(a) * d, w.player.y + Math.sin(a) * d, { elite: i < 2 });
   }
 }
 
 function startRun() {
   world = createWorld({ seed: fixedSeed ?? ((Date.now() % 2147483647) || 1), view: world.view });
+  pendingChestToast = null;
   if (stressOn) stress(world);
   console.info('Abyss Gazer seed', world.seed);
   cam.x = world.player.x;
@@ -169,8 +171,12 @@ startLoop({
     const t0 = performance.now();
     if ((window.devicePixelRatio || 1) !== dpr) resize(); // browser zoom or a monitor change without a resize event
     drawFrame(ctx, world, cam, world.view, cache, world.player.animT);
-    for (const ev of world.events) if (ev.type === 'chest') hud.toast(chestToastText(ev.card));
+    for (const ev of world.events) if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
     world.events.length = 0;
+    if (mode === 'run' && pendingChestToast !== null) {
+      hud.toast(pendingChestToast);
+      pendingChestToast = null;
+    }
     if (HUD_MODES.has(mode)) hud.update(world);
     perf.work += performance.now() - t0;
     perf.frames++;

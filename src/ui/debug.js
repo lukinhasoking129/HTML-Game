@@ -1,4 +1,4 @@
-// Debug panel, shown only with ?debug=1: FPS, live counts and three cheats. Mounted once; it stays up in every mode.
+// Debug panel, shown only with ?debug=1: FPS, live counts and five cheat buttons. Mounted once; it stays up in every mode.
 import { xpToNext } from '../data/balance.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { SPAWNABLE } from '../data/waves.js';

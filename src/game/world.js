@@ -2,6 +2,7 @@ import { createRng } from '../core/rng.js';
 import { createPool } from '../core/pool.js';
 import { SpatialGrid } from '../core/grid.js';
 import { HERO } from '../data/balance.js';
+import { ELITE } from '../data/enemies.js';
 import { computeStats } from '../data/passives.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
@@ -20,7 +21,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     rng: createRng(seed),
     time: 0,
     spawnAcc: 0,
-    nextEliteAt: 90, // seconds; the director puts an elite here, then every ELITE.every
+    nextEliteAt: ELITE.every, // seconds; the director puts an elite here, then every ELITE.every
     waveIndex: 0, // next SPECIAL_WAVES entry
     player: createPlayer(heroStats),
     enemies: createPool(() => ({}), MAX_ALIVE),

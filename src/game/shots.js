@@ -22,6 +22,7 @@ export function fireShot(world, e) {
   shot.damage = e.damage;
   shot.t = 0;
   shot.life = life;
+  world.events.push({ type: 'shot', x: e.x, y: e.y });
   return shot;
 }
 

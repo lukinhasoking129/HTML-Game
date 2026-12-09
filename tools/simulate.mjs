@@ -8,7 +8,7 @@ const opt = (name) => {
   return i === -1 ? undefined : args[i + 1];
 };
 const bot = opt('--bot') ?? 'circle';
-const seeds = (opt('--seeds') ?? '1').split(',').map(Number);
+const rawSeeds = (opt('--seeds') ?? '1').split(',');
 const mortal = args.includes('--mortal');
 
 if (!BOTS[bot]) {
@@ -16,22 +16,29 @@ if (!BOTS[bot]) {
   process.exit(1);
 }
 
+const badSeed = rawSeeds.find((s) => !/^\d+$/.test(s));
+if (badSeed !== undefined) {
+  console.error(`invalid --seeds "${badSeed}": use integers like 1,2,3`);
+  process.exit(1);
+}
+const seeds = rawSeeds.map(Number);
+
 const fmtSec = (s) => (s === null ? '-' : `${s.toFixed(1)} s`);
 
 for (const seed of seeds) {
   const r = runSim({ seed, bot, mortal, minutes: 8, dt: 1 / 60 });
-  const mode = mortal ? 'mortal' : 'invencivel';
+  const mode = mortal ? 'mortal' : 'invincible';
   const minutes = r.levelAt.map((_, i) => i + 1);
   console.log(`\n### seed ${seed} | bot ${bot} | ${mode}\n`);
-  console.log(`| Minuto | ${minutes.join(' | ')} |`);
+  console.log(`| Minute | ${minutes.join(' | ')} |`);
   console.log(`|---|${minutes.map(() => '---').join('|')}|`);
-  console.log(`| Nivel | ${r.levelAt.join(' | ')} |`);
-  console.log(`\n| Primeiro nivel | Morreu em | Abates |`);
+  console.log(`| Level | ${r.levelAt.join(' | ')} |`);
+  console.log(`\n| First level-up | Died at | Kills |`);
   console.log(`|---|---|---|`);
   console.log(`| ${fmtSec(r.firstLevelUp)} | ${fmtSec(r.diedAt)} | ${r.kills} |`);
   const dmg = Object.entries(r.damageByWeapon).sort((a, b) => b[1] - a[1]);
   if (dmg.length) {
-    console.log(`\n| Arma | Dano |`);
+    console.log(`\n| Weapon | Damage |`);
     console.log(`|---|---|`);
     for (const [id, amount] of dmg) console.log(`| ${id} | ${Math.round(amount)} |`);
   }

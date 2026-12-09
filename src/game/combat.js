@@ -1,0 +1,39 @@
+// Damage, death and contact damage. Pure logic: no DOM, no canvas.
+import { ENEMIES } from '../data/enemies.js';
+import { CONTACT_COOLDOWN } from '../data/balance.js';
+import { damagePlayer } from './player.js';
+
+// Deals up to `amount` damage to `enemy` (never more than its remaining hp) and pushes it.
+// kx/ky is the raw push; the enemy's knockbackResist scales it here.
+export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
+  if (enemy.hp <= 0) return 0; // already dead, still listed in the grid until the next step
+  const dealt = Math.min(amount, enemy.hp);
+  enemy.hp -= dealt;
+  enemy.flash = 0.08;
+  const k = 1 - ENEMIES[enemy.type].knockbackResist;
+  enemy.kx += kx * k;
+  enemy.ky += ky * k;
+  world.stats.damageByWeapon[weaponId] = (world.stats.damageByWeapon[weaponId] ?? 0) + dealt;
+  world.events.push({ type: 'hit', x: enemy.x, y: enemy.y, amount: dealt, weaponId });
+  if (enemy.hp <= 0) {
+    enemy.hp = 0;
+    world.stats.kills++;
+    // Task 6: dropXp(world, enemy.x, enemy.y, ENEMIES[enemy.type].xp);
+    world.events.push({ type: 'kill', x: enemy.x, y: enemy.y, enemyType: enemy.type });
+    world.enemies.release(enemy);
+  }
+  return dealt;
+}
+
+// Each enemy touching the hero hurts it once per CONTACT_COOLDOWN.
+export function updateContact(world, dt) {
+  const p = world.player;
+  for (const e of world.enemies.items) {
+    e.contactCd = Math.max(0, e.contactCd - dt);
+    if (e.contactCd > 0) continue;
+    if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius) {
+      damagePlayer(world, ENEMIES[e.type].damage);
+      e.contactCd = CONTACT_COOLDOWN;
+    }
+  }
+}

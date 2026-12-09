@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorld } from '../src/game/world.js';
+import { spawnEnemy } from '../src/game/enemies.js';
+import { updateWeapons } from '../src/game/weapons/index.js';
+import { applyDamage, updateContact } from '../src/game/combat.js';
+
+const DT = 1 / 60;
+
+// Mirrors what stepWorld does before the combat systems run.
+function refreshGrid(world) {
+  world.grid.clear();
+  for (const e of world.enemies.items) world.grid.insert(e);
+}
+
+function runWeapons(world, steps) {
+  for (let i = 0; i < steps; i++) {
+    refreshGrid(world);
+    updateWeapons(world, DT);
+  }
+}
+
+test('Claw N1: crawler at (40,0) dies on the first swing, at 1.0 s', () => {
+  const world = createWorld({ seed: 1 });
+  world.inventory.weapons = { clawSwipe: 1 };
+  spawnEnemy(world, 'crawler', 40, 0);
+  runWeapons(world, 59);
+  assert.equal(world.stats.kills, 0);
+  runWeapons(world, 4);
+  assert.equal(world.stats.kills, 1);
+  assert.equal(world.stats.damageByWeapon.clawSwipe, 10);
+  assert.equal(world.enemies.count, 0);
+});
+
+test('Claw N1: crawler behind the hero at (-40,0) does not die', () => {
+  const world = createWorld({ seed: 1 });
+  world.inventory.weapons = { clawSwipe: 1 };
+  spawnEnemy(world, 'crawler', -40, 0);
+  runWeapons(world, 63);
+  assert.equal(world.stats.kills, 0);
+});
+
+test('Claw N3 with back swing: crawler at (-40,0) dies', () => {
+  const world = createWorld({ seed: 1 });
+  world.inventory.weapons = { clawSwipe: 3 };
+  spawnEnemy(world, 'crawler', -40, 0);
+  runWeapons(world, 63);
+  assert.equal(world.stats.kills, 1);
+});
+
+test('brute pushed with 160 takes 20% of the push (brute resists 0.8)', () => {
+  const world = createWorld({ seed: 1 });
+  const b = spawnEnemy(world, 'brute', 100, 0);
+  applyDamage(world, b, 1, 'clawSwipe', 160, 0);
+  assert.ok(Math.abs(b.kx - 32) < 1e-9, `kx was ${b.kx}`);
+});
+
+test('applyDamage on a dead enemy does nothing', () => {
+  const world = createWorld({ seed: 1 });
+  const e = spawnEnemy(world, 'crawler', 100, 0);
+  applyDamage(world, e, 50, 'clawSwipe');
+  applyDamage(world, e, 50, 'clawSwipe');
+  assert.equal(world.stats.kills, 1);
+  assert.equal(world.stats.damageByWeapon.clawSwipe, 10);
+});
+
+test('contact: crawler touching for 0.9 s hits twice (10 total), not every frame', () => {
+  const world = createWorld({ seed: 1 });
+  spawnEnemy(world, 'crawler', 0, 0);
+  for (let i = 0; i < 54; i++) updateContact(world, DT);
+  assert.equal(world.player.hp, 100 - 10);
+});
+
+test('Gaze Beam N1: two enemies in a line both take damage', () => {
+  const world = createWorld({ seed: 1 });
+  world.inventory.weapons = { gazeBeam: 1 };
+  spawnEnemy(world, 'crawler', 100, 0);
+  spawnEnemy(world, 'crawler', 200, 0);
+  runWeapons(world, 83);
+  assert.equal(world.stats.kills, 0);
+  runWeapons(world, 4);
+  assert.equal(world.stats.kills, 2);
+  assert.equal(world.stats.damageByWeapon.gazeBeam, 20);
+});
+
+test('Gaze Beam with no target does not fire and its timer stays at the cooldown', () => {
+  const world = createWorld({ seed: 1 });
+  world.inventory.weapons = { gazeBeam: 1 };
+  runWeapons(world, 200);
+  assert.equal(world.effects.length, 0);
+  assert.equal(world.weaponTimers.gazeBeam, 1.4);
+});

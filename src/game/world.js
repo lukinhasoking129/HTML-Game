@@ -5,6 +5,8 @@ import { HERO } from '../data/balance.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
 import { updateSpawner } from './spawner.js';
+import { updateWeapons } from './weapons/index.js';
+import { updateContact } from './combat.js';
 
 export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1 } } = {}) {
   const heroStats = { ...HERO, damageMul: 1, areaMul: 1 };
@@ -21,6 +23,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1 } } =
     view,
     stats: { kills: 0, damageByWeapon: {} },
     inventory: { weapons: { clawSwipe: 1 }, passives: {} },
+    weaponTimers: {},
     heroStats,
     ichor: 0,
     pendingLevelUps: 0,
@@ -37,7 +40,8 @@ export function stepWorld(world, dt, move) {
   world.grid.clear();
   for (const e of world.enemies.items) world.grid.insert(e);
   updateEnemies(world, dt);
-  // Task 5: updateWeapons(world, dt); updateContact(world, dt);
+  updateWeapons(world, dt);
+  updateContact(world, dt);
   // Task 6: updateGems(world, dt);
   for (let i = world.effects.length - 1; i >= 0; i--) {
     const fx = world.effects[i];

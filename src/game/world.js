@@ -9,15 +9,17 @@ import { updateSpawner } from './spawner.js';
 import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
 import { updateGems } from './pickups.js';
+import { MAX_ALIVE } from '../data/waves.js';
 
 export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 } } = {}) {
   const heroStats = computeStats(HERO, {});
   return {
+    seed,
     rng: createRng(seed),
     time: 0,
     spawnAcc: 0,
     player: createPlayer(heroStats),
-    enemies: createPool(() => ({}), 450),
+    enemies: createPool(() => ({}), MAX_ALIVE),
     gems: createPool(() => ({}), 1200),
     effects: [],
     events: [],

@@ -5,6 +5,14 @@ import { addXp, rollCards, applyCard } from '../src/game/levelup.js';
 import { computeStats } from '../src/data/passives.js';
 import { HERO } from '../src/data/balance.js';
 
+test('applyCard with no pending level-up changes nothing', () => {
+  const world = createWorld({ seed: 1 });
+  applyCard(world, { kind: 'weaponUp', id: 'clawSwipe', from: 1, to: 2 });
+  assert.equal(world.pendingLevelUps, 0);
+  assert.equal(world.inventory.weapons.clawSwipe, 1);
+  assert.equal(world.state, 'playing');
+});
+
 test('addXp(4) at level 1 gives no level', () => {
   const world = createWorld({ seed: 1 });
   assert.equal(addXp(world, 4), 0);

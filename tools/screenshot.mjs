@@ -1,5 +1,5 @@
-// Screenshot of a running game: starts headless Edge, plays 45 s of game time through the
-// game's own modules, and saves a PNG. Usage: node tools/screenshot.mjs <url> <out.png>
+// Screenshot of a running game: starts headless Edge, plays 100 s of game time through the
+// game's own modules, and saves a PNG. Usage: node tools/screenshot.mjs <url> <out.png> [dpr]
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,7 +15,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Runs inside the page (serialized with toString): plays a run with the game's loop frozen,
 // then draws one frame by hand so the picture is exactly the chosen moment.
-async function playGame() {
+async function playGame(dpr) {
   for (let i = 0; i < 50 && !document.querySelector('.ag-btn-big'); i++) {
     await new Promise((resolve) => setTimeout(resolve, 100)); // title screen still mounting
   }
@@ -45,16 +45,17 @@ async function playGame() {
   while (!ready() && extraSteps < 900) { tick(); extraSteps++; }
   while (g.state === 'levelup') L.applyCard(g, pick(L.rollCards(g, 3)));
   g.invincible = false;
-  g.player.hp = Math.round(g.heroStats.maxHp * 0.72); // a full bar looks fake
+  g.player.hp = Math.round(g.heroStats.maxHp * 0.72); // show some damage taken
   const names = [
     'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute',
     'floor', 'gem-small', 'gem-medium', 'gem-large',
   ];
-  const cache = createSpriteCache(await loadSprites(names), window.devicePixelRatio || 1);
+  g.view.dpr = dpr;
+  const cache = createSpriteCache(await loadSprites(names), dpr);
   const cam = createCamera();
   cam.x = g.player.x;
   cam.y = g.player.y;
-  drawFrame(document.getElementById('game').getContext('2d'), g, cam, g.view, cache, g.time);
+  drawFrame(document.getElementById('game').getContext('2d'), g, cam, g.view, cache, g.player.animT);
   hud.update(g);
   const types = {};
   for (const e of g.enemies.items) types[e.type] = (types[e.type] ?? 0) + 1;
@@ -80,12 +81,13 @@ async function portInUse() {
   }
 }
 
-function startEdge(session) {
+function startEdge(session, dpr) {
   const exe = process.env.EDGE_PATH || EDGE_DEFAULT;
   session.edge = spawn(exe, [
     '--headless=new',
     `--remote-debugging-port=${PORT}`,
     `--window-size=${WIDTH},${HEIGHT}`,
+    `--force-device-scale-factor=${dpr}`,
     '--hide-scrollbars',
     '--no-first-run',
     '--no-default-browser-check',
@@ -158,21 +160,21 @@ function connect(wsUrl) {
   };
 }
 
-async function capture(url, outPath, session) {
+async function capture(url, outPath, session, dpr) {
   if (await portInUse()) throw new Error(`port ${PORT} is already in use; close that DevTools session first`);
-  startEdge(session);
+  startEdge(session, dpr);
   session.cdp = connect(await pageTarget(session));
   await session.cdp.open;
   const cdp = session.cdp;
   await cdp.send('Page.enable');
-  await cdp.send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: dpr, mobile: false });
   const loaded = cdp.once('Page.loadEventFired');
   const nav = await cdp.send('Page.navigate', { url });
   if (nav.errorText) throw new Error(`navigation failed: ${nav.errorText}`);
   await loaded;
   await sleep(1500);
   const evaluated = await cdp.send('Runtime.evaluate', {
-    expression: `(${playGame.toString()})()`,
+    expression: `(${playGame.toString()})(${dpr})`,
     awaitPromise: true,
     returnByValue: true,
   });
@@ -199,9 +201,10 @@ function cleanup(session) {
   try { fs.rmSync(session.userDataDir, { recursive: true, force: true }); } catch { /* Edge may still hold files */ }
 }
 
-const [url, outPath] = process.argv.slice(2);
-if (!url || !outPath) {
-  console.error('usage: node tools/screenshot.mjs <url> <out.png>');
+const [url, outPath, dprArg = '1'] = process.argv.slice(2);
+const dpr = Number(dprArg);
+if (!url || !outPath || !(dpr > 0)) {
+  console.error('usage: node tools/screenshot.mjs <url> <out.png> [dpr]');
   process.exit(2);
 }
 
@@ -213,7 +216,7 @@ const timeout = new Promise((_, reject) => {
 
 let exitCode = 0;
 try {
-  const { result, saved } = await Promise.race([capture(url, outPath, session), timeout]);
+  const { result, saved } = await Promise.race([capture(url, outPath, session, dpr), timeout]);
   console.log(JSON.stringify(result));
   console.log(`saved ${saved}`);
 } catch (err) {

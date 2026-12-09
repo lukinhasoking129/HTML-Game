@@ -5,7 +5,9 @@ export async function loadSprites(names) {
   const loaded = await Promise.all(
     names.map(async (name) => {
       const url = 'assets/' + name + '.svg';
-      const text = await (await fetch(url)).text();
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Could not load ' + url);
+      const text = await res.text();
       const [, , vbW, vbH] = text.match(/viewBox="([^"]+)"/)[1].trim().split(/\s+/).map(Number);
       const img = new Image();
       img.src = url;

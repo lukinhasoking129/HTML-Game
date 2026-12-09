@@ -7,6 +7,8 @@ import { spawnEnemy } from './game/enemies.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { drawFrame } from './render/draw.js';
+import { MAX_ALIVE } from './data/waves.js';
+import { make } from './ui/dom.js';
 import * as title from './ui/title.js';
 import * as hud from './ui/hud.js';
 import * as cards from './ui/cards.js';
@@ -18,14 +20,12 @@ const SPRITE_NAMES = [
   'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute',
   'floor', 'gem-small', 'gem-medium', 'gem-large',
 ];
-const STRESS_ENEMIES = 450; // the enemy pool's capacity
-
-// URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed, ?stress=1 starts stress runs.
+// URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed (N >= 0), ?stress=1 starts stress runs.
 const params = new URLSearchParams(window.location.search);
 const debugOn = params.get('debug') === '1';
 const stressOn = params.get('stress') === '1';
 const seedParam = Number.parseInt(params.get('seed'), 10);
-const fixedSeed = Number.isInteger(seedParam) && seedParam > 0 ? seedParam : null;
+const fixedSeed = Number.isInteger(seedParam) && seedParam >= 0 ? seedParam : null;
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -59,7 +59,12 @@ resize();
 
 const keyboard = createKeyboard();
 const cam = createCamera();
-sprites = await loadSprites(SPRITE_NAMES);
+try {
+  sprites = await loadSprites(SPRITE_NAMES);
+} catch (err) {
+  ui.append(make('p', 'ag-hint', 'Could not load the game files. Serve the folder over HTTP (see README).'));
+  throw err; // stops here: no screens, no loop
+}
 cache = createSpriteCache(sprites, dpr);
 
 // Screens: title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except title and gameover.
@@ -80,21 +85,30 @@ function show(next) {
 
   if (next === 'title') title.mount(ui, { onPlay: startRun });
   if (next === 'levelup') cards.mount(ui, { cards: rollCards(world, 3), onPick: pick });
-  if (next === 'paused') pause.mount(ui, { onResume: () => show('run'), onQuit: () => show('title') });
+  if (next === 'paused') pause.mount(ui, { onResume: () => show('run'), onQuit: toTitle });
   if (next === 'gameover') {
     gameover.mount(ui, {
       stats: { time: world.time, level: world.level, kills: world.stats.kills },
       onRetry: startRun,
-      onTitle: () => show('title'),
+      onTitle: toTitle,
     });
   }
+}
+
+// Back to the title with a fresh idle world, so the old run does not stay frozen behind it.
+function toTitle() {
+  world = createWorld({ seed: fixedSeed ?? 1, view: world.view });
+  cam.x = world.player.x;
+  cam.y = world.player.y;
+  window.__game = world;
+  show('title');
 }
 
 // Stress: no spawner, the hero cannot die, and the pool is filled around the hero.
 function stress(w) {
   w.spawning = false;
   w.invincible = true;
-  for (let i = 0; i < STRESS_ENEMIES; i++) {
+  for (let i = 0; i < MAX_ALIVE; i++) {
     const a = w.rng.range(0, 2 * Math.PI);
     const d = w.rng.range(200, 900);
     const k = i % 10;
@@ -106,6 +120,7 @@ function stress(w) {
 function startRun() {
   world = createWorld({ seed: fixedSeed ?? ((Date.now() % 2147483647) || 1), view: world.view });
   if (stressOn) stress(world);
+  console.info('Abyss Gazer seed', world.seed);
   cam.x = world.player.x;
   cam.y = world.player.y;
   window.__game = world;
@@ -172,6 +187,7 @@ startLoop({
         ms: perf.ms,
         enemies: world.enemies.count,
         gems: world.gems.count,
+        seed: world.seed,
         invincible: world.invincible,
       });
     }

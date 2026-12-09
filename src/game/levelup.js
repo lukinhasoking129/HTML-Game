@@ -96,6 +96,7 @@ export function rollCards(world, count = 3) {
 
 // Applies a chosen card, recomputes the hero stats and closes one pending level-up.
 export function applyCard(world, card) {
+  if (world.pendingLevelUps <= 0) return; // a stray pick must not push the queue below zero
   const inv = world.inventory;
   if (card.kind === 'heal') {
     world.player.hp = Math.min(world.heroStats.maxHp, world.player.hp + HEAL_AMOUNT);

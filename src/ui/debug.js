@@ -20,6 +20,7 @@ export function mount(root) {
     ms: make('div', 'ag-debug-line'),
     enemies: make('div', 'ag-debug-line'),
     gems: make('div', 'ag-debug-line'),
+    seed: make('div', 'ag-debug-line'),
     invincible: button('ag-debug-btn', '', act((w) => { w.invincible = !w.invincible; })),
   };
   panel = make('div', 'ag-debug');
@@ -28,6 +29,7 @@ export function mount(root) {
     els.ms,
     els.enemies,
     els.gems,
+    els.seed,
     els.invincible,
     button('ag-debug-btn', '+1 min', act((w) => { w.time += 60; })),
     button('ag-debug-btn', 'Level up', act((w) => { addXp(w, xpToNext(w.level) - w.xp); })),
@@ -49,12 +51,13 @@ function set(key, value, apply) {
   apply(value);
 }
 
-// stats: { fps, ms, enemies, gems, invincible }. Writes the DOM only for values that changed.
+// stats: { fps, ms, enemies, gems, seed, invincible }. Writes the DOM only for values that changed.
 export function update(stats) {
   if (!els) return;
   set('fps', `FPS ${stats.fps}`, (v) => { els.fps.textContent = v; });
   set('ms', `ms ${stats.ms.toFixed(1)}`, (v) => { els.ms.textContent = v; });
   set('enemies', `enemies ${stats.enemies}`, (v) => { els.enemies.textContent = v; });
   set('gems', `gems ${stats.gems}`, (v) => { els.gems.textContent = v; });
+  set('seed', `seed ${stats.seed}`, (v) => { els.seed.textContent = v; });
   set('invincible', `Invincible: ${stats.invincible ? 'ON' : 'OFF'}`, (v) => { els.invincible.textContent = v; });
 }

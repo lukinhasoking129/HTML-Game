@@ -4,8 +4,8 @@ export const MAX_ALIVE = 450;
 // Spawns happen this far outside the visible rectangle.
 export const SPAWN_MARGIN = 64;
 
-// Types the spawner may place in a run; the Spitter joins once its art exists (Task 8).
-export const SPAWNABLE = ['crawler', 'flyer', 'brute'];
+// Types the spawner may place in a run.
+export const SPAWNABLE = ['crawler', 'flyer', 'brute', 'spitter'];
 
 // Scripted bursts, each leaving once when `at` seconds pass. 'ring' surrounds the hero; 'side' comes from one edge.
 export const SPECIAL_WAVES = [

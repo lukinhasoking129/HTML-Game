@@ -89,7 +89,7 @@ test('updateSpawner: never goes above MAX_ALIVE', () => {
   assert.ok(max <= MAX_ALIVE, `max alive ${max}`);
 });
 
-test('updateSpawner: 60 s at minute 2.5 never spawns a spitter', () => {
+test('updateSpawner: 60 s at minute 2.5 spawns spitters too', () => {
   const world = makeWorld({ time: 150 });
   const types = [];
   const spy = (type) => {
@@ -102,5 +102,5 @@ test('updateSpawner: 60 s at minute 2.5 never spawns a spitter', () => {
     world.time += 1 / 60;
   }
   assert.ok(types.length > 100, `spawned ${types.length}`);
-  assert.equal(types.includes('spitter'), false);
+  assert.equal(types.includes('spitter'), true);
 });

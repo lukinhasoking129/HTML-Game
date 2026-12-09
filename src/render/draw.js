@@ -1,9 +1,11 @@
-// Draws one frame: floor, gems, actors sorted by y, effects, hero health bar. Browser only.
+// Draws one frame: floor, pools, gems and pickups, actors sorted by y, shots, orbit shards, effects, hero health bar. Browser only.
 import { ENEMIES } from '../data/enemies.js';
+import { ITEMS } from '../data/items.js';
 import { heroPose } from './pose.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
+const AURA = { crawler: '#b0213a', flyer: '#9c6c10', brute: '#7b2fb0', spitter: '#537814' }; // elite ring colour per type
 const actors = []; // reused each frame
 const blink = { next: -1, until: -1, last: 0 };
 
@@ -21,8 +23,141 @@ function heroBlinking(t) {
   return t < blink.until;
 }
 
+// Draws a pre-rendered canvas centred on a screen point.
+const drawCentred = (ctx, c, x, y) => ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
+
+// Vein Pools: width = 2 x radius, fading over the last 0.5 s.
+function drawPools(ctx, world, cache, zoom, toX, toY) {
+  const size = cache.worldSize('vein-pool');
+  for (const pool of world.pools.items) {
+    const c = cache.get('vein-pool', (2 * pool.radius * size.h) / size.w, zoom);
+    ctx.globalAlpha = 0.85 * Math.min(1, (pool.life - pool.t) / 0.5);
+    drawCentred(ctx, c, toX(pool.x), toY(pool.y));
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Elite aura behind the sprite: ring at 0.62 of the sprite's larger side, pulsing at 2 Hz, with a faint disc inside.
+function drawAura(ctx, e, c, x, y, zd, t) {
+  const pulse = Math.sin(2 * Math.PI * 2 * t);
+  const r = 0.62 * Math.max(c.width, c.height) * (1 + 0.06 * pulse);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = AURA[e.type];
+  ctx.fill();
+  ctx.globalAlpha = 0.8 + 0.2 * pulse;
+  ctx.strokeStyle = '#010101';
+  ctx.lineWidth = 6 * zd; // 3-unit ring plus a 1.5-unit black border on each side
+  ctx.stroke();
+  ctx.strokeStyle = AURA[e.type];
+  ctx.lineWidth = 3 * zd;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Foe sprite at its size (elites are bigger), mirrored by facing. Spitters blink white during their windup.
+function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t) {
+  const name = ENEMIES[e.type].sprite;
+  const blinkOn = e.windup && Math.floor(t / 0.05) % 2 === 0;
+  const c = cache.get(name, cache.worldSize(name).h * e.scale, zoom, e.flash > 0 || blinkOn);
+  const x = Math.round(toX(e.x));
+  const y = Math.round(toY(e.y));
+  if (e.elite) drawAura(ctx, e, c, x, y, zd, t);
+  ctx.save();
+  ctx.translate(x, y);
+  if (e.facing === -1) ctx.scale(-1, 1);
+  ctx.drawImage(c, -c.width / 2, -c.height / 2);
+  ctx.restore();
+}
+
+const LASH_SEGS = 12; // points per edge of a tentacle
+const LASH_GROW = 0.06; // seconds for the tip to reach full length
+
+// Closed path for one tentacle: centre line bent sideways by a sine, half-width falling to 0 at sEnd.
+// k scales the half-width (the stripe uses a thinner k); wave is the sideways amplitude in pixels.
+function tentacle(ctx, bx, by, dx, dy, len, hw, wave, phase, sEnd, k) {
+  const nx = -dy;
+  const ny = dx;
+  const left = [];
+  const right = [];
+  for (let i = 0; i <= LASH_SEGS; i++) {
+    const s = (i / LASH_SEGS) * sEnd;
+    const off = wave * Math.sin(Math.PI * s) * Math.sin(2 * Math.PI * 1.5 * s + phase); // 0 at the hero and the tip
+    const cx = bx + dx * len * s + nx * off;
+    const cy = by + dy * len * s + ny * off;
+    const w = hw * k * (1 - s / sEnd);
+    left.push([cx + nx * w, cy + ny * w]);
+    right.push([cx - nx * w, cy - ny * w]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(left[0][0], left[0][1]);
+  for (const [x, y] of left) ctx.lineTo(x, y);
+  for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+  ctx.closePath();
+}
+
+// Tentacle Lash: one writhing tentacle per direction, from the hero out to its length. Tip extends over 0.06 s.
+function drawLash(ctx, fx, toX, toY, zd) {
+  const bx = toX(fx.x);
+  const by = toY(fx.y);
+  const grow = Math.min(1, fx.t / LASH_GROW);
+  const len = fx.length * zd * (1 - (1 - grow) * (1 - grow)); // ease-out
+  const hw = (fx.width / 2) * zd;
+  const wave = 0.35 * fx.width * zd;
+  const phase = fx.t * 10; // makes it writhe
+  const dirs = [[1, 0], [-1, 0]];
+  if (fx.vertical) dirs.push([0, 1], [0, -1]);
+  ctx.lineJoin = 'round';
+  for (const [dx, dy] of dirs) {
+    tentacle(ctx, bx, by, dx, dy, len, hw, wave, phase, 1, 1);
+    ctx.fillStyle = '#085a6c';
+    ctx.fill();
+    ctx.strokeStyle = '#010101';
+    ctx.lineWidth = 2 * zd;
+    ctx.stroke();
+    // Highlight stripe: a thinner taper along the middle, ending short of the tip.
+    tentacle(ctx, bx, by, dx, dy, len, hw, wave, phase, 0.8, 0.35);
+    ctx.fillStyle = '#078095';
+    ctx.fill();
+  }
+}
+
+// Tentacle Lash sits under the actors so the hero stays visible; it fades with its effect.
+function drawLashes(ctx, world, toX, toY, zd) {
+  for (const fx of world.effects) {
+    if (fx.kind !== 'lash') continue;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - fx.t / fx.life);
+    drawLash(ctx, fx, toX, toY, zd);
+    ctx.restore();
+  }
+}
+
+// Blood Nova ring: grows to its radius, then fades over 0.15 s. Skipped before its delay ends.
+function drawNova(ctx, ring, toX, toY, zd) {
+  if (ring.t < 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, 1 - Math.max(0, ring.t - ring.grow) / 0.15);
+  const r = ring.radius * Math.min(1, ring.t / ring.grow) * zd;
+  ctx.beginPath();
+  ctx.arc(toX(ring.x), toY(ring.y), r, 0, 2 * Math.PI);
+  ctx.strokeStyle = '#010101';
+  ctx.lineWidth = 8 * zd;
+  ctx.stroke();
+  ctx.strokeStyle = '#b0213a';
+  ctx.lineWidth = 5 * zd;
+  ctx.stroke();
+  ctx.strokeStyle = '#8f3e48';
+  ctx.lineWidth = 2 * zd;
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawFrame(ctx, world, cam, view, cache, t) {
   const zd = view.zoom * (view.dpr || 1); // device pixels per world unit
+  const zoom = view.zoom;
   const cw = ctx.canvas.width;
   const ch = ctx.canvas.height;
   const toX = (x) => (x - cam.x) * zd + cw / 2;
@@ -32,7 +167,7 @@ export function drawFrame(ctx, world, cam, view, cache, t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 
   // 1. Floor: a 256-unit tile used as a repeating pattern, shifted by the camera.
-  const tile = cache.get('floor', FLOOR_TILE, view.zoom);
+  const tile = cache.get('floor', FLOOR_TILE, zoom);
   const ox = (((-cam.x * zd + cw / 2) % tile.width) + tile.width) % tile.width;
   const oy = (((-cam.y * zd + ch / 2) % tile.height) + tile.height) % tile.height;
   const pattern = ctx.createPattern(tile, 'repeat');
@@ -40,14 +175,22 @@ export function drawFrame(ctx, world, cam, view, cache, t) {
   ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, cw, ch);
 
-  // 2. Gems, centred and never mirrored.
+  // 2. Vein Pools lie on the floor, under everything else.
+  drawPools(ctx, world, cache, zoom, toX, toY);
+
+  // 3. Gems, centred and never mirrored.
   const gemName = (value) => (value >= 20 ? 'gem-large' : value >= 5 ? 'gem-medium' : 'gem-small');
   for (const g of world.gems.items) {
-    const c = cache.get(gemName(g.value), cache.worldSize(gemName(g.value)).h, view.zoom);
-    ctx.drawImage(c, Math.round(toX(g.x) - c.width / 2), Math.round(toY(g.y) - c.height / 2));
+    const c = cache.get(gemName(g.value), cache.worldSize(gemName(g.value)).h, zoom);
+    drawCentred(ctx, c, toX(g.x), toY(g.y));
   }
+  for (const it of world.items.items) {
+    const name = ITEMS[it.kind].sprite;
+    drawCentred(ctx, cache.get(name, cache.worldSize(name).h, zoom), toX(it.x), toY(it.y));
+  }
+  drawLashes(ctx, world, toX, toY, zd);
 
-  // 3. Hero and enemies, back to front by y.
+  // 4. Hero and enemies, back to front by y.
   actors.length = 0;
   for (const e of world.enemies.items) actors.push(e);
   actors.push(p);
@@ -58,20 +201,14 @@ export function drawFrame(ctx, world, cam, view, cache, t) {
 
   for (const a of actors) {
     if (a !== p) {
-      const name = ENEMIES[a.type].sprite;
-      const c = cache.get(name, cache.worldSize(name).h, view.zoom, a.flash > 0);
-      ctx.save();
-      ctx.translate(Math.round(toX(a.x)), Math.round(toY(a.y)));
-      if (a.facing === -1) ctx.scale(-1, 1);
-      ctx.drawImage(c, -c.width / 2, -c.height / 2);
-      ctx.restore();
+      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t);
       continue;
     }
 
     // Hero: pivot at the eye, on the ground (bottom of the sprite).
     const name = blinking ? 'hero-blink' : 'hero';
     const size = cache.worldSize('hero');
-    const c = cache.get(name, size.h, view.zoom);
+    const c = cache.get(name, size.h, zoom);
     const pivotX = toX(p.x - size.w / 2 + HERO_EYE_X * size.w);
     const pivotY = toY(p.y + size.h / 2);
     ctx.save();
@@ -83,7 +220,22 @@ export function drawFrame(ctx, world, cam, view, cache, t) {
     ctx.restore();
   }
 
-  // 4. Effects: they fade from alpha 1 to 0 over their lifetime.
+  // 5. Enemy shots.
+  for (const s of world.shots.items) {
+    drawCentred(ctx, cache.get('spit', cache.worldSize('spit').h, zoom), toX(s.x), toY(s.y));
+  }
+
+  // 6. Bone Orbit shards, turned to the tangent of their circle around the hero.
+  const shardC = cache.get('bone-shard', cache.worldSize('bone-shard').h, zoom);
+  for (const s of world.orbit.shards) {
+    ctx.save();
+    ctx.translate(toX(s.x), toY(s.y));
+    ctx.rotate(Math.atan2(s.y - p.y, s.x - p.x) + Math.PI / 2);
+    ctx.drawImage(shardC, -shardC.width / 2, -shardC.height / 2);
+    ctx.restore();
+  }
+
+  // 7. Effects: they fade from alpha 1 to 0 over their lifetime.
   for (const fx of world.effects) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - fx.t / fx.life);
@@ -122,8 +274,9 @@ export function drawFrame(ctx, world, cam, view, cache, t) {
     }
     ctx.restore();
   }
+  for (const ring of world.novas) drawNova(ctx, ring, toX, toY, zd);
 
-  // 5. Hero health bar, 36 units below the hero's centre.
+  // 8. Hero health bar, 36 units below the hero's centre.
   const barX = toX(p.x - 20);
   const barY = toY(p.y + 36);
   ctx.fillStyle = '#010101';

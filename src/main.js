@@ -17,8 +17,9 @@ import * as gameover from './ui/gameover.js';
 import * as debug from './ui/debug.js';
 
 const SPRITE_NAMES = [
-  'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute',
+  'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter',
   'floor', 'gem-small', 'gem-medium', 'gem-large',
+  'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
 ];
 // URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed (N >= 0), ?stress=1 starts stress runs.
 const params = new URLSearchParams(window.location.search);

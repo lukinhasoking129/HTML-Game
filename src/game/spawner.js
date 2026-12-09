@@ -1,5 +1,9 @@
 import { visibleRect } from '../core/camera.js';
-import { MAX_ALIVE, SPAWN_MARGIN, SPAWNABLE, spawnRate, pickEnemyType } from '../data/waves.js';
+import { ELITE } from '../data/enemies.js';
+import { MAX_ALIVE, SPAWN_MARGIN, SPAWNABLE, SPECIAL_WAVES, spawnRate, pickEnemyType } from '../data/waves.js';
+
+const RING_PAD = 16; // ring enemies sit this far beyond the view's half-diagonal
+const SIDE_JITTER = 8; // side enemies are scattered this far along their edge
 
 // Random point on the border of `rect` grown by `margin`, so it is always outside `rect`.
 // Each side is weighted by its length, which keeps the density even around the perimeter.
@@ -17,7 +21,7 @@ export function spawnPoint(rect, rng, margin = SPAWN_MARGIN) {
   return { x: x1, y: rng.range(y0, y1) };
 }
 
-// Accumulates spawn credit and spawns one enemy per whole unit. `spawn` is injected (spawnEnemy lands in Task 4).
+// Accumulates spawn credit and spawns one enemy per whole unit. `spawn` is injected by stepWorld.
 export function updateSpawner(world, dt, spawn) {
   if (world.enemies.count >= MAX_ALIVE) return;
   world.spawnAcc += spawnRate(world.time / 60) * dt;
@@ -28,5 +32,49 @@ export function updateSpawner(world, dt, spawn) {
     const { x, y } = spawnPoint(rect, world.rng);
     spawn(type, x, y);
     if (world.enemies.count >= MAX_ALIVE) break;
+  }
+}
+
+// Elites and the scripted waves. `spawn(type, x, y, opts)` is injected by stepWorld and returns the enemy or null.
+export function updateDirector(world, spawn) {
+  if (world.time >= world.nextEliteAt) {
+    const rect = visibleRect({ x: world.player.x, y: world.player.y }, world.view.w, world.view.h, world.view.zoom);
+    const type = pickEnemyType(world.time / 60, world.rng, SPAWNABLE);
+    const { x, y } = spawnPoint(rect, world.rng);
+    spawn(type, x, y, { elite: true });
+    world.nextEliteAt = (Math.floor(world.time / ELITE.every) + 1) * ELITE.every;
+  }
+  while (world.waveIndex < SPECIAL_WAVES.length && SPECIAL_WAVES[world.waveIndex].at <= world.time) {
+    for (const group of SPECIAL_WAVES[world.waveIndex].groups) spawnGroup(world, group, spawn);
+    world.waveIndex++;
+  }
+}
+
+// 'ring': evenly around the hero, outside the view. 'side': along one random edge of the view grown by SPAWN_MARGIN.
+function spawnGroup(world, group, spawn) {
+  const { player: p, view } = world;
+  const rect = visibleRect({ x: p.x, y: p.y }, view.w, view.h, view.zoom);
+  if (group.shape === 'ring') {
+    const r = Math.hypot(rect.x1 - rect.x0, rect.y1 - rect.y0) / 2 + RING_PAD;
+    const start = world.rng.range(0, 2 * Math.PI);
+    for (let i = 0; i < group.count; i++) {
+      const a = start + (2 * Math.PI * i) / group.count;
+      spawn(group.type, p.x + r * Math.cos(a), p.y + r * Math.sin(a));
+    }
+    return;
+  }
+  const x0 = rect.x0 - SPAWN_MARGIN;
+  const x1 = rect.x1 + SPAWN_MARGIN;
+  const y0 = rect.y0 - SPAWN_MARGIN;
+  const y1 = rect.y1 + SPAWN_MARGIN;
+  const side = world.rng.pick(['top', 'bottom', 'left', 'right']);
+  for (let i = 0; i < group.count; i++) {
+    const t = (i + 0.5) / group.count;
+    const jitter = world.rng.range(-SIDE_JITTER, SIDE_JITTER);
+    if (side === 'top' || side === 'bottom') {
+      spawn(group.type, x0 + (x1 - x0) * t + jitter, side === 'top' ? y0 : y1);
+    } else {
+      spawn(group.type, side === 'left' ? x0 : x1, y0 + (y1 - y0) * t + jitter);
+    }
   }
 }

@@ -88,3 +88,19 @@ test('updateSpawner: never goes above MAX_ALIVE', () => {
   for (let i = 0; i < 3000; i++) updateSpawner(world, 1 / 60, spy);
   assert.ok(max <= MAX_ALIVE, `max alive ${max}`);
 });
+
+test('updateSpawner: 60 s at minute 2.5 never spawns a spitter', () => {
+  const world = makeWorld({ time: 150 });
+  const types = [];
+  const spy = (type) => {
+    types.push(type);
+    world.enemies.count++;
+    return {};
+  };
+  for (let i = 0; i < 3600; i++) {
+    updateSpawner(world, 1 / 60, spy);
+    world.time += 1 / 60;
+  }
+  assert.ok(types.length > 100, `spawned ${types.length}`);
+  assert.equal(types.includes('spitter'), false);
+});

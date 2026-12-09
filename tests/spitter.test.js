@@ -116,3 +116,29 @@ test('spitter stats match the data table', () => {
   assert.equal(ENEMIES.spitter.move, 'keepAway');
   assert.equal(ENEMIES.spitter.shot.every, 2.5);
 });
+
+test('spitter out of range holds shotT at every - windup, windup false', () => {
+  const world = createWorld();
+  const { every, windup } = ENEMIES.spitter.shot;
+  const e = spawnEnemy(world, 'spitter', 3000, 0);
+  e.shotT = 0;
+  regrid(world);
+  updateEnemies(world, every); // one step long enough to reach `every`
+  assert.equal(e.shotT, every - windup);
+  assert.equal(e.windup, false);
+  assert.equal(world.shots.count, 0);
+});
+
+test('spitter in range shows windup before it fires', () => {
+  const world = createWorld();
+  const { every, windup } = ENEMIES.spitter.shot;
+  const e = spawnEnemy(world, 'spitter', 350, 0);
+  e.shotT = every - windup;
+  regrid(world);
+  updateEnemies(world, 0.1);
+  assert.equal(e.windup, true);
+  assert.equal(world.shots.count, 0);
+  updateEnemies(world, 0.2);
+  assert.equal(world.shots.count, 1);
+  assert.equal(e.windup, false);
+});

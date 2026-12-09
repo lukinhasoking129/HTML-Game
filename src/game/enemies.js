@@ -1,4 +1,4 @@
-import { ENEMIES, hpScale } from '../data/enemies.js';
+import { ENEMIES, ELITE, hpScale } from '../data/enemies.js';
 import { visibleRect } from '../core/camera.js';
 import { spawnPoint } from './spawner.js';
 import { fireShot } from './shots.js';
@@ -14,12 +14,12 @@ const SHOT_RANGE = 150; // a spitter fires only within keep + this distance
 
 const neighbours = []; // reused buffer for grid queries
 
-// `elite` is accepted for the planned elite variant; it has no effect yet.
 export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   const e = world.enemies.spawn();
   if (e === null) return null;
   const def = ENEMIES[type];
-  const hp = def.hp * hpScale(world.time / 60);
+  const scale = elite ? ELITE.scale : 1;
+  const hp = def.hp * hpScale(world.time / 60) * (elite ? ELITE.hp : 1);
   e.type = type;
   e.x = x;
   e.y = y;
@@ -29,13 +29,16 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.ky = 0;
   e.hp = hp;
   e.maxHp = hp;
-  e.radius = def.radius;
+  e.radius = def.radius * scale;
+  e.scale = scale;
+  e.elite = elite;
+  e.xp = elite ? def.xp * ELITE.xp : def.xp;
   e.flash = 0;
   e.contactCd = 0;
   e.orbitHitAt = -Infinity;
   e.facing = 1;
   e.phase = world.rng.range(0, 2 * Math.PI);
-  e.damage = def.damage;
+  e.damage = elite ? def.damage * ELITE.damage : def.damage;
   e.shotT = def.shot ? world.rng.range(0, def.shot.every) : 0; // staggered, so a flock does not fire together
   e.windup = false;
   return e;

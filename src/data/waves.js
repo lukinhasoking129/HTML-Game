@@ -7,6 +7,14 @@ export const SPAWN_MARGIN = 64;
 // Types the spawner may place in a run; the Spitter joins once its art exists (Task 8).
 export const SPAWNABLE = ['crawler', 'flyer', 'brute'];
 
+// Scripted bursts, each leaving once when `at` seconds pass. 'ring' surrounds the hero; 'side' comes from one edge.
+export const SPECIAL_WAVES = [
+  { at: 120, groups: [{ shape: 'ring', type: 'crawler', count: 30 }] },
+  { at: 240, groups: [{ shape: 'side', type: 'flyer', count: 40 }] },
+  { at: 360, groups: [{ shape: 'side', type: 'brute', count: 6 }] },
+  { at: 450, groups: [{ shape: 'ring', type: 'crawler', count: 15 }, { shape: 'side', type: 'flyer', count: 20 }, { shape: 'side', type: 'brute', count: 3 }] },
+];
+
 // Enemies per second at a given minute.
 export const spawnRate = (minute) => 1.5 + 0.6 * minute;
 

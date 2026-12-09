@@ -6,7 +6,7 @@ import { computeStats } from '../data/passives.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
 import { updateShots } from './shots.js';
-import { updateSpawner } from './spawner.js';
+import { updateSpawner, updateDirector } from './spawner.js';
 import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
 import { updateGems } from './pickups.js';
@@ -20,6 +20,8 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     rng: createRng(seed),
     time: 0,
     spawnAcc: 0,
+    nextEliteAt: 90, // seconds; the director puts an elite here, then every ELITE.every
+    waveIndex: 0, // next SPECIAL_WAVES entry
     player: createPlayer(heroStats),
     enemies: createPool(() => ({}), MAX_ALIVE),
     gems: createPool(() => ({}), 1200),
@@ -49,7 +51,10 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
 export function stepWorld(world, dt, move) {
   if (world.state !== 'playing') return;
   updatePlayer(world, dt, move);
-  if (world.spawning) updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));
+  if (world.spawning) {
+    updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));
+    updateDirector(world, (t, x, y, opts) => spawnEnemy(world, t, x, y, opts));
+  }
   world.grid.clear();
   for (const e of world.enemies.items) world.grid.insert(e);
   updateEnemies(world, dt);

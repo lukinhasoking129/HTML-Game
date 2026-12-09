@@ -8,3 +8,6 @@ export const ENEMIES = {
 
 // HP multiplier that grows with the minute of the run.
 export const hpScale = (minute) => 1 + 0.12 * minute;
+
+// Elites appear every `every` seconds: bigger, tougher, hit harder, drop more XP and a chest.
+export const ELITE = { every: 90, scale: 1.3, hp: 8, damage: 1.5, xp: 5 };

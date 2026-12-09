@@ -32,13 +32,15 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1 } } =
     level: 1,
     xp: 0,
     state: 'playing',
+    invincible: false, // debug: damagePlayer does nothing
+    spawning: true, // debug: stepWorld skips updateSpawner when false
   };
 }
 
 export function stepWorld(world, dt, move) {
   if (world.state !== 'playing') return;
   updatePlayer(world, dt, move);
-  updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));
+  if (world.spawning) updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));
   world.grid.clear();
   for (const e of world.enemies.items) world.grid.insert(e);
   updateEnemies(world, dt);

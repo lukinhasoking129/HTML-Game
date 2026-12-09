@@ -3,6 +3,7 @@ import { computeZoom, createCamera, followCamera } from './core/camera.js';
 import { createKeyboard } from './core/input.js';
 import { startLoop } from './core/loop.js';
 import { createWorld, stepWorld } from './game/world.js';
+import { spawnEnemy } from './game/enemies.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { drawFrame } from './render/draw.js';
@@ -11,18 +12,30 @@ import * as hud from './ui/hud.js';
 import * as cards from './ui/cards.js';
 import * as pause from './ui/pause.js';
 import * as gameover from './ui/gameover.js';
+import * as debug from './ui/debug.js';
 
 const SPRITE_NAMES = [
   'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute',
   'floor', 'gem-small', 'gem-medium', 'gem-large',
 ];
+const STRESS_ENEMIES = 450; // the enemy pool's capacity
+
+// URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed, ?stress=1 starts stress runs.
+const params = new URLSearchParams(window.location.search);
+const debugOn = params.get('debug') === '1';
+const stressOn = params.get('stress') === '1';
+const seedParam = Number.parseInt(params.get('seed'), 10);
+const fixedSeed = Number.isInteger(seedParam) && seedParam > 0 ? seedParam : null;
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const ui = document.getElementById('ui');
 
+// Debug timing: frames and update+render milliseconds in the current 1 s window.
+const perf = { frames: 0, work: 0, since: performance.now(), fps: 0, ms: 0 };
+
 let world = createWorld({
-  seed: 1,
+  seed: fixedSeed ?? 1,
   view: { w: window.innerWidth, h: window.innerHeight, zoom: computeZoom(window.innerWidth, window.innerHeight) },
 });
 let cache = null; // created after the sprites load
@@ -73,8 +86,22 @@ function show(next) {
   }
 }
 
+// Stress: no spawner, the hero cannot die, and the pool is filled around the hero.
+function stress(w) {
+  w.spawning = false;
+  w.invincible = true;
+  for (let i = 0; i < STRESS_ENEMIES; i++) {
+    const a = w.rng.range(0, 2 * Math.PI);
+    const d = w.rng.range(200, 900);
+    const k = i % 10;
+    const type = k < 6 ? 'crawler' : k < 9 ? 'flyer' : 'brute';
+    spawnEnemy(w, type, w.player.x + Math.cos(a) * d, w.player.y + Math.sin(a) * d);
+  }
+}
+
 function startRun() {
-  world = createWorld({ seed: (Date.now() % 2147483647) || 1, view: world.view });
+  world = createWorld({ seed: fixedSeed ?? ((Date.now() % 2147483647) || 1), view: world.view });
+  if (stressOn) stress(world);
   cam.x = world.player.x;
   cam.y = world.player.y;
   window.__game = world;
@@ -97,9 +124,11 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('blur', pauseIfRunning);
 
 show('title');
+if (debugOn) debug.mount(ui);
 
 startLoop({
   update(dt) {
+    const t0 = performance.now();
     // Drain both keys every step so a press made on another screen cannot pause the run later.
     const esc = keyboard.consume('Escape');
     const p = keyboard.consume('KeyP');
@@ -113,11 +142,34 @@ startLoop({
       if (world.state === 'levelup') show('levelup');
       else if (world.state === 'dead') show('gameover');
     }
+    perf.work += performance.now() - t0;
   },
   render() {
+    const t0 = performance.now();
     drawFrame(ctx, world, cam, world.view, cache, world.time);
     world.events.length = 0;
     if (HUD_MODES.has(mode)) hud.update(world);
+    perf.work += performance.now() - t0;
+    perf.frames++;
+
+    const now = performance.now();
+    if (now - perf.since >= 1000) {
+      perf.fps = Math.round((perf.frames * 1000) / (now - perf.since));
+      perf.ms = perf.work / perf.frames;
+      perf.frames = 0;
+      perf.work = 0;
+      perf.since = now;
+      if (debugOn) window.__debugStats = { fps: perf.fps, ms: perf.ms };
+    }
+    if (debugOn) {
+      debug.update({
+        fps: perf.fps,
+        ms: perf.ms,
+        enemies: world.enemies.count,
+        gems: world.gems.count,
+        invincible: world.invincible,
+      });
+    }
   },
 });
 

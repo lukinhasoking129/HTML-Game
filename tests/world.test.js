@@ -53,3 +53,24 @@ test('createPlayer starts at full hp and regen raises hp up to maxHp', () => {
   updatePlayer(world, 1, { x: 0, y: 0 });
   assert.equal(world.player.hp, HERO.maxHp);
 });
+
+test('invincible: damagePlayer deals nothing and the hero stays alive', () => {
+  const world = createWorld();
+  world.invincible = true;
+  const hp0 = world.player.hp;
+  assert.equal(damagePlayer(world, 500), 0);
+  assert.equal(world.player.hp, hp0);
+  assert.equal(world.state, 'playing');
+});
+
+test('spawning off: 10 s of steps spawn no enemies (control: on spawns some)', () => {
+  const on = createWorld({ seed: 7 });
+  const off = createWorld({ seed: 7 });
+  off.spawning = false;
+  for (let i = 0; i < 600; i++) {
+    stepWorld(on, 1 / 60, { x: 0, y: 0 });
+    stepWorld(off, 1 / 60, { x: 0, y: 0 });
+  }
+  assert.ok(on.enemies.count > 0, 'control world should have spawned');
+  assert.equal(off.enemies.count, 0);
+});

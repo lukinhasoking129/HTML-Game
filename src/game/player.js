@@ -18,6 +18,7 @@ export function updatePlayer(world, dt, move) {
 
 // Armor reduces damage, but every hit does at least 1. Returns the damage applied.
 export function damagePlayer(world, amount) {
+  if (world.invincible) return 0;
   const applied = Math.max(1, amount - world.heroStats.armor);
   const p = world.player;
   p.hp -= applied;

@@ -1,0 +1,60 @@
+// Debug panel, shown only with ?debug=1: FPS, live counts and three cheats. Mounted once; it stays up in every mode.
+import { xpToNext } from '../data/balance.js';
+import { addXp } from '../game/levelup.js';
+import { make, button } from './dom.js';
+
+let panel = null;
+let els = null;
+let last = {}; // last text per key, so unchanged values skip the DOM
+
+// Runs the action on the current world, then drops focus so WASD keeps working.
+const act = (fn) => (e) => {
+  fn(window.__game);
+  e.currentTarget.blur();
+};
+
+export function mount(root) {
+  unmount();
+  els = {
+    fps: make('div', 'ag-debug-line'),
+    ms: make('div', 'ag-debug-line'),
+    enemies: make('div', 'ag-debug-line'),
+    gems: make('div', 'ag-debug-line'),
+    invincible: button('ag-debug-btn', '', act((w) => { w.invincible = !w.invincible; })),
+  };
+  panel = make('div', 'ag-debug');
+  panel.append(
+    els.fps,
+    els.ms,
+    els.enemies,
+    els.gems,
+    els.invincible,
+    button('ag-debug-btn', '+1 min', act((w) => { w.time += 60; })),
+    button('ag-debug-btn', 'Level up', act((w) => { addXp(w, xpToNext(w.level) - w.xp); })),
+  );
+  root.append(panel);
+  last = {};
+}
+
+export function unmount() {
+  panel?.remove();
+  panel = null;
+  els = null;
+  last = {};
+}
+
+function set(key, value, apply) {
+  if (last[key] === value) return;
+  last[key] = value;
+  apply(value);
+}
+
+// stats: { fps, ms, enemies, gems, invincible }. Writes the DOM only for values that changed.
+export function update(stats) {
+  if (!els) return;
+  set('fps', `FPS ${stats.fps}`, (v) => { els.fps.textContent = v; });
+  set('ms', `ms ${stats.ms.toFixed(1)}`, (v) => { els.ms.textContent = v; });
+  set('enemies', `enemies ${stats.enemies}`, (v) => { els.enemies.textContent = v; });
+  set('gems', `gems ${stats.gems}`, (v) => { els.gems.textContent = v; });
+  set('invincible', `Invincible: ${stats.invincible ? 'ON' : 'OFF'}`, (v) => { els.invincible.textContent = v; });
+}

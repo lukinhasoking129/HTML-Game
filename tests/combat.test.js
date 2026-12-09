@@ -6,6 +6,8 @@ import { updateWeapons } from '../src/game/weapons/index.js';
 import { applyDamage, updateContact } from '../src/game/combat.js';
 import { fireGazeBeam } from '../src/game/weapons/gazeBeam.js';
 import { WEAPONS } from '../src/data/weapons.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { HERO } from '../src/data/balance.js';
 
 const DT = 1 / 60;
 
@@ -66,11 +68,11 @@ test('applyDamage on a dead enemy does nothing', () => {
   assert.equal(world.stats.damageByWeapon.clawSwipe, 10);
 });
 
-test('contact: crawler touching for 0.9 s hits twice (10 total), not every frame', () => {
+test('contact: crawler touching for 0.9 s hits twice (2 x damage), not every frame', () => {
   const world = createWorld({ seed: 1 });
   spawnEnemy(world, 'crawler', 0, 0);
   for (let i = 0; i < 54; i++) updateContact(world, DT);
-  assert.equal(world.player.hp, 100 - 10);
+  assert.equal(world.player.hp, HERO.maxHp - 2 * ENEMIES.crawler.damage);
 });
 
 test('Gaze Beam N1: two enemies in a line both take damage', () => {

@@ -56,22 +56,23 @@ test('spitter with shotT 2.49 fires one shot at 180 u/s aimed at the hero', () =
   assert.equal(e.shotT, 0);
 });
 
-test('a shot that reaches the hero deals 8 damage (6 with armor 2) and is released', () => {
+test('a shot that reaches the hero deals spitter damage (2 less with armor 2) and is released', () => {
   const world = createWorld();
+  const dmg = ENEMIES.spitter.damage;
   world.heroStats.armor = 0;
   world.player.hp = 100;
   const e = spawnEnemy(world, 'spitter', 60, 0);
   fireShot(world, e);
   for (let i = 0; i < 120 && world.shots.count > 0; i++) updateShots(world, 1 / 60);
   assert.equal(world.shots.count, 0);
-  assert.equal(world.player.hp, 92);
+  assert.equal(world.player.hp, 100 - dmg);
 
   world.heroStats.armor = 2;
   world.player.hp = 100;
   fireShot(world, e);
   for (let i = 0; i < 120 && world.shots.count > 0; i++) updateShots(world, 1 / 60);
   assert.equal(world.shots.count, 0);
-  assert.equal(world.player.hp, 94);
+  assert.equal(world.player.hp, 100 - (dmg - 2));
 });
 
 test('a shot that misses is released after 4 s', () => {
@@ -112,7 +113,7 @@ test('full shot pool: fireShot returns null and nothing breaks', () => {
 });
 
 test('spitter stats match the data table', () => {
-  assert.equal(ENEMIES.spitter.damage, 8);
+  assert.equal(ENEMIES.spitter.damage, 6);
   assert.equal(ENEMIES.spitter.move, 'keepAway');
   assert.equal(ENEMIES.spitter.shot.every, 2.5);
 });

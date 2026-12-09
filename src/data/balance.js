@@ -1,7 +1,7 @@
 // Player and progression numbers, in one place.
 // (x, y) of the hero is the centre of its body; the eye sits at y + eyeOffsetY.
 export const HERO = {
-  maxHp: 100,
+  maxHp: 150,
   speed: 150,
   pickupRadius: 60,
   armor: 0,
@@ -16,4 +16,4 @@ export const HERO = {
 export const CONTACT_COOLDOWN = 0.5;
 
 // XP needed to go from `level` to `level + 1`.
-export const xpToNext = (level) => 5 + 8 * (level - 1);
+export const xpToNext = (level) => Math.round(3 + 7 * (level - 1) + 0.35 * (level - 1) ** 2);

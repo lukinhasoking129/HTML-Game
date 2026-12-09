@@ -7,6 +7,11 @@ const RADIUS = 200; // circle bot's orbit, around the start point
 const PULL_SCALE = 50; // radial correction reaches full strength 50 units off the orbit
 const KITE_THREAT_RANGE = 250; // kite bot reacts to enemies this close
 const KITE_GEM_RANGE = 400; // ...and seeks gems this close when nothing threatens
+const SKIRMISH_SEEK_RANGE = 220; // skirmish bot walks toward enemies this close (edge distance)
+const SKIRMISH_ENGAGE_RANGE = 75; // ...and stops walking once it is this close to the edge
+const SKIRMISH_BACKOFF_RANGE = 35; // ...and steps back when closer than this
+const DODGE_RANGE = 140; // dodger reacts to a spit this close to the hero...
+const DODGE_CLOSING = 0.8; // ...that is heading at it (closing speed above this share of the distance)
 
 // A bot is a factory: given the start point it returns a function (world) -> move vector.
 export const BOTS = {
@@ -22,6 +27,74 @@ export const BOTS = {
     const ty = rx / r - (ry / r) * pull;
     const len = Math.hypot(tx, ty);
     return { x: tx / len, y: ty / len };
+  },
+  // Stand-in for a player with the starting claw (hits only where the hero faces). Engages the nearest enemy
+  // and keeps about a claw's length away from it; otherwise seeks gems. Facing is kept by the game when move.x is 0.
+  skirmish: () => (world) => {
+    const p = world.player;
+    const toward = (tx, ty) => {
+      const dx = tx - p.x;
+      const dy = ty - p.y;
+      const len = Math.hypot(dx, dy);
+      return len < 1e-6 ? { x: 0, y: 0 } : { x: dx / len, y: dy / len };
+    };
+    let best = null;
+    let bestD = Infinity;
+    for (const e of world.enemies.items) {
+      if (e.hp <= 0) continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y) - e.radius;
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    if (best === null || bestD > SKIRMISH_SEEK_RANGE) {
+      let gem = null;
+      let gemD = KITE_GEM_RANGE;
+      for (const g of world.gems.items) {
+        const d = Math.hypot(g.x - p.x, g.y - p.y);
+        if (d < gemD) {
+          gemD = d;
+          gem = g;
+        }
+      }
+      if (gem !== null) return toward(gem.x, gem.y);
+      if (best === null) return { x: 0, y: 0 };
+    }
+    if (bestD > SKIRMISH_ENGAGE_RANGE) return toward(best.x, best.y);
+    if (bestD < SKIRMISH_BACKOFF_RANGE) return { x: 0, y: best.y - p.y > 0 ? -1 : 1 };
+    return { x: 0, y: 0 };
+  },
+  // Skirmish plus dodging: sidesteps the nearest spit that is about to reach the hero, else plays skirmish.
+  dodger: () => {
+    const seek = BOTS.skirmish();
+    return (world) => {
+      const p = world.player;
+      let threat = null;
+      let threatD = Infinity;
+      for (const s of world.shots.items) {
+        const rx = p.x - s.x;
+        const ry = p.y - s.y;
+        const dist = Math.hypot(rx, ry);
+        const speed = Math.hypot(s.vx, s.vy);
+        if (dist >= DODGE_RANGE || speed < 1e-9) continue;
+        const closing = (rx * s.vx + ry * s.vy) / speed;
+        if (closing > DODGE_CLOSING * dist && dist < threatD) {
+          threatD = dist;
+          threat = s;
+        }
+      }
+      if (threat === null) return seek(world);
+      // Perpendicular to the spit's velocity, on the side the hero already is (away from the shot's line).
+      const sp = Math.hypot(threat.vx, threat.vy);
+      let px = -threat.vy / sp;
+      let py = threat.vx / sp;
+      if (px * (p.x - threat.x) + py * (p.y - threat.y) < 0) {
+        px = -px;
+        py = -py;
+      }
+      return { x: px, y: py };
+    };
   },
   flee: () => () => ({ x: 1, y: 0 }),
   still: () => () => ({ x: 0, y: 0 }),

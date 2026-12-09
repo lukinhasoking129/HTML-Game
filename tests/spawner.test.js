@@ -12,9 +12,9 @@ test('spawnRate: 1.5 at minute 0 and 4.5 at minute 5', () => {
   assert.ok(near(spawnRate(5), 4.5));
 });
 
-test('xpToNext: 5 at level 1 and 21 at level 3', () => {
-  assert.equal(xpToNext(1), 5);
-  assert.equal(xpToNext(3), 21);
+test('xpToNext: 3 at level 1 and 18 at level 3', () => {
+  assert.equal(xpToNext(1), 3);
+  assert.equal(xpToNext(3), 18);
 });
 
 test('pickEnemyType at minute 0.5 only gives crawler', () => {

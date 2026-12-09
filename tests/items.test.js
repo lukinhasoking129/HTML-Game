@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
 import { spawnItem, rollDrops, updateItems } from '../src/game/items.js';
+import { HERO } from '../src/data/balance.js';
 
 const DT = 1 / 60;
 
@@ -39,12 +40,12 @@ test('rollDrops over 100 000 kills: heal about 1%, magnet about 0.3%, ichor abou
   assert.ok(Math.abs(pct(counts.ichor) - 2) <= 0.3, `ichor ${pct(counts.ichor)}%`);
 });
 
-test('heal collected at 90/100 hp leaves the hero at 100', () => {
+test('heal collected 10 hp short of max leaves the hero at max', () => {
   const world = createWorld({ seed: 1 });
-  world.player.hp = 90;
+  world.player.hp = HERO.maxHp - 10;
   spawnItem(world, 'heal', 0, 0);
   updateItems(world, DT);
-  assert.equal(world.player.hp, 100);
+  assert.equal(world.player.hp, HERO.maxHp);
   assert.equal(world.items.count, 0);
 });
 

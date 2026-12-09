@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
 import { addXp, rollCards, applyCard, weaponDiff } from '../src/game/levelup.js';
 import { computeStats } from '../src/data/passives.js';
-import { HERO } from '../src/data/balance.js';
+import { HERO, xpToNext } from '../src/data/balance.js';
 import { WEAPONS } from '../src/data/weapons.js';
 
 test('weaponDiff boneOrbit 4 to 5 says "Always active"', () => {
@@ -34,9 +34,9 @@ test('applyCard with no pending level-up changes nothing', () => {
   assert.equal(world.state, 'playing');
 });
 
-test('addXp(4) at level 1 gives no level', () => {
+test('addXp(xpToNext(1) - 1) at level 1 gives no level', () => {
   const world = createWorld({ seed: 1 });
-  assert.equal(addXp(world, 4), 0);
+  assert.equal(addXp(world, xpToNext(1) - 1), 0);
   assert.equal(world.level, 1);
   assert.equal(world.state, 'playing');
 });

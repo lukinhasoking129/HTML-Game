@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
 import { mergeOldGems, splitXp, updateGems } from '../src/game/pickups.js';
+import { xpToNext } from '../src/data/balance.js';
 
 const DT = 1 / 60;
 
@@ -63,7 +64,7 @@ test('several gems collected in one step are all collected (reverse iteration)',
   addGem(world, -5, 0);
   updateGems(world, DT);
   assert.equal(world.gems.count, 0);
-  assert.equal(world.xp, 3);
+  assert.equal(world.xp + xpToNext(1) * (world.level - 1), 3); // all 3 XP gained, even if they levelled up
 });
 
 test('above 300 gems the oldest calm ones merge into one, down to 250; flying gems stay intact', () => {

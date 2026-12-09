@@ -10,7 +10,7 @@ import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
 import { updateGems } from './pickups.js';
 
-export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1 } } = {}) {
+export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 } } = {}) {
   const heroStats = computeStats(HERO, {});
   return {
     rng: createRng(seed),

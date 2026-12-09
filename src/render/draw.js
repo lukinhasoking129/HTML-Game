@@ -20,8 +20,7 @@ function heroBlinking(t) {
 }
 
 export function drawFrame(ctx, world, cam, view, cache, t) {
-  const dpr = window.devicePixelRatio || 1;
-  const zd = view.zoom * dpr; // device pixels per world unit
+  const zd = view.zoom * (view.dpr || 1); // device pixels per world unit
   const cw = ctx.canvas.width;
   const ch = ctx.canvas.height;
   const toX = (x) => (x - cam.x) * zd + cw / 2;

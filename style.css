@@ -23,6 +23,8 @@ body {
   inset: 0;
 }
 
+#game { width: 100%; height: 100%; display: block; }
+
 /* The UI root never catches clicks; only the layers that need them turn pointer events on. */
 #ui {
   color: var(--ag-bone);

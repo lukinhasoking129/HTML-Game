@@ -29,8 +29,7 @@ export function dropXp(world, x, y, v) {
     g.y = y + world.rng.range(-SCATTER, SCATTER);
     g.value = value;
     g.radius = 6;
-    g.vx = 0;
-    g.vy = 0;
+    g.speed = 0;
     g.pulled = false;
   }
 }
@@ -44,20 +43,17 @@ export function updateGems(world, dt) {
     const dx = p.x - g.x;
     const dy = p.y - g.y;
     const dist = Math.hypot(dx, dy);
-    if (!g.pulled && dist <= world.heroStats.pickupRadius) g.pulled = true;
+    if (!g.pulled && dist <= world.heroStats.pickupRadius) {
+      g.pulled = true;
+      g.speed = 0;
+    }
 
-    if (g.pulled) {
-      if (dist > 0) {
-        g.vx += (dx / dist) * GEM_ACCEL * dt;
-        g.vy += (dy / dist) * GEM_ACCEL * dt;
-      }
-      const sp = Math.hypot(g.vx, g.vy);
-      if (sp > GEM_MAX_SPEED) {
-        g.vx *= GEM_MAX_SPEED / sp;
-        g.vy *= GEM_MAX_SPEED / sp;
-      }
-      g.x += g.vx * dt;
-      g.y += g.vy * dt;
+    // Homing: straight at the hero with a ramping speed, capped so it never overshoots.
+    if (g.pulled && dist > 0) {
+      g.speed = Math.min(GEM_MAX_SPEED, g.speed + GEM_ACCEL * dt);
+      const s = Math.min(dist, g.speed * dt);
+      g.x += (dx / dist) * s;
+      g.y += (dy / dist) * s;
     }
 
     if (Math.hypot(p.x - g.x, p.y - g.y) < p.radius) {

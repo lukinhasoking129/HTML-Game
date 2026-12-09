@@ -36,18 +36,22 @@ const perf = { frames: 0, work: 0, since: performance.now(), fps: 0, ms: 0 };
 
 let world = createWorld({
   seed: fixedSeed ?? 1,
-  view: { w: window.innerWidth, h: window.innerHeight, zoom: computeZoom(window.innerWidth, window.innerHeight) },
+  view: { w: window.innerWidth, h: window.innerHeight, zoom: computeZoom(window.innerWidth, window.innerHeight), dpr: 1 },
 });
+let dpr = 1;
+let sprites = null; // loaded below
 let cache = null; // created after the sprites load
 
+// Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
 function resize() {
-  const dpr = window.devicePixelRatio || 1;
+  dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(window.innerWidth * dpr);
   canvas.height = Math.round(window.innerHeight * dpr);
   world.view.w = window.innerWidth;
   world.view.h = window.innerHeight;
   world.view.zoom = computeZoom(window.innerWidth, window.innerHeight);
-  cache?.clear();
+  world.view.dpr = dpr;
+  if (sprites) cache = createSpriteCache(sprites, dpr);
 }
 
 window.addEventListener('resize', resize);
@@ -55,8 +59,8 @@ resize();
 
 const keyboard = createKeyboard();
 const cam = createCamera();
-const sprites = await loadSprites(SPRITE_NAMES);
-cache = createSpriteCache(sprites, window.devicePixelRatio || 1);
+sprites = await loadSprites(SPRITE_NAMES);
+cache = createSpriteCache(sprites, dpr);
 
 // Screens: title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except title and gameover.
 let mode = 'title';
@@ -146,7 +150,8 @@ startLoop({
   },
   render() {
     const t0 = performance.now();
-    drawFrame(ctx, world, cam, world.view, cache, world.time);
+    if ((window.devicePixelRatio || 1) !== dpr) resize(); // browser zoom or a monitor change without a resize event
+    drawFrame(ctx, world, cam, world.view, cache, world.player.animT);
     world.events.length = 0;
     if (HUD_MODES.has(mode)) hud.update(world);
     perf.work += performance.now() - t0;

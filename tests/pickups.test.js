@@ -11,8 +11,7 @@ function addGem(world, x, y, value = 1) {
   g.y = y;
   g.value = value;
   g.radius = 6;
-  g.vx = 0;
-  g.vy = 0;
+  g.speed = 0;
   g.pulled = false;
   return g;
 }
@@ -34,6 +33,18 @@ test('gem at 50 is pulled inside the 60 radius and reaches the hero in under 1 s
   assert.equal(world.gems.count, 0, 'gem was not collected within 1 s');
   assert.equal(world.xp, 1);
   assert.ok(world.events.some((e) => e.type === 'gem' && e.value === 1));
+});
+
+test('gem at 50 is collected while the hero walks away at 150 u/s, in under 1 s', () => {
+  const world = createWorld({ seed: 1 });
+  addGem(world, 50, 0);
+  let steps = 0;
+  while (world.gems.count > 0 && steps < 60) {
+    world.player.y += 150 * DT; // hero moves (0,1) at 150 u/s
+    updateGems(world, DT);
+    steps++;
+  }
+  assert.equal(world.gems.count, 0, 'gem was not collected within 1 s');
 });
 
 test('gem at 200 is left alone', () => {

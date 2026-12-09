@@ -2,6 +2,7 @@
 import { ENEMIES } from '../data/enemies.js';
 import { CONTACT_COOLDOWN } from '../data/balance.js';
 import { damagePlayer } from './player.js';
+import { dropXp } from './pickups.js';
 
 // Deals up to `amount` damage to `enemy` (never more than its remaining hp) and pushes it.
 // kx/ky is the raw push; the enemy's knockbackResist scales it here.
@@ -18,7 +19,7 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   if (enemy.hp <= 0) {
     enemy.hp = 0;
     world.stats.kills++;
-    // Task 6: dropXp(world, enemy.x, enemy.y, ENEMIES[enemy.type].xp);
+    dropXp(world, enemy.x, enemy.y, ENEMIES[enemy.type].xp);
     world.events.push({ type: 'kill', x: enemy.x, y: enemy.y, enemyType: enemy.type });
     world.enemies.release(enemy);
   }

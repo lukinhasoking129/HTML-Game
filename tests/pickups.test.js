@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorld } from '../src/game/world.js';
+import { splitXp, updateGems } from '../src/game/pickups.js';
+
+const DT = 1 / 60;
+
+function addGem(world, x, y, value = 1) {
+  const g = world.gems.spawn();
+  g.x = x;
+  g.y = y;
+  g.value = value;
+  g.radius = 6;
+  g.vx = 0;
+  g.vy = 0;
+  g.pulled = false;
+  return g;
+}
+
+test('splitXp breaks XP into 20, 5 and 1 chunks, greedy', () => {
+  assert.deepEqual(splitXp(10), [5, 5]);
+  assert.deepEqual(splitXp(27), [20, 5, 1, 1]);
+  assert.deepEqual(splitXp(1), [1]);
+});
+
+test('gem at 50 is pulled inside the 60 radius and reaches the hero in under 1 s', () => {
+  const world = createWorld({ seed: 1 });
+  addGem(world, 50, 0);
+  let steps = 0;
+  while (world.gems.count > 0 && steps < 60) {
+    updateGems(world, DT);
+    steps++;
+  }
+  assert.equal(world.gems.count, 0, 'gem was not collected within 1 s');
+  assert.equal(world.xp, 1);
+  assert.ok(world.events.some((e) => e.type === 'gem' && e.value === 1));
+});
+
+test('gem at 200 is left alone', () => {
+  const world = createWorld({ seed: 1 });
+  const g = addGem(world, 200, 0);
+  for (let i = 0; i < 60; i++) updateGems(world, DT);
+  assert.equal(g.x, 200);
+  assert.equal(g.pulled, false);
+  assert.equal(world.gems.count, 1);
+});
+
+test('several gems collected in one step are all collected (reverse iteration)', () => {
+  const world = createWorld({ seed: 1 });
+  addGem(world, 5, 0);
+  addGem(world, 0, 5);
+  addGem(world, -5, 0);
+  updateGems(world, DT);
+  assert.equal(world.gems.count, 0);
+  assert.equal(world.xp, 3);
+});

@@ -2,14 +2,16 @@ import { createRng } from '../core/rng.js';
 import { createPool } from '../core/pool.js';
 import { SpatialGrid } from '../core/grid.js';
 import { HERO } from '../data/balance.js';
+import { computeStats } from '../data/passives.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
 import { updateSpawner } from './spawner.js';
 import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
+import { updateGems } from './pickups.js';
 
 export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1 } } = {}) {
-  const heroStats = { ...HERO, damageMul: 1, areaMul: 1 };
+  const heroStats = computeStats(HERO, {});
   return {
     rng: createRng(seed),
     time: 0,
@@ -42,7 +44,7 @@ export function stepWorld(world, dt, move) {
   updateEnemies(world, dt);
   updateWeapons(world, dt);
   updateContact(world, dt);
-  // Task 6: updateGems(world, dt);
+  updateGems(world, dt);
   for (let i = world.effects.length - 1; i >= 0; i--) {
     const fx = world.effects[i];
     fx.t += dt;

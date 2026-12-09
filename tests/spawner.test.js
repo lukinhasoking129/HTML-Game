@@ -24,19 +24,19 @@ test('pickEnemyType at minute 0.5 only gives crawler', () => {
   }
 });
 
-test('pickEnemyType at minute 2.5 skips spitter and renormalizes to crawler 55/80, flyer 25/80', () => {
+test('pickEnemyType at minute 2.5 gives crawler 55, flyer 25, spitter 20 (+-5 points each)', () => {
   const rng = createRng(12);
-  const counts = { crawler: 0, flyer: 0, other: 0 };
+  const counts = { crawler: 0, flyer: 0, spitter: 0, other: 0 };
   const n = 20000;
   for (let i = 0; i < n; i++) {
     const t = pickEnemyType(2.5, rng);
-    if (t === 'crawler') counts.crawler++;
-    else if (t === 'flyer') counts.flyer++;
+    if (t in counts) counts[t]++;
     else counts.other++;
   }
   assert.equal(counts.other, 0);
-  assert.ok(Math.abs((counts.crawler / n) * 100 - (55 / 80) * 100) < 5);
-  assert.ok(Math.abs((counts.flyer / n) * 100 - (25 / 80) * 100) < 5);
+  assert.ok(Math.abs((counts.crawler / n) * 100 - 55) < 5);
+  assert.ok(Math.abs((counts.flyer / n) * 100 - 25) < 5);
+  assert.ok(Math.abs((counts.spitter / n) * 100 - 20) < 5);
 });
 
 test('spawnPoint: 1000 points are outside rect and at most SPAWN_MARGIN+1 from its border', () => {

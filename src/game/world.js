@@ -5,6 +5,7 @@ import { HERO } from '../data/balance.js';
 import { computeStats } from '../data/passives.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
+import { updateShots } from './shots.js';
 import { updateSpawner } from './spawner.js';
 import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
@@ -31,6 +32,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     orbit: { angle: 0, cycleT: 0, active: true, shards: [] }, // Bone Orbit state
     novas: [], // Blood Nova rings
     pools: createPool(() => ({}), 32), // Vein Pools
+    shots: createPool(() => ({}), 200), // enemy projectiles (Spitter)
     heroStats,
     ichor: 0,
     pendingLevelUps: 0,
@@ -49,6 +51,7 @@ export function stepWorld(world, dt, move) {
   world.grid.clear();
   for (const e of world.enemies.items) world.grid.insert(e);
   updateEnemies(world, dt);
+  updateShots(world, dt);
   updateWeapons(world, dt);
   updateContact(world, dt);
   updateGems(world, dt);

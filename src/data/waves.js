@@ -4,6 +4,9 @@ export const MAX_ALIVE = 450;
 // Spawns happen this far outside the visible rectangle.
 export const SPAWN_MARGIN = 64;
 
+// Types the spawner may place in a run; the Spitter joins once its art exists (Task 8).
+export const SPAWNABLE = ['crawler', 'flyer', 'brute'];
+
 // Enemies per second at a given minute.
 export const spawnRate = (minute) => 1.5 + 0.6 * minute;
 

@@ -1,5 +1,5 @@
 import { visibleRect } from '../core/camera.js';
-import { MAX_ALIVE, SPAWN_MARGIN, spawnRate, pickEnemyType } from '../data/waves.js';
+import { MAX_ALIVE, SPAWN_MARGIN, SPAWNABLE, spawnRate, pickEnemyType } from '../data/waves.js';
 
 // Random point on the border of `rect` grown by `margin`, so it is always outside `rect`.
 // Each side is weighted by its length, which keeps the density even around the perimeter.
@@ -24,7 +24,7 @@ export function updateSpawner(world, dt, spawn) {
   const rect = visibleRect({ x: world.player.x, y: world.player.y }, world.view.w, world.view.h, world.view.zoom);
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
-    const type = pickEnemyType(world.time / 60, world.rng);
+    const type = pickEnemyType(world.time / 60, world.rng, SPAWNABLE);
     const { x, y } = spawnPoint(rect, world.rng);
     spawn(type, x, y);
     if (world.enemies.count >= MAX_ALIVE) break;

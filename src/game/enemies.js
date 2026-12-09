@@ -1,11 +1,16 @@
 import { ENEMIES, hpScale } from '../data/enemies.js';
 import { visibleRect } from '../core/camera.js';
 import { spawnPoint } from './spawner.js';
+import { fireShot } from './shots.js';
 
 const SEP_MAX = 60; // max separation speed per enemy, in units/s
 const WAVE_AMP = 0.6; // sideways bend of the 'wave' movement, relative to the direction to the hero
 const KNOCK_DECAY = 8; // knockback fades with exp(-8 * dt)
 const RESPAWN_FACTOR = 1.5; // enemies beyond this many diagonals of the view are moved back
+const KEEP_MAX = 250; // keepAway enemies hold about this far from the hero...
+const KEEP_VIEW = 0.4; // ...or this fraction of the visible width, whichever is smaller
+const KEEP_BAND = 20; // slack around the keep distance before the enemy moves
+const SHOT_RANGE = 150; // a spitter fires only within keep + this distance
 
 const neighbours = []; // reused buffer for grid queries
 
@@ -30,6 +35,9 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.orbitHitAt = -Infinity;
   e.facing = 1;
   e.phase = world.rng.range(0, 2 * Math.PI);
+  e.damage = def.damage;
+  e.shotT = def.shot ? world.rng.range(0, def.shot.every) : 0; // staggered, so a flock does not fire together
+  e.windup = false;
   return e;
 }
 
@@ -38,6 +46,7 @@ export function updateEnemies(world, dt) {
   const rect = visibleRect({ x: p.x, y: p.y }, world.view.w, world.view.h, world.view.zoom);
   const diag = Math.hypot(rect.x1 - rect.x0, rect.y1 - rect.y0);
   const farDist = RESPAWN_FACTOR * diag;
+  const keep = Math.min(KEEP_MAX, KEEP_VIEW * (rect.x1 - rect.x0));
   const knockDecay = Math.exp(-KNOCK_DECAY * dt);
 
   for (const e of world.enemies.items) {
@@ -55,7 +64,16 @@ export function updateEnemies(world, dt) {
     }
     if (dx !== 0) e.facing = dx > 0 ? 1 : -1;
 
-    if (def.move === 'wave') {
+    if (def.move === 'keepAway') {
+      // Too close: back off. In the band around keep: hold still. Far: walk in.
+      if (dist < keep - KEEP_BAND) {
+        dirX = -dirX;
+        dirY = -dirY;
+      } else if (dist <= keep + KEEP_BAND) {
+        dirX = 0;
+        dirY = 0;
+      }
+    } else if (def.move === 'wave') {
       const s = Math.sin(world.time * 4 + e.phase) * WAVE_AMP;
       // perp = (-dir.y, dir.x)
       const nx = dirX - dirY * s;
@@ -95,6 +113,21 @@ export function updateEnemies(world, dt) {
     e.kx *= knockDecay;
     e.ky *= knockDecay;
     e.flash = Math.max(0, e.flash - dt);
+
+    if (def.shot) {
+      const { every, windup } = def.shot;
+      const near = dist <= keep + SHOT_RANGE;
+      e.shotT += dt;
+      if (e.shotT >= every) {
+        if (near) {
+          fireShot(world, e);
+          e.shotT = 0;
+        } else {
+          e.shotT = every - windup; // wait just outside range, warn when it gets close
+        }
+      }
+      e.windup = near && e.shotT >= every - windup;
+    }
 
     if (Math.hypot(e.x - p.x, e.y - p.y) > farDist) {
       const pt = spawnPoint(rect, world.rng);

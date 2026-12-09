@@ -1,5 +1,5 @@
-// Screenshot of a running game: starts headless Edge, plays 100 s of game time through the
-// game's own modules, and saves a PNG. Usage: node tools/screenshot.mjs <url> <out.png> [dpr]
+// Screenshot of a running game: starts headless Edge, plays about 200 s of game time through the
+// game's own modules with a four-weapon kit, and saves a PNG. Usage: node tools/screenshot.mjs <url> <out.png> [dpr]
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Runs inside the page (serialized with toString): plays a run with the game's loop frozen,
 // then draws one frame by hand so the picture is exactly the chosen moment.
 async function playGame(dpr) {
-  for (let i = 0; i < 50 && !document.querySelector('.ag-btn-big'); i++) {
+  for (let i = 0; i < 100 && !document.querySelector('.ag-btn-big'); i++) {
     await new Promise((resolve) => setTimeout(resolve, 100)); // title screen still mounting
   }
   document.querySelector('.ag-btn-big').click();
@@ -24,31 +24,39 @@ async function playGame(dpr) {
   await new Promise((resolve) => setTimeout(resolve, 150)); // let its last pending frame run
   const W = await import('/src/game/world.js');
   const L = await import('/src/game/levelup.js');
+  const { spawnEnemy } = await import('/src/game/enemies.js');
+  const { BOTS } = await import('/tools/sim.js');
   const hud = await import('/src/ui/hud.js');
   const { drawFrame } = await import('/src/render/draw.js');
   const { loadSprites, createSpriteCache } = await import('/src/render/sprites.js');
   const { createCamera } = await import('/src/core/camera.js');
   const g = window.__game;
   g.invincible = true;
-  let f = 0;
-  // Card 0 by default; Gaze Beam is not in the starting kit, so take its card when offered.
-  const pick = (cards) => cards.find((c) => c.id === 'gazeBeam') ?? cards[0];
+  // A full kit of four, as a mid-run hero would carry, so several weapons show at once.
+  g.inventory.weapons = { clawSwipe: 4, gazeBeam: 3, boneOrbit: 4, veinPools: 3 };
+  const move = BOTS.circle({ x: g.player.x, y: g.player.y }); // orbits and collects, like a player
   const tick = () => {
-    if (g.state === 'levelup') L.applyCard(g, pick(L.rollCards(g, 3)));
-    W.stepWorld(g, 1 / 60, { x: Math.cos(f / 240), y: Math.sin(f / 240) });
-    f++;
+    if (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
+    W.stepWorld(g, 1 / 60, move(g));
   };
-  const beamNow = () => g.effects.some((fx) => fx.kind === 'beam' && fx.t <= 1 / 60);
-  const ready = () => g.state === 'playing' && beamNow() && g.gems.count >= 8;
-  for (let i = 0; i < 6000; i++) tick(); // 100 s of game time
+  const beamNow = () => g.effects.some((fx) => fx.kind === 'beam' && fx.t <= 0.4 * fx.life);
+  const eliteNear = () => g.enemies.items.some((e) => e.elite
+    && Math.abs(e.x - g.player.x) < 560 && Math.abs(e.y - g.player.y) < 300);
+  // Big foes flashing white on a hit read as blank shapes in a still picture.
+  const bigFlash = () => g.enemies.items.some((e) => e.flash > 0 && (e.elite || e.type === 'brute'));
+  const ready = () => g.state === 'playing' && beamNow() && g.shots.count >= 1
+    && g.gems.count >= 8 && eliteNear() && !bigFlash();
+  for (let i = 0; i < 12000; i++) tick(); // 200 s of game time
+  spawnEnemy(g, 'brute', g.player.x + 280, g.player.y - 110, { elite: true }); // one elite in frame
   let extraSteps = 0;
-  while (!ready() && extraSteps < 900) { tick(); extraSteps++; }
-  while (g.state === 'levelup') L.applyCard(g, pick(L.rollCards(g, 3)));
+  while (!ready() && extraSteps < 1800) { tick(); extraSteps++; }
+  while (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
   g.invincible = false;
   g.player.hp = Math.round(g.heroStats.maxHp * 0.72); // show some damage taken
   const names = [
-    'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute',
+    'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter',
     'floor', 'gem-small', 'gem-medium', 'gem-large',
+    'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
   ];
   g.view.dpr = dpr;
   const cache = createSpriteCache(await loadSprites(names), dpr);
@@ -57,6 +65,7 @@ async function playGame(dpr) {
   cam.y = g.player.y;
   drawFrame(document.getElementById('game').getContext('2d'), g, cam, g.view, cache, g.player.animT);
   hud.update(g);
+  await Promise.all([...document.images].map((img) => img.decode().catch(() => {}))); // HUD icons
   const types = {};
   for (const e of g.enemies.items) types[e.type] = (types[e.type] ?? 0) + 1;
   return {
@@ -64,7 +73,13 @@ async function playGame(dpr) {
     level: g.level,
     enemies: g.enemies.count,
     gems: g.gems.count,
+    shots: g.shots.count,
+    items: g.items.count,
+    pools: g.pools.count,
     beam: beamNow(),
+    elite: eliteNear(),
+    ichor: g.ichor,
+    weapons: g.inventory.weapons,
     types,
     mode: window.__ui.mode,
     extraSteps,

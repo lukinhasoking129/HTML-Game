@@ -4,19 +4,32 @@
 
 **[Play now](https://lukinhasoking129.github.io/HTML-Game/)**
 
-![Gameplay: The Watcher surrounded by crawlers in the abyss](docs/screenshot-v0.1.png)
+![Gameplay: The Watcher with four weapons against a swarm and an elite brute in the abyss](docs/screenshot-v0.2.png)
 
 Abyss Gazer is a survival arena game in the style of *Vampire Survivors*, built with plain HTML5 Canvas and ES modules. There are no dependencies and no build step.
 
 You play as **The Watcher**, a hooded creature of the abyss with one enormous eye glowing in the dark of its hood. You only move; your weapons attack on their own. Collect the crystals that enemies drop, pick upgrades when you level up, and stay alive as the swarm grows.
 
-## Features (v0.1)
+## Features (v0.2)
 
+- Six weapons that fire on their own, each with 5 levels:
+  - **Claw Swipe** slashes in an arc where you face
+  - **Gaze Beam** fires a piercing beam from the eye at the nearest foe
+  - **Bone Orbit** keeps bone shards circling you
+  - **Tentacle Lash** whips the foes in front of you
+  - **Blood Nova** bursts a ring of blood that pushes foes away
+  - **Vein Pools** opens pools of corrupt blood under foes that keep hurting them
+  - Up to 4 weapons and 4 passives per run
+- Six passives: Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger
+- Four enemy types: Crawler, Flyer, Brute and the new **Spitter**, a ranged enemy that keeps its distance and spits acid shots you can dodge
+- Elites every 90 seconds: bigger, much tougher, they hit harder and drop a chest
+- Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (a currency counted on the HUD; spending it comes with the shop in v0.5), and chests (a free upgrade plus 25 ichor, announced with a toast)
+- Special waves at 2:00, 4:00, 6:00 and 7:30: rings of crawlers, flyer swarms from one side, a brute pack, and a mixed final wave
+- Weapon and passive icons on the level-up cards and in the HUD slots
 - Animated hero with idle bob, blinking and facing
-- Three enemy types (Crawler, Flyer, Brute) with a continuous spawner that ramps up over time
-- Two weapons, **Claw Swipe** and **Gaze Beam**, that fire automatically
-- Contact damage and HP, with XP crystals that fly to you
-- Level-up cards: choose 1 of 3 from 2 weapons and 6 passives (Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger)
+- Continuous spawner that ramps up over time
+- Contact damage and HP, with XP crystals that fly to you; old crystals merge into bigger ones to keep the map readable
+- Level-up cards: choose 1 of 3 upgrades (a new weapon, a weapon level or a passive)
 - Title screen, HUD, pause, game over
 - Auto-pause when the tab loses focus
 
@@ -27,6 +40,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Swap-remove object pools (450 enemies, 1200 gems)
 - Seeded RNG (mulberry32), so a run can be repeated with `?seed=N`
 - Pure game logic tested in Node with `node:test`; the DOM and canvas stay out of it
+- Headless balance simulator: bots play full 8-minute runs in Node (`tools/sim.js`), and balance tests pin the level curve and the time to the first level-up
 
 ## Controls
 
@@ -54,11 +68,19 @@ node --test
 
 Requires Node.js 20 or newer. CI runs the tests on Node 24 for every push and pull request. Game logic in `src/core`, `src/data` and `src/game` never touches the DOM or the canvas, so it runs in Node.
 
+## Balance simulation
+
+```bash
+node tools/simulate.mjs --bot dodger --seeds 1,2,3 --mortal
+```
+
+For each seed it prints the level reached at each minute, the time of the first level-up, when the hero died and the kill count. Bots: `circle`, `skirmish`, `dodger`, `kite`, `flee` and `still`. Without `--mortal` the hero is invincible.
+
 ## Debug switches
 
 Add these to the URL:
 
-- `?debug=1` shows a panel with FPS, frame time, entity counts, and buttons for Invincible, +1 minute and Level up
+- `?debug=1` shows a panel with FPS, frame time, entity counts, and buttons for Invincible, +1 minute, Level up, Elite (spawns an elite next to you) and All weapons (gives every weapon at level 5)
 - `?seed=N` fixes the random seed, so a run can be repeated
 - `?stress=1` starts a stress run: 450 enemies, spawner off, hero invincible
 
@@ -75,8 +97,9 @@ src/
   game/weapons/       one module per weapon
   render/             drawing, sprite cache, hero pose
   ui/                 DOM screens: title, HUD, cards, pause, game over, debug panel
-assets/               procedural SVG sprites (generated)
-tools/                generate_art.py (art generator), screenshot.mjs (README screenshot tool)
+assets/               procedural SVG sprites (generated), plus assets/icons/ (weapon and passive icons)
+tools/                generate_art.py (art generator), screenshot.mjs (README screenshot tool),
+                      sim.js (headless balance simulator), simulate.mjs (its CLI)
 tests/                node:test suites
 docs/                 images used in this README
 .github/workflows/    CI: runs node --test on push and pull request
@@ -97,7 +120,7 @@ The script uses Python 3 and only the standard library, with fixed seeds, so the
 | Version | Goal | Status |
 | --- | --- | --- |
 | v0.1 | Playable foundation: hero, 3 enemies, 2 weapons, 6 passives, title, HUD, pause, game over | Done |
-| v0.2 | Full arsenal: 4 more weapons, a ranged enemy, elites and chests, more pickups, special waves, weapon icons | Planned |
+| v0.2 | Full arsenal: 4 more weapons, a ranged enemy, elites and chests, more pickups, special waves, weapon icons | Done |
 | v0.3 | Impact and sound: hit flash, damage numbers, hit-stop, screen shake, particles, synthesized sound effects and music, settings | Planned |
 | v0.4 | Boss and Boss Rush | Planned |
 | v0.5 | Meta progression and platforms: save, shop, gamepad, touch joystick | Planned |

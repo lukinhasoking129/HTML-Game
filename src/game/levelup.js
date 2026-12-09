@@ -112,9 +112,8 @@ export function rollCards(world, count = 3) {
   return picked;
 }
 
-// Applies a chosen card, recomputes the hero stats and closes one pending level-up.
-export function applyCard(world, card) {
-  if (world.pendingLevelUps <= 0) return; // a stray pick must not push the queue below zero
+// Applies a card's effect and recomputes the hero stats. Does not touch the level-up queue.
+export function grantCard(world, card) {
   const inv = world.inventory;
   if (card.kind === 'heal') {
     world.player.hp = Math.min(world.heroStats.maxHp, world.player.hp + HEAL_AMOUNT);
@@ -126,6 +125,12 @@ export function applyCard(world, card) {
     inv.passives[card.id] = card.to;
   }
   world.heroStats = computeStats(HERO, inv.passives);
+}
+
+// Applies a chosen card and closes one pending level-up.
+export function applyCard(world, card) {
+  if (world.pendingLevelUps <= 0) return; // a stray pick must not push the queue below zero
+  grantCard(world, card);
   world.pendingLevelUps -= 1;
   if (world.pendingLevelUps === 0) world.state = 'playing';
 }

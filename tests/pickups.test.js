@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
-import { splitXp, updateGems } from '../src/game/pickups.js';
+import { mergeOldGems, splitXp, updateGems } from '../src/game/pickups.js';
 
 const DT = 1 / 60;
 
@@ -64,4 +64,31 @@ test('several gems collected in one step are all collected (reverse iteration)',
   updateGems(world, DT);
   assert.equal(world.gems.count, 0);
   assert.equal(world.xp, 3);
+});
+
+test('above 300 gems the oldest calm ones merge into one, down to 250; flying gems stay intact', () => {
+  const world = createWorld({ seed: 1 });
+  const gems = [];
+  for (let i = 0; i < 301; i++) {
+    const g = addGem(world, 100 + i, 0);
+    g.born = i;
+    gems.push(g);
+  }
+  // the two oldest are flying: they must not be merged
+  gems[0].pulled = true;
+  gems[1].pulled = true;
+  const flying = [gems[0], gems[1]].map((g) => ({ g, x: g.x, y: g.y }));
+
+  mergeOldGems(world);
+
+  assert.ok(world.gems.count <= 300, `count ${world.gems.count}`);
+  assert.equal(world.gems.count, 250);
+  assert.equal(world.gems.items.reduce((sum, g) => sum + g.value, 0), 301);
+  for (const { g, x, y } of flying) {
+    assert.ok(world.gems.items.includes(g), 'flying gem was released');
+    assert.equal(g.pulled, true);
+    assert.equal(g.value, 1);
+    assert.equal(g.x, x);
+    assert.equal(g.y, y);
+  }
 });

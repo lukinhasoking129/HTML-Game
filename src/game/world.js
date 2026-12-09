@@ -10,6 +10,7 @@ import { updateSpawner } from './spawner.js';
 import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
 import { updateGems } from './pickups.js';
+import { updateItems } from './items.js';
 import { MAX_ALIVE } from '../data/waves.js';
 
 export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 } } = {}) {
@@ -31,6 +32,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     weaponTimers: {},
     orbit: { angle: 0, cycleT: 0, active: true, shards: [] }, // Bone Orbit state
     novas: [], // Blood Nova rings
+    items: createPool(() => ({}), 200), // heal, magnet, ichor and chest pickups
     pools: createPool(() => ({}), 32), // Vein Pools
     shots: createPool(() => ({}), 200), // enemy projectiles (Spitter)
     heroStats,
@@ -55,6 +57,7 @@ export function stepWorld(world, dt, move) {
   updateWeapons(world, dt);
   updateContact(world, dt);
   updateGems(world, dt);
+  updateItems(world, dt);
   for (let i = world.effects.length - 1; i >= 0; i--) {
     const fx = world.effects[i];
     fx.t += dt;

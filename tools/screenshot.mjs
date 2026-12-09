@@ -1,0 +1,185 @@
+// Screenshot of a running game: starts headless Edge, plays 45 s of game time through the
+// game's own modules, and saves a PNG. Usage: node tools/screenshot.mjs <url> <out.png>
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const PORT = 9334;
+const WIDTH = 1280;
+const HEIGHT = 720;
+const GLOBAL_TIMEOUT_MS = 60_000;
+const EDGE_DEFAULT = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Runs inside the page (serialized with toString): starts a run and plays it with invincibility.
+async function playGame() {
+  document.querySelector('.ag-btn-big').click();
+  const W = await import('/src/game/world.js');
+  const L = await import('/src/game/levelup.js');
+  const g = window.__game;
+  g.invincible = true;
+  for (let f = 0; f < 2700; f++) {
+    if (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
+    W.stepWorld(g, 1 / 60, { x: Math.cos(f / 120), y: Math.sin(f / 120) });
+  }
+  while (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
+  g.invincible = false;
+  return { time: g.time, level: g.level, enemies: g.enemies.count, mode: window.__ui.mode };
+}
+
+async function portInUse() {
+  try {
+    await fetch(`http://127.0.0.1:${PORT}/json/version`, { signal: AbortSignal.timeout(500) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function startEdge(session) {
+  const exe = process.env.EDGE_PATH || EDGE_DEFAULT;
+  session.edge = spawn(exe, [
+    '--headless=new',
+    `--remote-debugging-port=${PORT}`,
+    `--window-size=${WIDTH},${HEIGHT}`,
+    '--hide-scrollbars',
+    '--no-first-run',
+    '--no-default-browser-check',
+    `--user-data-dir=${session.userDataDir}`,
+    'about:blank',
+  ], { stdio: 'ignore', windowsHide: true });
+  session.edge.on('error', (err) => { session.spawnError = err; });
+}
+
+async function pageTarget(session) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    if (session.spawnError) {
+      throw new Error(`could not start Edge (set EDGE_PATH if it is elsewhere): ${session.spawnError.message}`);
+    }
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+      const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+      if (page) return page.webSocketDebuggerUrl;
+    } catch {
+      // Edge is not listening yet
+    }
+    await sleep(200);
+  }
+  throw new Error(`no page target on port ${PORT} within 10 s`);
+}
+
+// Minimal CDP client: commands by id, and one-shot waits for events.
+function connect(wsUrl) {
+  const ws = new WebSocket(wsUrl);
+  const pending = new Map();
+  const waiters = new Map();
+  let nextId = 1;
+  ws.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id !== undefined) {
+      const call = pending.get(msg.id);
+      if (!call) return;
+      pending.delete(msg.id);
+      if (msg.error) call.reject(new Error(`${call.method}: ${msg.error.message}`));
+      else call.resolve(msg.result);
+    } else if (msg.method && waiters.has(msg.method)) {
+      waiters.get(msg.method)();
+      waiters.delete(msg.method);
+    }
+  };
+  ws.onclose = () => {
+    for (const call of pending.values()) call.reject(new Error('DevTools socket closed'));
+    pending.clear();
+  };
+  const open = new Promise((resolve, reject) => {
+    ws.onopen = resolve;
+    ws.onerror = () => reject(new Error('could not open the DevTools socket'));
+  });
+  return {
+    open,
+    send(method, params = {}) {
+      return new Promise((resolve, reject) => {
+        const id = nextId++;
+        pending.set(id, { resolve, reject, method });
+        ws.send(JSON.stringify({ id, method, params }));
+      });
+    },
+    once(event) {
+      return new Promise((resolve) => waiters.set(event, resolve));
+    },
+    close() {
+      ws.close();
+    },
+  };
+}
+
+async function capture(url, outPath, session) {
+  if (await portInUse()) throw new Error(`port ${PORT} is already in use; close that DevTools session first`);
+  startEdge(session);
+  session.cdp = connect(await pageTarget(session));
+  await session.cdp.open;
+  const cdp = session.cdp;
+  await cdp.send('Page.enable');
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  const loaded = cdp.once('Page.loadEventFired');
+  const nav = await cdp.send('Page.navigate', { url });
+  if (nav.errorText) throw new Error(`navigation failed: ${nav.errorText}`);
+  await loaded;
+  await sleep(1500);
+  const evaluated = await cdp.send('Runtime.evaluate', {
+    expression: `(${playGame.toString()})()`,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (evaluated.exceptionDetails) {
+    const text = evaluated.exceptionDetails.exception?.description ?? evaluated.exceptionDetails.text;
+    throw new Error(`game script failed: ${text}`);
+  }
+  await sleep(800);
+  const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+  const target = path.resolve(outPath);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, Buffer.from(shot.data, 'base64'));
+  return { result: evaluated.result.value, saved: target };
+}
+
+function cleanup(session) {
+  try { session.cdp?.close(); } catch { /* socket already gone */ }
+  if (session.edge?.pid) {
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/PID', String(session.edge.pid), '/T', '/F'], { stdio: 'ignore' });
+    } else {
+      session.edge.kill('SIGKILL');
+    }
+  }
+  try { fs.rmSync(session.userDataDir, { recursive: true, force: true }); } catch { /* Edge may still hold files */ }
+}
+
+const [url, outPath] = process.argv.slice(2);
+if (!url || !outPath) {
+  console.error('usage: node tools/screenshot.mjs <url> <out.png>');
+  process.exit(2);
+}
+
+const session = { userDataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'abyss-shot-')), edge: null, cdp: null };
+let timer;
+const timeout = new Promise((_, reject) => {
+  timer = setTimeout(() => reject(new Error(`global ${GLOBAL_TIMEOUT_MS / 1000} s timeout`)), GLOBAL_TIMEOUT_MS);
+});
+
+let exitCode = 0;
+try {
+  const { result, saved } = await Promise.race([capture(url, outPath, session), timeout]);
+  console.log(JSON.stringify(result));
+  console.log(`saved ${saved}`);
+} catch (err) {
+  console.error(`screenshot failed: ${err.message}`);
+  exitCode = 1;
+} finally {
+  clearTimeout(timer);
+  cleanup(session);
+}
+process.exit(exitCode);

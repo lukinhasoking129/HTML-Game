@@ -48,6 +48,31 @@ body {
   pointer-events: auto;
 }
 
+/* Title: a free 200px band in the middle keeps the hero (at the window centre) unveiled. */
+.ag-layer.ag-title {
+  display: grid;
+  grid-template-rows: 1fr 200px 1fr;
+  gap: 0;
+  justify-items: center;
+  background: radial-gradient(ellipse at center, rgba(10, 27, 44, 0.1) 0%, rgba(10, 27, 44, 0.55) 45%, rgba(10, 27, 44, 0.92) 100%);
+}
+
+.ag-title-top,
+.ag-title-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.ag-title-top {
+  align-self: end;
+}
+
+.ag-title-bottom {
+  align-self: start;
+}
+
 .ag-h1 {
   margin: 0;
   font-family: var(--ag-title);

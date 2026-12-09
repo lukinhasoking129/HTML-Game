@@ -6,13 +6,16 @@ let layer = null;
 export function mount(root, { onPlay }) {
   unmount();
   const play = button('ag-btn ag-btn-big', 'Play', onPlay);
-  layer = make('div', 'ag-layer');
-  layer.append(
+  const top = make('div', 'ag-title-top');
+  top.append(
     make('h1', 'ag-h1', 'Abyss Gazer'),
     make('p', 'ag-tagline', 'Survive the abyss. Stare back.'),
-    play,
-    make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'),
   );
+  const bottom = make('div', 'ag-title-bottom');
+  bottom.append(play, make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
+  layer = make('div', 'ag-layer ag-title');
+  layer.append(top, make('div'), bottom); // the empty middle row keeps the hero visible
+
   root.append(layer);
   play.focus();
 }

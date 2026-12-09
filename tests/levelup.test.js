@@ -1,9 +1,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
-import { addXp, rollCards, applyCard } from '../src/game/levelup.js';
+import { addXp, rollCards, applyCard, weaponDiff } from '../src/game/levelup.js';
 import { computeStats } from '../src/data/passives.js';
 import { HERO } from '../src/data/balance.js';
+import { WEAPONS } from '../src/data/weapons.js';
+
+test('weaponDiff boneOrbit 4 to 5 says "Always active"', () => {
+  const lv = WEAPONS.boneOrbit.levels;
+  assert.ok(weaponDiff(lv[3], lv[4]).includes('Always active'), weaponDiff(lv[3], lv[4]));
+});
+
+test('weaponDiff bloodNova 4 to 5 says "Second ring"', () => {
+  const lv = WEAPONS.bloodNova.levels;
+  assert.ok(weaponDiff(lv[3], lv[4]).includes('Second ring'), weaponDiff(lv[3], lv[4]));
+});
+
+test('weaponDiff tentacleLash 3 to 4 says "Adds a vertical lash"', () => {
+  const lv = WEAPONS.tentacleLash.levels;
+  assert.ok(weaponDiff(lv[2], lv[3]).includes('Adds a vertical lash'), weaponDiff(lv[2], lv[3]));
+});
+
+test('weaponDiff veinPools 2 to 3 says "Radius 45 → 58.5"', () => {
+  const lv = WEAPONS.veinPools.levels;
+  assert.ok(weaponDiff(lv[1], lv[2]).includes('Radius 45 → 58.5'), weaponDiff(lv[1], lv[2]));
+});
 
 test('applyCard with no pending level-up changes nothing', () => {
   const world = createWorld({ seed: 1 });

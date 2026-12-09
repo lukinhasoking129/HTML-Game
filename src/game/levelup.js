@@ -23,15 +23,33 @@ export function addXp(world, amount) {
   return gained;
 }
 
+// Card text per stat. Returns null when the change to that stat gets no line on the card.
+const DIFF_TEXT = {
+  damage: (a, b) => `Damage ${a} → ${b}`,
+  cooldown: (a, b) => `Cooldown ${a} → ${b} s`,
+  range: (a, b) => `Range ${a} → ${b}`,
+  width: (a, b) => `Width ${a} → ${b}`,
+  beams: (a, b) => `Beams ${a} → ${b}`,
+  backSwing: (a, b) => (!a && b ? 'Also strikes behind' : null),
+  shards: (a, b) => `Shards ${a} → ${b}`,
+  active: (a, b) => `Active ${a} → ${b} s`,
+  off: (a, b) => (b === 0 ? 'Always active' : `Off ${a} → ${b} s`), // off 0 means always active
+  length: (a, b) => `Length ${a} → ${b}`,
+  vertical: (a, b) => (!a && b ? 'Adds a vertical lash' : null),
+  radius: (a, b) => `Radius ${a} → ${b}`,
+  rings: (a, b) => (b === 2 ? 'Second ring' : `Rings ${a} → ${b}`),
+  pools: (a, b) => `Pools ${a} → ${b}`,
+  duration: (a, b) => `Duration ${a} → ${b} s`,
+};
+
 // Describes what changes from one weapon level to the next, for the card text.
-function weaponDiff(a, b) {
+export function weaponDiff(a, b) {
   const parts = [];
-  if (a.damage !== b.damage) parts.push(`Damage ${a.damage} → ${b.damage}`);
-  if (a.cooldown !== b.cooldown) parts.push(`Cooldown ${a.cooldown} → ${b.cooldown} s`);
-  if (a.range !== b.range) parts.push(`Range ${a.range} → ${b.range}`);
-  if (a.width !== b.width) parts.push(`Width ${a.width} → ${b.width}`);
-  if (a.beams !== b.beams) parts.push(`Beams ${a.beams} → ${b.beams}`);
-  if (!a.backSwing && b.backSwing) parts.push('Also strikes behind');
+  for (const key of Object.keys(DIFF_TEXT)) {
+    if (a[key] === b[key]) continue;
+    const text = DIFF_TEXT[key](a[key], b[key]);
+    if (text) parts.push(text);
+  }
   return parts.join(' · ');
 }
 

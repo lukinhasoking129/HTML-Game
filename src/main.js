@@ -10,6 +10,7 @@ import { spawnEnemy } from './game/enemies.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { drawFrame } from './render/draw.js';
+import { snapshotPrev, lerpIn, lerpOut } from './render/interp.js';
 import { MAX_ALIVE } from './data/waves.js';
 import { createAudio } from './audio/engine.js';
 import { createCues, cuesFor, heartDue } from './audio/cues.js';
@@ -234,6 +235,7 @@ for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListe
 
 startLoop({
   update(dt) {
+    snapshotPrev(world, cam);
     const t0 = performance.now();
     // Drain both keys every step so a press made on another screen cannot pause the run later.
     const esc = keyboard.consume('Escape');
@@ -272,14 +274,16 @@ startLoop({
     }
     perf.work += performance.now() - t0;
   },
-  render() {
+  render(alpha) {
     const t0 = performance.now();
     if ((window.devicePixelRatio || 1) !== dpr) resize(); // browser zoom or a monitor change without a resize event
+    lerpIn(world, cam, alpha);
     drawFrame(ctx, world, cam, world.view, cache, world.player.animT, fx, {
       shake: settings.shake && mode === 'run', // no tremor under the pause or the card screen
       numbers: settings.damageNumbers,
       reducedMotion: motionQuery.matches,
     });
+    lerpOut(world, cam);
     // Sounds for this frame's events and the low-hp heartbeat; both run before the events are cleared.
     const soundNow = performance.now() / 1000;
     for (const c of cuesFor(cues, world.events, soundNow)) audio.play(c.id, c.rate);

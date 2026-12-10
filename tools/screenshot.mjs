@@ -30,14 +30,22 @@ async function playGame(dpr) {
   const { drawFrame } = await import('/src/render/draw.js');
   const { loadSprites, createSpriteCache } = await import('/src/render/sprites.js');
   const { createCamera } = await import('/src/core/camera.js');
+  const F = await import('/src/fx/fxworld.js');
+  const fx = F.createFx(); // effects state, fed only for the last steps so the picture shows numbers and particles
   const g = window.__game;
   g.invincible = true;
   // A full kit of four, as a mid-run hero would carry, so several weapons show at once.
   g.inventory.weapons = { clawSwipe: 4, gazeBeam: 3, boneOrbit: 4, veinPools: 3 };
   const move = BOTS.circle({ x: g.player.x, y: g.player.y }); // orbits and collects, like a player
+  let feedFx = false;
   const tick = () => {
     if (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
     W.stepWorld(g, 1 / 60, move(g));
+    if (feedFx) {
+      F.fxEvents(fx, g.events, g, { numbers: true });
+      F.updateFx(fx, 1 / 60, 1 / 60);
+    }
+    g.events.length = 0; // the game loop clears events each frame; the headless loop must too
   };
   const beamNow = () => g.effects.some((fx) => fx.kind === 'beam' && fx.t <= 0.4 * fx.life);
   const eliteNear = () => g.enemies.items.some((e) => e.elite
@@ -49,6 +57,7 @@ async function playGame(dpr) {
   for (let i = 0; i < 12000; i++) tick(); // 200 s of game time
   spawnEnemy(g, 'brute', g.player.x + 280, g.player.y - 110, { elite: true }); // one elite in frame
   let extraSteps = 0;
+  feedFx = true; // from here on the effects run; numbers live 0.6 s, so the last hits are on screen
   while (!ready() && extraSteps < 1800) { tick(); extraSteps++; }
   while (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
   g.invincible = false;
@@ -63,7 +72,11 @@ async function playGame(dpr) {
   const cam = createCamera();
   cam.x = g.player.x;
   cam.y = g.player.y;
-  drawFrame(document.getElementById('game').getContext('2d'), g, cam, g.view, cache, g.player.animT);
+  drawFrame(document.getElementById('game').getContext('2d'), g, cam, g.view, cache, g.player.animT, fx, {
+    shake: false,
+    numbers: true,
+    reducedMotion: true,
+  });
   hud.update(g);
   await Promise.all([...document.images].map((img) => img.decode().catch(() => {}))); // HUD icons
   const types = {};
@@ -84,6 +97,8 @@ async function playGame(dpr) {
     mode: window.__ui.mode,
     extraSteps,
     capped: !ready(),
+    fxNumbers: fx.numbers.length,
+    fxParticles: fx.particles.length,
   };
 }
 

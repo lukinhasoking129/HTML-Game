@@ -4,17 +4,17 @@
 
 **[Play now](https://lukinhasoking129.github.io/HTML-Game/)**
 
-![Gameplay: The Watcher with four weapons against a swarm and an elite brute in the abyss](docs/screenshot-v0.2.png)
+![Gameplay: The Watcher with four weapons against a swarm and an elite brute, with damage numbers and particles](docs/screenshot-v0.3.png)
 
 Abyss Gazer is a survival arena game in the style of *Vampire Survivors*, built with plain HTML5 Canvas and ES modules. There are no dependencies and no build step.
 
 You play as **The Watcher**, a hooded creature of the abyss with one enormous eye glowing in the dark of its hood. You only move; your weapons attack on their own. Collect the crystals that enemies drop, pick upgrades when you level up, and stay alive as the swarm grows.
 
-## Features (v0.2)
+## Features (v0.3)
 
 - Six weapons that fire on their own, each with 5 levels:
-  - **Claw Swipe** slashes in an arc where you face
-  - **Gaze Beam** fires a piercing beam from the eye at the nearest foe
+  - **Claw Swipe** slashes in an arc at the nearest foe; from level 3 it also swings back the opposite way
+  - **Gaze Beam** fires a piercing beam from the drawn eye at the nearest foe
   - **Bone Orbit** keeps bone shards circling you
   - **Tentacle Lash** whips the foes on both sides of you
   - **Blood Nova** bursts a ring of blood that pushes foes away
@@ -32,6 +32,15 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Level-up cards: choose 1 of 3 upgrades (a new weapon, a weapon level or a passive)
 - Title screen, HUD, pause, game over
 - Auto-pause when the tab loses focus
+- Impact: white hit flash, damage numbers (bigger for hits of 50 or more), a short hit-stop on brute and elite kills and when the hero is hurt, screen shake, death particles and bone chips, ground stains that fade in 4 seconds
+- Each enemy type moves its own way: crawlers jitter, flyers beat their wings, brutes sway, spitters breathe
+- Level-up slow motion (0.3 seconds at a quarter speed, with the hero invulnerable), and a red low-health vignette that pulses when HP is under 25%
+- Level-up cards slide in
+- Settings screen, on the title and pause screens: Master, Music and Effects volumes; Screen shake, Damage numbers and Show FPS toggles; Fullscreen. Saved in the browser. With the system's reduced-motion setting on, the shake and the card slide are off even if their toggles are on
+
+## Sound
+
+Every sound effect is synthesized in the browser: 13 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
 
 ## Technical highlights
 
@@ -49,6 +58,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 | Move | `W` `A` `S` `D` or Arrow keys |
 | Pause | `Esc` or `P` |
 | Pick a level-up card | `1` `2` `3`, or `Left` / `Right` + `Enter`, or click |
+| Mute | `M` |
 
 ## Run locally
 
@@ -96,7 +106,10 @@ src/
   game/               game rules: world step, player, enemies, combat, pickups, level-up
   game/weapons/       one module per weapon
   render/             drawing, sprite cache, hero pose
-  ui/                 DOM screens: title, HUD, cards, pause, game over, debug panel
+  ui/                 DOM screens: title, HUD, cards, pause, game over, settings, debug panel
+  fx/                 visual effects: time freeze and slow motion, particles, decals, damage numbers, shake
+                      (pure and tested; they read world events and never write to the world)
+  audio/              sound: cue rules (pure and tested), synthesized effects, live music
 assets/               procedural SVG sprites (generated), plus assets/icons/ (weapon and passive icons)
 tools/                generate_art.py (art generator), screenshot.mjs (README screenshot tool),
                       sim.js (headless balance simulator), simulate.mjs (its CLI)
@@ -121,7 +134,7 @@ The script uses Python 3 and only the standard library, with fixed seeds, so the
 | --- | --- | --- |
 | v0.1 | Playable foundation: hero, 3 enemies, 2 weapons, 6 passives, title, HUD, pause, game over | Done |
 | v0.2 | Full arsenal: 4 more weapons, a ranged enemy, elites and chests, more pickups, special waves, weapon icons | Done |
-| v0.3 | Impact and sound: hit flash, damage numbers, hit-stop, screen shake, particles, synthesized sound effects and music, settings | Planned |
+| v0.3 | Impact and sound: hit flash, damage numbers, hit-stop, screen shake, particles, synthesized sound effects and music, settings | Done |
 | v0.4 | Boss and Boss Rush | Planned |
 | v0.5 | Meta progression and platforms: save, shop, gamepad, touch joystick | Planned |
 | v1.0 | Polish and release: at least 55 FPS in stress mode, final README with GIF | Planned |

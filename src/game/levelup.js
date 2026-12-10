@@ -35,7 +35,7 @@ const DIFF_TEXT = {
   active: (a, b) => `Active ${a} → ${b} s`,
   off: (a, b) => (b === 0 ? 'Always active' : `Off ${a} → ${b} s`), // off 0 means always active
   length: (a, b) => `Length ${a} → ${b}`,
-  vertical: (a, b) => (!a && b ? 'Adds a vertical lash' : null),
+  vertical: (a, b) => (!a && b ? 'Adds two side lashes' : null),
   radius: (a, b) => `Radius ${a} → ${b}`,
   rings: (a, b) => (b === 2 ? 'Second ring' : `Rings ${a} → ${b}`),
   pools: (a, b) => `Pools ${a} → ${b}`,

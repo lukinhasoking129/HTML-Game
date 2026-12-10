@@ -103,6 +103,7 @@ function tentacle(ctx, bx, by, dx, dy, len, hw, wave, phase, sEnd, k) {
 }
 
 // Tentacle Lash: one writhing tentacle per direction, from the hero out to its length. Tip extends over 0.06 s.
+// fx.angle turns the directions to the aim (undefined means 0).
 function drawLash(ctx, fx, toX, toY, zd) {
   const bx = toX(fx.x);
   const by = toY(fx.y);
@@ -113,8 +114,12 @@ function drawLash(ctx, fx, toX, toY, zd) {
   const phase = fx.t * 10; // makes it writhe
   const dirs = [[1, 0], [-1, 0]];
   if (fx.vertical) dirs.push([0, 1], [0, -1]);
+  const c = Math.cos(fx.angle ?? 0);
+  const s = Math.sin(fx.angle ?? 0);
   ctx.lineJoin = 'round';
-  for (const [dx, dy] of dirs) {
+  for (const [ux, uy] of dirs) {
+    const dx = ux * c - uy * s;
+    const dy = ux * s + uy * c;
     tentacle(ctx, bx, by, dx, dy, len, hw, wave, phase, 1, 1);
     ctx.fillStyle = '#085a6c';
     ctx.fill();

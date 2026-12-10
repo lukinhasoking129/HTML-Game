@@ -1,4 +1,5 @@
-// Tentacle Lash: whips out to each side of the hero (and up and down from level 4), one hit per foe per shot.
+// Tentacle Lash: one tentacle aims at the nearest live foe, the other goes the opposite way (from level 4, two more sideways).
+// One hit per foe per shot.
 import { applyDamage } from '../combat.js';
 import { awayFrom, segmentHitsCircle } from '../geom.js';
 
@@ -10,11 +11,31 @@ export function fireTentacleLash(world, lv, mods) {
   const length = lv.length * mods.areaMul;
   const width = lv.width * mods.areaMul;
   const amount = lv.damage * mods.damageMul;
+
+  // Aim at the nearest live foe; no foe, or one exactly on the hero (distance < 1e-6), means the facing.
+  let near = null;
+  let best = Infinity;
+  for (const e of world.enemies.items) {
+    if (e.hp <= 0) continue;
+    const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+    if (d2 < best) {
+      best = d2;
+      near = e;
+    }
+  }
+  let ax = p.facing;
+  let ay = 0;
+  if (near && best >= 1e-12) {
+    const d = Math.sqrt(best);
+    ax = (near.x - p.x) / d;
+    ay = (near.y - p.y) / d;
+  }
+
   const ends = [
-    [p.x + length, p.y],
-    [p.x - length, p.y],
+    [p.x + ax * length, p.y + ay * length],
+    [p.x - ax * length, p.y - ay * length],
   ];
-  if (lv.vertical) ends.push([p.x, p.y + length], [p.x, p.y - length]);
+  if (lv.vertical) ends.push([p.x - ay * length, p.y + ax * length], [p.x + ay * length, p.y - ax * length]);
 
   hits.length = 0;
   world.grid.query(p.x, p.y, length + width / 2, hits);
@@ -28,6 +49,6 @@ export function fireTentacleLash(world, lv, mods) {
     applyDamage(world, e, amount, 'tentacleLash', u.x * lv.knockback, u.y * lv.knockback);
   }
 
-  world.effects.push({ kind: 'lash', x: p.x, y: p.y, length, width, vertical: lv.vertical, t: 0, life: 0.22 });
+  world.effects.push({ kind: 'lash', x: p.x, y: p.y, length, width, vertical: lv.vertical, angle: Math.atan2(ay, ax), t: 0, life: 0.22 });
   return true;
 }

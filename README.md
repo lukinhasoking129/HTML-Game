@@ -16,7 +16,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Claw Swipe** slashes in an arc at the nearest foe; from level 3 it also swings back the opposite way
   - **Gaze Beam** fires a piercing beam from the drawn eye at the nearest foe
   - **Bone Orbit** keeps bone shards circling you
-  - **Tentacle Lash** whips the foes on both sides of you
+  - **Tentacle Lash** whips the nearest foe and the one behind you
   - **Blood Nova** bursts a ring of blood that pushes foes away
   - **Vein Pools** opens pools of corrupt blood under foes that keep hurting them
   - Up to 4 weapons and 4 passives per run

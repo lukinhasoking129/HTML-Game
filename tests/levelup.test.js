@@ -16,9 +16,9 @@ test('weaponDiff bloodNova 4 to 5 says "Second ring"', () => {
   assert.ok(weaponDiff(lv[3], lv[4]).includes('Second ring'), weaponDiff(lv[3], lv[4]));
 });
 
-test('weaponDiff tentacleLash 3 to 4 says "Adds a vertical lash"', () => {
+test('weaponDiff tentacleLash 3 to 4 says "Adds two side lashes"', () => {
   const lv = WEAPONS.tentacleLash.levels;
-  assert.ok(weaponDiff(lv[2], lv[3]).includes('Adds a vertical lash'), weaponDiff(lv[2], lv[3]));
+  assert.ok(weaponDiff(lv[2], lv[3]).includes('Adds two side lashes'), weaponDiff(lv[2], lv[3]));
 });
 
 test('weaponDiff veinPools 2 to 3 says "Radius 45 → 58.5"', () => {

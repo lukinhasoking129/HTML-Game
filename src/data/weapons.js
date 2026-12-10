@@ -39,7 +39,7 @@ export const WEAPONS = {
   tentacleLash: {
     id: 'tentacleLash',
     name: 'Tentacle Lash',
-    blurb: 'Tentacles whip out to both sides of you.',
+    blurb: 'Tentacles whip at the nearest foe and behind you.',
     levels: [
       { cooldown: 1.3, damage: 14, length: 160, width: 30, knockback: 60, vertical: false },
       { cooldown: 1.3, damage: 18, length: 160, width: 30, knockback: 60, vertical: false },

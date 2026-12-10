@@ -49,8 +49,10 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
   };
 }
 
-export function stepWorld(world, dt, move) {
-  if (world.state !== 'playing') return;
+// ignoreLevelUp lets the world run under the level-up card screen (slow motion); never in 'dead'.
+export function stepWorld(world, dt, move, { ignoreLevelUp = false } = {}) {
+  const running = world.state === 'playing' || (world.state === 'levelup' && ignoreLevelUp);
+  if (!running) return;
   updatePlayer(world, dt, move);
   if (world.spawning) {
     updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));

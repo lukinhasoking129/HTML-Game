@@ -3,6 +3,7 @@ import { computeZoom, createCamera, followCamera } from './core/camera.js';
 import { createKeyboard } from './core/input.js';
 import { startLoop } from './core/loop.js';
 import { createWorld, stepWorld } from './game/world.js';
+import { createTimeFx, hitstop, slowmo, tickTime, isSlow } from './fx/timefx.js';
 import { spawnEnemy } from './game/enemies.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
@@ -44,6 +45,8 @@ let dpr = 1;
 let sprites = null; // loaded below
 let cache = null; // created after the sprites load
 let pendingChestToast = null; // kept while a level-up screen covers the HUD; the last chest wins
+let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
+let slowStarted = false; // level-up slow motion already started for the current level-up
 
 // Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
 function resize() {
@@ -123,6 +126,8 @@ function stress(w) {
 function startRun() {
   world = createWorld({ seed: fixedSeed ?? ((Date.now() % 2147483647) || 1), view: world.view });
   pendingChestToast = null;
+  tf = createTimeFx();
+  slowStarted = false;
   if (stressOn) stress(world);
   console.info('Abyss Gazer seed', world.seed);
   cam.x = world.player.x;
@@ -160,10 +165,21 @@ startLoop({
     if (mode === 'title') {
       world.player.animT += dt; // the hero breathes behind the title
     } else if (mode === 'run') {
-      stepWorld(world, dt, keyboard.vector());
+      const k = tickTime(tf, dt);
+      if (k > 0) stepWorld(world, dt * k, keyboard.vector(), { ignoreLevelUp: isSlow(tf) });
       followCamera(cam, world.player.x, world.player.y, dt);
-      if (world.state === 'levelup') show('levelup');
-      else if (world.state === 'dead') show('gameover');
+      if (world.state === 'dead') {
+        show('gameover'); // death beats a pending level-up
+      } else if (world.state === 'levelup') {
+        if (!slowStarted) {
+          slowmo(tf);
+          slowStarted = true;
+        }
+        if (!isSlow(tf)) {
+          slowStarted = false;
+          show('levelup');
+        }
+      }
     }
     perf.work += performance.now() - t0;
   },
@@ -171,7 +187,10 @@ startLoop({
     const t0 = performance.now();
     if ((window.devicePixelRatio || 1) !== dpr) resize(); // browser zoom or a monitor change without a resize event
     drawFrame(ctx, world, cam, world.view, cache, world.player.animT);
-    for (const ev of world.events) if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
+    for (const ev of world.events) {
+      if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
+      if ((ev.type === 'kill' && (ev.enemyType === 'brute' || ev.elite)) || ev.type === 'playerHurt') hitstop(tf);
+    }
     world.events.length = 0;
     if (mode === 'run' && pendingChestToast !== null) {
       hud.toast(pendingChestToast);

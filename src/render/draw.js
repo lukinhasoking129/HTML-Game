@@ -2,6 +2,7 @@
 import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { heroPose, enemyPose } from './pose.js';
+import { shakeOffset } from '../fx/fxworld.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
@@ -158,25 +159,142 @@ function drawNova(ctx, ring, toX, toY, zd) {
   ctx.restore();
 }
 
-export function drawFrame(ctx, world, cam, view, cache, t) {
+// Effect timings, same as in fxworld.js (that file does not export them).
+const DECAL_LIFE = 4;
+const NUMBER_LIFE = 0.6;
+const BURST_LIFE = 0.4;
+const BURST_RADIUS = 120; // world units
+const INK = '#010101';
+const BONE = '#f1ffd4';
+const WINE_RGB = '176, 33, 58'; // #b0213a, the vignette colour
+
+// Blood decals on the floor: fade out over DECAL_LIFE.
+function drawDecals(ctx, fx, toX, toY, zd) {
+  for (const d of fx.decals) {
+    ctx.globalAlpha = 0.7 * (1 - d.t / DECAL_LIFE);
+    ctx.fillStyle = d.color;
+    ctx.beginPath();
+    ctx.arc(toX(d.x), toY(d.y), d.r * zd, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Dust squares and bone chips (small spinning diamonds). Fades over each particle's life.
+function drawParticles(ctx, fx, toX, toY, zd) {
+  let color = null;
+  for (const p of fx.particles) {
+    ctx.globalAlpha = 1 - p.t / p.life;
+    if (p.color !== color) {
+      color = p.color;
+      ctx.fillStyle = color;
+    }
+    const x = toX(p.x);
+    const y = toY(p.y);
+    const s = p.size * zd;
+    if (!p.chip) {
+      ctx.fillRect(x - s / 2, y - s / 2, s, s);
+      continue;
+    }
+    const c = Math.cos(p.spin * p.t) * s;
+    const d = Math.sin(p.spin * p.t) * s;
+    ctx.beginPath();
+    ctx.moveTo(x + c, y + d);
+    ctx.lineTo(x - d, y + c);
+    ctx.lineTo(x - c, y - d);
+    ctx.lineTo(x + d, y - c);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Level-up burst: a cream ring that grows to BURST_RADIUS and fades out.
+function drawBursts(ctx, fx, toX, toY, zd) {
+  for (const b of fx.bursts) {
+    const k = b.t / BURST_LIFE;
+    ctx.globalAlpha = 1 - k;
+    ctx.beginPath();
+    ctx.arc(toX(b.x), toY(b.y), BURST_RADIUS * k * zd, 0, 2 * Math.PI);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 8 * zd;
+    ctx.stroke();
+    ctx.strokeStyle = BONE;
+    ctx.lineWidth = 4 * zd;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Damage numbers: cream with a black outline. Two font settings per frame, one normal and one for big hits.
+function drawNumbers(ctx, fx, toX, toY, zd) {
+  if (fx.numbers.length === 0) return;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4 * zd;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = BONE;
+  for (const big of [false, true]) {
+    ctx.font = `900 ${(big ? 28 : 20) * zd}px "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif`;
+    for (const n of fx.numbers) {
+      if (n.big !== big) continue;
+      ctx.globalAlpha = 1 - n.t / NUMBER_LIFE;
+      const x = toX(n.x);
+      const y = toY(n.y);
+      const text = String(Math.round(n.amount));
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Red edge of the screen when the hero is under 25 % life, pulsing at 1.1 Hz and stronger the lower the life.
+function drawVignette(ctx, world, t, cw, ch) {
+  const frac = world.player.hp / world.heroStats.maxHp;
+  if (frac >= 0.25) return;
+  const low = (0.25 - Math.max(0, frac)) / 0.25; // 0 at 25 % life, 1 at none
+  const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * 1.1 * t);
+  const alpha = (0.15 + 0.6 * low) * (0.6 + 0.4 * pulse);
+  const cx = cw / 2;
+  const cy = ch / 2;
+  const r = Math.hypot(cw, ch) / 2;
+  const g = ctx.createRadialGradient(cx, cy, r * 0.5, cx, cy, r);
+  g.addColorStop(0, `rgba(${WINE_RGB}, 0)`);
+  g.addColorStop(1, `rgba(${WINE_RGB}, ${alpha})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, cw, ch);
+}
+
+// fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
+// opts: shake, numbers and reducedMotion. The shake moves a local camera copy only, never cam.
+export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
+  const { shake = true, numbers = true, reducedMotion = false } = opts;
   const zd = view.zoom * (view.dpr || 1); // device pixels per world unit
   const zoom = view.zoom;
   const cw = ctx.canvas.width;
   const ch = ctx.canvas.height;
-  const toX = (x) => (x - cam.x) * zd + cw / 2;
-  const toY = (y) => (y - cam.y) * zd + ch / 2;
+  const sh = fx && shake && !reducedMotion ? shakeOffset(fx) : { x: 0, y: 0 };
+  const camX = cam.x + sh.x;
+  const camY = cam.y + sh.y;
+  const toX = (x) => (x - camX) * zd + cw / 2;
+  const toY = (y) => (y - camY) * zd + ch / 2;
   const p = world.player;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 
   // 1. Floor: a 256-unit tile used as a repeating pattern, shifted by the camera.
   const tile = cache.get('floor', FLOOR_TILE, zoom);
-  const ox = (((-cam.x * zd + cw / 2) % tile.width) + tile.width) % tile.width;
-  const oy = (((-cam.y * zd + ch / 2) % tile.height) + tile.height) % tile.height;
+  const ox = (((-camX * zd + cw / 2) % tile.width) + tile.width) % tile.width;
+  const oy = (((-camY * zd + ch / 2) % tile.height) + tile.height) % tile.height;
   const pattern = ctx.createPattern(tile, 'repeat');
   pattern.setTransform(new DOMMatrix([1, 0, 0, 1, ox, oy]));
   ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, cw, ch);
+
+  // 1b. Blood decals (only with effects), on the floor under the pools.
+  if (fx) drawDecals(ctx, fx, toX, toY, zd);
 
   // 2. Vein Pools lie on the floor, under everything else.
   drawPools(ctx, world, cache, zoom, toX, toY);
@@ -278,6 +396,13 @@ export function drawFrame(ctx, world, cam, view, cache, t) {
   }
   for (const ring of world.novas) drawNova(ctx, ring, toX, toY, zd);
 
+  // Particles and chips, level-up bursts, damage numbers (only with effects).
+  if (fx) {
+    drawParticles(ctx, fx, toX, toY, zd);
+    drawBursts(ctx, fx, toX, toY, zd);
+    if (numbers) drawNumbers(ctx, fx, toX, toY, zd);
+  }
+
   // 8. Hero health bar, 36 units below the hero's centre.
   const barX = toX(p.x - 20);
   const barY = toY(p.y + 36);
@@ -285,4 +410,7 @@ export function drawFrame(ctx, world, cam, view, cache, t) {
   ctx.fillRect(barX, barY, 40 * zd, 5 * zd);
   ctx.fillStyle = '#b0213a';
   ctx.fillRect(barX, barY, 40 * zd * Math.max(0, p.hp / world.heroStats.maxHp), 5 * zd);
+
+  // 9. Vignette over the whole screen (only with effects).
+  if (fx) drawVignette(ctx, world, t, cw, ch);
 }

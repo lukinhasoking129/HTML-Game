@@ -251,6 +251,33 @@ body {
   line-height: 1.4;
 }
 
+/* Level-up cards slide up one after another. "backwards" (not "both") so the end state
+   does not hold transform and block the hover lift on .ag-btn. */
+@keyframes ag-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ag-cards > .ag-card {
+  animation: ag-card-in 0.25s ease-out backwards;
+}
+
+.ag-cards > .ag-card:nth-child(2) { animation-delay: 60ms; }
+.ag-cards > .ag-card:nth-child(3) { animation-delay: 120ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-cards > .ag-card {
+    animation: none;
+  }
+}
+
 @media (max-width: 700px) {
   .ag-cards {
     flex-direction: column;

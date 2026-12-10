@@ -4,6 +4,8 @@ import { createKeyboard } from './core/input.js';
 import { startLoop } from './core/loop.js';
 import { createWorld, stepWorld } from './game/world.js';
 import { createTimeFx, hitstop, slowmo, tickTime, isSlow } from './fx/timefx.js';
+import { createFx, fxEvents, updateFx } from './fx/fxworld.js';
+import { loadSettings } from './core/settings.js';
 import { spawnEnemy } from './game/enemies.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
@@ -47,6 +49,15 @@ let cache = null; // created after the sprites load
 let pendingChestToast = null; // kept while a level-up screen covers the HUD; the last chest wins
 let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
 let slowStarted = false; // level-up slow motion already started for the current level-up
+let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+// Options are read each frame, so the settings screen (Task 10) can change them live.
+let settings;
+try {
+  settings = loadSettings(window.localStorage);
+} catch {
+  settings = loadSettings({ getItem() { return null; } }); // storage blocked: defaults
+}
 
 // Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
 function resize() {
@@ -104,6 +115,7 @@ function show(next) {
 // Back to the title with a fresh idle world, so the old run does not stay frozen behind it.
 function toTitle() {
   world = createWorld({ seed: fixedSeed ?? 1, view: world.view });
+  fx = createFx(); // effects freeze outside runs, so old ones would sit under the title
   cam.x = world.player.x;
   cam.y = world.player.y;
   window.__game = world;
@@ -127,6 +139,7 @@ function startRun() {
   world = createWorld({ seed: fixedSeed ?? ((Date.now() % 2147483647) || 1), view: world.view });
   pendingChestToast = null;
   tf = createTimeFx();
+  fx = createFx();
   slowStarted = false;
   if (stressOn) stress(world);
   console.info('Abyss Gazer seed', world.seed);
@@ -167,6 +180,7 @@ startLoop({
     } else if (mode === 'run') {
       const k = tickTime(tf, dt);
       if (k > 0) stepWorld(world, dt * k, keyboard.vector(), { ignoreLevelUp: isSlow(tf) });
+      updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
       followCamera(cam, world.player.x, world.player.y, dt);
       if (world.state === 'dead') {
         show('gameover'); // death beats a pending level-up
@@ -186,11 +200,17 @@ startLoop({
   render() {
     const t0 = performance.now();
     if ((window.devicePixelRatio || 1) !== dpr) resize(); // browser zoom or a monitor change without a resize event
-    drawFrame(ctx, world, cam, world.view, cache, world.player.animT);
+    drawFrame(ctx, world, cam, world.view, cache, world.player.animT, fx, {
+      shake: settings.shake,
+      numbers: settings.damageNumbers,
+      reducedMotion: motionQuery.matches,
+    });
     for (const ev of world.events) {
       if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
-      if ((ev.type === 'kill' && (ev.enemyType === 'brute' || ev.elite)) || ev.type === 'playerHurt') hitstop(tf);
+      // No hit-stop after the card pick: the micro-pause would run on the card screen.
+      if (world.state === 'playing' && ((ev.type === 'kill' && (ev.enemyType === 'brute' || ev.elite)) || ev.type === 'playerHurt')) hitstop(tf);
     }
+    fxEvents(fx, world.events, world, { numbers: settings.damageNumbers });
     world.events.length = 0;
     if (mode === 'run' && pendingChestToast !== null) {
       hud.toast(pendingChestToast);

@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SFX_IDS } from '../src/audio/cues.js';
+import { SFX_RECIPES, renderSfx } from '../src/audio/sfx.js';
+import { createAudio } from '../src/audio/engine.js';
+
+// Fake AudioNode: any property or call returns another fake, so recipes can run without Web Audio.
+const stub = () => new Proxy(function () {}, {
+  get: (_, k) => (k === 'then' ? undefined : stub()),
+  apply: () => stub(),
+  set: () => true,
+});
+
+test('no AudioContext means silent no-ops', async () => {
+  const audio = createAudio(undefined);
+  await assert.doesNotReject(audio.unlock());
+  assert.doesNotThrow(() => audio.play('claw'));
+  assert.doesNotThrow(() => audio.setVolumes({ master: 0.5, music: 0.2, sfx: 0.9, muted: true }));
+  assert.equal(audio.ctx, null);
+  assert.equal(audio.musicBus, null);
+});
+
+test('a recipe for every sfx id', () => {
+  assert.deepEqual(Object.keys(SFX_RECIPES).sort(), [...SFX_IDS].sort());
+});
+
+test('recipe durations', () => {
+  for (const [id, { dur }] of Object.entries(SFX_RECIPES)) {
+    assert.ok(dur > 0, `${id} has no duration`);
+    assert.ok(dur <= (id === 'levelup' ? 1.2 : 0.6), `${id} lasts ${dur}s`);
+  }
+});
+
+test('unlock survives a throwing AudioContext', async () => {
+  class Broken {
+    constructor() { throw new Error('no audio here'); }
+  }
+  const audio = createAudio(Broken);
+  await assert.doesNotReject(audio.unlock());
+  assert.doesNotThrow(() => audio.play('claw'));
+  assert.equal(audio.ctx, null);
+});
+
+test('renderSfx makes one OfflineAudioContext per recipe, sized by its duration', async () => {
+  const made = [];
+  class FakeOAC {
+    constructor(channels, length, rate) {
+      made.push({ channels, length, rate });
+      return new Proxy({
+        sampleRate: rate,
+        destination: stub(),
+        startRendering: async () => ({ length }),
+      }, { get: (t, k) => (k in t ? t[k] : stub()) });
+    }
+  }
+  const sites = await renderSfx(8000, FakeOAC);
+  assert.equal(made.length, SFX_IDS.length);
+  assert.equal(sites.size, SFX_IDS.length);
+  for (const { channels, length, rate } of made) {
+    assert.equal(channels, 1);
+    assert.equal(rate, 8000);
+    assert.ok(length > 0 && length <= 1.2 * 8000 + 1);
+  }
+});

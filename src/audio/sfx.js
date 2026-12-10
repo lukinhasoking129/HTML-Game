@@ -1,0 +1,200 @@
+// Synthesized sound effects. Each recipe is { dur, build(ctx) }: build() wires
+// oscillators, noise and envelopes into ctx.destination of an OfflineAudioContext.
+// Effects are baked once into AudioBuffers by renderSfx(); nothing here touches world.rng.
+
+const ATTACK = 0.003; // seconds; a fade-in shorter than 2 ms would click
+
+// Deterministic white noise, so a baked effect sounds the same on every load.
+function noiseBuffer(ctx, len) {
+  const n = Math.ceil(len * ctx.sampleRate);
+  const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let seed = 12345;
+  for (let i = 0; i < n; i++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    data[i] = (seed / 0x7fffffff) * 2 - 1;
+  }
+  return buf;
+}
+
+// Sine or square with an exponential glide from -> to and an attack/decay envelope.
+function tone(ctx, { type = 'sine', from, to = from, t = 0, len, peak, out = ctx.destination }) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  if (to !== from) o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + ATTACK);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + len);
+}
+
+// Filtered noise burst with an envelope; the filter frequency can glide too.
+function noise(ctx, { t = 0, len, peak, filter = 'bandpass', from, to = from, q = 1, out = ctx.destination }) {
+  const src = ctx.createBufferSource();
+  const f = ctx.createBiquadFilter();
+  const g = ctx.createGain();
+  src.buffer = noiseBuffer(ctx, len);
+  f.type = filter;
+  f.Q.value = q;
+  f.frequency.setValueAtTime(from, t);
+  if (to !== from) f.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + ATTACK);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  src.connect(f).connect(g).connect(out);
+  src.start(t);
+  src.stop(t + len);
+}
+
+const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
+
+export const SFX_RECIPES = {
+  // Claw swipe: a bandpassed noise whoosh falling in pitch.
+  claw: {
+    dur: 0.25,
+    build(ctx) {
+      noise(ctx, { len: 0.2, peak: 0.5, from: 2400, to: 500, q: 1.2 });
+    },
+  },
+
+  // Beam: high sine with a slow vibrato, held for a moment.
+  beam: {
+    dur: 0.5,
+    build(ctx) {
+      const o = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoDepth = ctx.createGain();
+      const g = ctx.createGain();
+      o.frequency.value = 880;
+      lfo.frequency.value = 12;
+      lfoDepth.gain.value = 14;
+      lfo.connect(lfoDepth).connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, 0);
+      g.gain.exponentialRampToValueAtTime(0.35, ATTACK);
+      g.gain.setValueAtTime(0.35, 0.36);
+      g.gain.exponentialRampToValueAtTime(0.0001, 0.48);
+      o.connect(g).connect(ctx.destination);
+      o.start(0);
+      lfo.start(0);
+      o.stop(0.48);
+      lfo.stop(0.48);
+    },
+  },
+
+  // Hit: a short noise crack over a low falling sine.
+  impact: {
+    dur: 0.15,
+    build(ctx) {
+      noise(ctx, { len: 0.04, peak: 0.35, filter: 'lowpass', from: 1800, q: 0.7 });
+      tone(ctx, { from: 140, to: 60, len: 0.15, peak: 0.4 });
+    },
+  },
+
+  // Kill: a low sine dropping away, with a rumble of noise. The jogo passes rate 0.7 for big ones.
+  death: {
+    dur: 0.55,
+    build(ctx) {
+      tone(ctx, { from: 220, to: 55, len: 0.5, peak: 0.5 });
+      noise(ctx, { len: 0.3, peak: 0.25, filter: 'lowpass', from: 900, q: 0.7 });
+    },
+  },
+
+  // Crystal: a bell-like sine near 1.3 kHz with a quiet octave overtone.
+  gem: {
+    dur: 0.35,
+    build(ctx) {
+      tone(ctx, { from: 1318, len: 0.35, peak: 0.4 });
+      tone(ctx, { from: 2637, len: 0.2, peak: 0.12 });
+    },
+  },
+
+  // Level up: four-note arpeggio on D Dorian (MIDI 62, 65, 69, 74).
+  levelup: {
+    dur: 0.9,
+    build(ctx) {
+      [62, 65, 69, 74].forEach((m, i) => {
+        tone(ctx, { type: 'triangle', from: midiHz(m), t: i * 0.12, len: 0.3, peak: 0.22 });
+      });
+    },
+  },
+
+  // Hero hurt: a square wave falling low, softened by a lowpass.
+  hurt: {
+    dur: 0.25,
+    build(ctx) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 900;
+      f.connect(ctx.destination);
+      tone(ctx, { type: 'square', from: 220, to: 90, len: 0.22, peak: 0.25, out: f });
+    },
+  },
+
+  // Chest: two bright triangle tones, the second a little later.
+  chest: {
+    dur: 0.45,
+    build(ctx) {
+      tone(ctx, { type: 'triangle', from: 880, len: 0.2, peak: 0.3 });
+      tone(ctx, { type: 'triangle', from: 1320, t: 0.1, len: 0.35, peak: 0.3 });
+    },
+  },
+
+  // Spitter shot: a wet bandpassed splat with a small low thump.
+  spit: {
+    dur: 0.3,
+    build(ctx) {
+      noise(ctx, { len: 0.28, peak: 0.5, from: 900, to: 500, q: 3 });
+      tone(ctx, { from: 300, to: 180, len: 0.12, peak: 0.2 });
+    },
+  },
+
+  // Pickup: a quick sine sweeping up.
+  pickup: {
+    dur: 0.2,
+    build(ctx) {
+      tone(ctx, { from: 500, to: 1400, len: 0.18, peak: 0.45 });
+    },
+  },
+
+  // Heart: two low thumps, "tum-tum".
+  heart: {
+    dur: 0.5,
+    build(ctx) {
+      tone(ctx, { from: 90, to: 50, len: 0.18, peak: 0.6 });
+      tone(ctx, { from: 90, to: 50, t: 0.22, len: 0.18, peak: 0.5 });
+    },
+  },
+
+  // Button click: a very short high tick.
+  click: {
+    dur: 0.05,
+    build(ctx) {
+      tone(ctx, { from: 1600, to: 1200, len: 0.03, peak: 0.5 });
+    },
+  },
+
+  // Keyboard focus: a softer, higher tick than click.
+  focus: {
+    dur: 0.06,
+    build(ctx) {
+      tone(ctx, { from: 2400, len: 0.05, peak: 0.3 });
+    },
+  },
+};
+
+// Bakes every recipe at sampleRate. A recipe that fails is left out; the others still render.
+export function renderSfx(sampleRate, OAC = globalThis.OfflineAudioContext) {
+  return Promise.all(Object.entries(SFX_RECIPES).map(async ([id, { dur, build }]) => {
+    try {
+      const ctx = new OAC(1, Math.ceil(dur * sampleRate), sampleRate);
+      build(ctx);
+      return [id, await ctx.startRendering()];
+    } catch {
+      return null;
+    }
+  })).then((entries) => new Map(entries.filter(Boolean)));
+}

@@ -1,0 +1,86 @@
+// Web Audio engine: one AudioContext, sfx and music buses into a master gain,
+// then a light compressor so stacked hits do not clip. Any failure turns it into silence.
+import { renderSfx } from './sfx.js';
+
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+
+export function createAudio(AC = globalThis.AudioContext) {
+  const vol = { master: 0.8, music: 0.6, sfx: 0.8, muted: false };
+  let masterGain = null;
+  let sfxBus = null;
+  let sfxBuffers = null;
+  let pending = null;
+
+  const audio = { ctx: null, musicBus: null, unlock, play, setVolumes };
+
+  // Pushes the current volumes onto the live gain nodes (no-op until the graph exists).
+  function applyVolumes() {
+    if (!masterGain) return;
+    masterGain.gain.value = vol.muted ? 0 : vol.master;
+    sfxBus.gain.value = vol.sfx;
+    audio.musicBus.gain.value = vol.music;
+  }
+
+  async function start() {
+    if (!AC) return;
+    const ctx = new AC();
+    const master = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -12;
+    comp.ratio.value = 3;
+    master.connect(comp).connect(ctx.destination);
+    sfxBus = ctx.createGain();
+    const music = ctx.createGain();
+    sfxBus.connect(master);
+    music.connect(master);
+    masterGain = master;
+    audio.ctx = ctx;
+    audio.musicBus = music;
+    applyVolumes();
+    await ctx.resume();
+    sfxBuffers = await renderSfx(ctx.sampleRate);
+  }
+
+  // First user gesture calls this. Repeated calls share one promise and it never rejects.
+  function unlock() {
+    if (!pending) {
+      pending = start().catch(() => {
+        audio.ctx = null;
+        audio.musicBus = null;
+        masterGain = null;
+        sfxBus = null;
+        sfxBuffers = null;
+      });
+    }
+    return pending;
+  }
+
+  function play(id, rate = 1) {
+    try {
+      const buf = sfxBuffers?.get(id);
+      if (!audio.ctx || !sfxBus || !buf) return;
+      const src = audio.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rate;
+      src.connect(sfxBus);
+      src.start();
+    } catch {
+      // Sound is optional: a failed play must never break the game.
+    }
+  }
+
+  // Takes 0..1 volumes and a mute flag; values set before unlock apply once the context exists.
+  function setVolumes(v = {}) {
+    for (const k of ['master', 'music', 'sfx']) {
+      if (Number.isFinite(v[k])) vol[k] = clamp01(v[k]);
+    }
+    if (typeof v.muted === 'boolean') vol.muted = v.muted;
+    try {
+      applyVolumes();
+    } catch {
+      // Same rule as play(): volume changes are never fatal.
+    }
+  }
+
+  return audio;
+}

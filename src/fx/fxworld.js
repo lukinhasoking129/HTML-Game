@@ -1,0 +1,139 @@
+// Visual effects state: particles, ground decals, damage numbers, level-up bursts and screen-shake trauma.
+// Pure logic, no DOM. Uses its own rng and never reads or writes the game world.
+import { createRng } from '../core/rng.js';
+
+// [highlight, base, shadow] per enemy, from the art palette in estilo-arte.md.
+export const FX_COLORS = {
+  crawler: ['#b0213a', '#85132a', '#5c1036'],
+  flyer: ['#9c6c10', '#704a0b', '#4e260a'],
+  brute: ['#7b2fb0', '#561a86', '#3f1456'],
+  spitter: ['#537814', '#3a5410', '#263212'],
+};
+export const BONE = '#f1ffd4';
+
+const PARTICLE_CAP = 800;
+const DECAL_CAP = 80;
+const NUMBER_CAP = 60;
+const NUMBER_LIFE = 0.6;
+const DECAL_LIFE = 4;
+const BURST_LIFE = 0.4;
+const TRAUMA_ADD = 0.3;
+const TRAUMA_DECAY = 1.5; // per real second
+const BIG_NUMBER = 50;
+
+export function createFx(seed = 7) {
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], trauma: 0 };
+}
+
+// Pushes onto a capped list; when full, the oldest item is dropped to make room.
+function pushCapped(list, cap, item) {
+  if (list.length >= cap) list.shift();
+  list.push(item);
+}
+
+function addTrauma(fx, amount) {
+  fx.trauma = Math.min(1, fx.trauma + amount);
+}
+
+function spawnParticle(fx, x, y, color, chip) {
+  if (fx.particles.length >= PARTICLE_CAP) return;
+  const rng = fx.rng;
+  const angle = rng.range(0, Math.PI * 2);
+  const speed = chip ? rng.range(120, 220) : rng.range(60, 180);
+  fx.particles.push({
+    x,
+    y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    t: 0,
+    life: rng.range(0.3, 0.7),
+    color,
+    size: chip ? rng.range(2, 3) : rng.range(3, 6),
+    spin: rng.range(-8, 8),
+    chip,
+  });
+}
+
+function onKill(fx, e) {
+  const palette = FX_COLORS[e.enemyType] ?? FX_COLORS.crawler;
+  const rng = fx.rng;
+  const dust = rng.int(8, 14);
+  for (let i = 0; i < dust; i++) spawnParticle(fx, e.x, e.y, rng.pick(palette), false);
+  const chips = rng.int(2, 4);
+  for (let i = 0; i < chips; i++) spawnParticle(fx, e.x, e.y, BONE, true);
+  pushCapped(fx.decals, DECAL_CAP, {
+    x: e.x,
+    y: e.y,
+    r: rng.range(10, 18),
+    color: palette[2],
+    t: 0,
+  });
+  if (e.enemyType === 'brute' || e.elite) addTrauma(fx, TRAUMA_ADD);
+}
+
+// Turns this frame's world events into effects. Ignores events it does not draw (gem, chest, shot, ...).
+export function fxEvents(fx, events, world, { numbers = true } = {}) {
+  for (const e of events) {
+    switch (e.type) {
+      case 'hit':
+        if (!numbers) break;
+        pushCapped(fx.numbers, NUMBER_CAP, {
+          x: e.x + fx.rng.range(-8, 8),
+          y: e.y,
+          amount: e.amount,
+          t: 0,
+          big: e.amount >= BIG_NUMBER,
+        });
+        break;
+      case 'kill':
+        onKill(fx, e);
+        break;
+      case 'playerHurt':
+        addTrauma(fx, TRAUMA_ADD);
+        break;
+      case 'levelup':
+        fx.bursts.push({ x: world.player.x, y: world.player.y, t: 0 });
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+// Ages a list by dt and removes what has expired. Items with a t field only.
+function age(list, dt, life) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    list[i].t += dt;
+    if (list[i].t >= life) list.splice(i, 1);
+  }
+}
+
+// gameDt moves the effects (they freeze in the micro-pause); realDt drains the trauma.
+export function updateFx(fx, gameDt, realDt) {
+  for (let i = fx.particles.length - 1; i >= 0; i--) {
+    const p = fx.particles[i];
+    p.t += gameDt;
+    if (p.t >= p.life) {
+      fx.particles.splice(i, 1);
+      continue;
+    }
+    const drag = Math.max(0, 1 - 3 * gameDt);
+    p.vx *= drag;
+    p.vy *= drag;
+    p.x += p.vx * gameDt;
+    p.y += p.vy * gameDt;
+  }
+  for (const n of fx.numbers) n.y -= 30 * gameDt;
+  age(fx.numbers, gameDt, NUMBER_LIFE);
+  age(fx.decals, gameDt, DECAL_LIFE);
+  age(fx.bursts, gameDt, BURST_LIFE);
+  fx.trauma = Math.max(0, fx.trauma - TRAUMA_DECAY * realDt);
+}
+
+// Screen offset for this frame: trauma squared times maxU, in a random direction from the fx rng.
+export function shakeOffset(fx, maxU = 6) {
+  if (fx.trauma <= 0) return { x: 0, y: 0 };
+  const angle = fx.rng.range(0, Math.PI * 2);
+  const m = fx.trauma * fx.trauma * maxU;
+  return { x: Math.cos(angle) * m, y: Math.sin(angle) * m };
+}

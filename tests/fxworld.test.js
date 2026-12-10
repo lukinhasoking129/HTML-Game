@@ -1,0 +1,155 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createFx, fxEvents, updateFx, shakeOffset, BONE } from '../src/fx/fxworld.js';
+import { createWorld, stepWorld } from '../src/game/world.js';
+import { rollCards, applyCard } from '../src/game/levelup.js';
+import { BOTS } from '../tools/sim.js';
+
+const kill = (enemyType, elite = false) => ({ type: 'kill', x: 10, y: 20, enemyType, elite });
+const hit = (amount) => ({ type: 'hit', x: 10, y: 20, amount, weaponId: 'clawSwipe' });
+const fakeWorld = { player: { x: 0, y: 0 } };
+
+test('kill spawns 8 to 14 particles plus 2 to 4 bone chips and one decal', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [kill('crawler')], fakeWorld);
+  const chips = fx.particles.filter((p) => p.chip);
+  const dust = fx.particles.filter((p) => !p.chip);
+  assert.ok(dust.length >= 8 && dust.length <= 14, `dust ${dust.length}`);
+  assert.ok(chips.length >= 2 && chips.length <= 4, `chips ${chips.length}`);
+  for (const c of chips) assert.equal(c.color, BONE);
+  assert.equal(fx.decals.length, 1);
+});
+
+test('caps hold under 1000 kills', () => {
+  const fx = createFx(1);
+  const events = [];
+  for (let i = 0; i < 1000; i++) events.push(kill('flyer'));
+  fxEvents(fx, events, fakeWorld);
+  assert.ok(fx.particles.length <= 800, `particles ${fx.particles.length}`);
+  assert.equal(fx.decals.length, 80);
+
+  const fx2 = createFx(1);
+  const hits = [];
+  for (let i = 0; i < 1000; i++) hits.push(hit(5));
+  fxEvents(fx2, hits, fakeWorld);
+  assert.equal(fx2.numbers.length, 60);
+});
+
+test('numbers off creates none', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [hit(30), hit(60)], fakeWorld, { numbers: false });
+  assert.equal(fx.numbers.length, 0);
+  assert.equal(fx.decals.length, 0);
+});
+
+test('numbers fade in 0.6 s and decals in 4 s', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [hit(12), kill('spitter')], fakeWorld);
+  assert.equal(fx.numbers.length, 1);
+  assert.equal(fx.decals.length, 1);
+  updateFx(fx, 0.61, 0.61);
+  assert.equal(fx.numbers.length, 0);
+  assert.equal(fx.decals.length, 1);
+  updateFx(fx, 3.4, 3.4);
+  assert.equal(fx.decals.length, 0);
+});
+
+test('damage numbers are big from 50 up', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [hit(49), hit(50)], fakeWorld);
+  assert.equal(fx.numbers[0].big, false);
+  assert.equal(fx.numbers[1].big, true);
+});
+
+test('levelup adds an explosion at the hero', () => {
+  const fx = createFx(1);
+  const world = { player: { x: 300, y: -40 } };
+  fxEvents(fx, [{ type: 'levelup', level: 2 }], world);
+  assert.equal(fx.bursts.length, 1);
+  assert.equal(fx.bursts[0].x, 300);
+  assert.equal(fx.bursts[0].y, -40);
+  updateFx(fx, 0.41, 0.41);
+  assert.equal(fx.bursts.length, 0);
+});
+
+test('trauma: brute kill adds 0.3, crawler kill adds 0, caps at 1, decays in real time even when gameDt is 0', () => {
+  const brute = createFx(1);
+  fxEvents(brute, [kill('brute')], fakeWorld);
+  assert.equal(brute.trauma, 0.3);
+
+  const crawler = createFx(1);
+  fxEvents(crawler, [kill('crawler')], fakeWorld);
+  assert.equal(crawler.trauma, 0);
+
+  const many = createFx(1);
+  fxEvents(many, [kill('brute'), kill('brute'), kill('brute'), kill('brute')], fakeWorld);
+  assert.equal(many.trauma, 1);
+
+  updateFx(many, 0, 0.5);
+  assert.ok(Math.abs(many.trauma - 0.25) < 1e-9, `trauma ${many.trauma}`);
+  updateFx(many, 0, 1);
+  assert.equal(many.trauma, 0);
+});
+
+test('elite kill and playerHurt add trauma too', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [kill('crawler', true)], fakeWorld);
+  assert.equal(fx.trauma, 0.3);
+  fxEvents(fx, [{ type: 'playerHurt', amount: 5 }], fakeWorld);
+  assert.ok(Math.abs(fx.trauma - 0.6) < 1e-9, `trauma ${fx.trauma}`);
+});
+
+test('shakeOffset is trauma squared times maxU in a random direction', () => {
+  const fx = createFx(1);
+  assert.deepEqual(shakeOffset(fx), { x: 0, y: 0 });
+  fx.trauma = 0.5;
+  const s = shakeOffset(fx, 6);
+  assert.ok(Math.abs(Math.hypot(s.x, s.y) - 1.5) < 1e-9);
+  fx.trauma = 1;
+  const full = shakeOffset(fx);
+  assert.ok(Math.abs(Math.hypot(full.x, full.y) - 6) < 1e-9);
+});
+
+// Same level-up resolution as runSim in tools/sim.js (the UI picks cards in this order).
+const CARD_ORDER = ['newWeapon', 'weaponUp', 'passiveUp', 'newPassive', 'heal', 'ichor'];
+function resolveLevelUps(world) {
+  while (world.state === 'levelup') {
+    const cards = rollCards(world, 3);
+    const pick = cards.slice().sort((a, b) => CARD_ORDER.indexOf(a.kind) - CARD_ORDER.indexOf(b.kind))[0];
+    applyCard(world, pick);
+  }
+}
+
+test('fx never touches the game', () => {
+  // Seed 3 gives two kills and hits within the 600 steps; without kill events the test would prove little.
+  const view = { w: 1920, h: 1080, zoom: 1, dpr: 1 };
+  const plain = createWorld({ seed: 3, view });
+  const withFx = createWorld({ seed: 3, view });
+  plain.invincible = true;
+  withFx.invincible = true;
+  const movePlain = BOTS.circle({ x: plain.player.x, y: plain.player.y });
+  const moveFx = BOTS.circle({ x: withFx.player.x, y: withFx.player.y });
+  const fx = createFx(7);
+  let fxInput = 0; // events handed to the fx, to prove it saw some
+
+  for (let i = 0; i < 600; i++) {
+    stepWorld(plain, 1 / 60, movePlain(plain));
+    plain.events.length = 0;
+    resolveLevelUps(plain);
+
+    stepWorld(withFx, 1 / 60, moveFx(withFx));
+    fxInput += withFx.events.length;
+    fxEvents(fx, withFx.events, withFx);
+    withFx.events.length = 0;
+    resolveLevelUps(withFx);
+    updateFx(fx, 1 / 60, 1 / 60);
+  }
+
+  assert.ok(withFx.stats.kills > 0, 'the run must include kills');
+  assert.ok(fxInput > 0, 'fx received events');
+  assert.equal(withFx.rng.next(), plain.rng.next());
+  assert.equal(withFx.time, plain.time);
+  assert.equal(withFx.stats.kills, plain.stats.kills);
+  assert.equal(withFx.player.x, plain.player.x);
+  assert.equal(withFx.player.y, plain.player.y);
+});

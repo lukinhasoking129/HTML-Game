@@ -8,13 +8,15 @@
   --ag-ink: #010101;
   --ag-trim: #078095;
   --ag-veil: rgba(10, 27, 44, 0.84);
+  --ag-void: #16171a;
+  --ag-deep: #0a1b2c;
 }
 
 html,
 body {
   margin: 0;
   overflow: hidden;
-  background: #16171a;
+  background: var(--ag-void);
 }
 
 #game,
@@ -139,14 +141,18 @@ body {
   transition: transform 0.08s, border-color 0.08s;
 }
 
-.ag-btn:hover,
-.ag-btn:focus-visible {
+.ag-btn:hover {
   border-color: var(--ag-glow);
   transform: translateY(-2px);
-  outline: none;
 }
 
-.ag-btn:focus {
+/* Keyboard focus gets its own ring, so it never looks like the mouse hover. */
+.ag-btn:focus-visible {
+  outline: 3px solid var(--ag-bone);
+  outline-offset: 4px;
+}
+
+.ag-btn:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -217,7 +223,7 @@ body {
   right: 12px;
   padding: 2px 8px;
   background: var(--ag-glow);
-  color: #0a1b2c;
+  color: var(--ag-deep);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -584,7 +590,7 @@ body {
 
 .ag-field input:focus-visible,
 .ag-check input:focus-visible {
-  outline: 2px solid var(--ag-glow);
+  outline: 3px solid var(--ag-bone);
   outline-offset: 4px;
 }
 

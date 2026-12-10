@@ -3,16 +3,17 @@ import { make, button } from './dom.js';
 
 let layer = null;
 
-export function mount(root, { onPlay }) {
+export function mount(root, { onPlay, onSettings }) {
   unmount();
   const play = button('ag-btn ag-btn-big', 'Play', onPlay);
+  const settings = button('ag-btn', 'Settings', onSettings);
   const top = make('div', 'ag-title-top');
   top.append(
     make('h1', 'ag-h1', 'Abyss Gazer'),
     make('p', 'ag-tagline', 'Survive the abyss. Stare back.'),
   );
   const bottom = make('div', 'ag-title-bottom');
-  bottom.append(play, make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
+  bottom.append(play, settings, make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
   layer = make('div', 'ag-layer ag-title');
   layer.append(top, make('div'), bottom); // the empty middle row keeps the hero visible
 

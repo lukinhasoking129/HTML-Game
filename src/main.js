@@ -20,6 +20,7 @@ import * as hud from './ui/hud.js';
 import { chestToastText } from './ui/labels.js';
 import * as cards from './ui/cards.js';
 import * as pause from './ui/pause.js';
+import * as settingsScreen from './ui/settings.js';
 import * as gameover from './ui/gameover.js';
 import * as debug from './ui/debug.js';
 
@@ -65,6 +66,10 @@ const audio = createAudio(); // silent until the first gesture unlocks it
 let cues = createCues(); // per-run sound rules: sound limits, gem ladder, heartbeat
 let music = null; // created once the audio context exists
 audio.setVolumes(settings);
+const fpsEl = make('div', 'ag-fps'); // outside #ui, so it stays above the screen veils
+fpsEl.setAttribute('aria-hidden', 'true');
+fpsEl.hidden = !settings.showFps;
+document.body.append(fpsEl);
 setUiSound((id) => audio.play(id));
 if (debugOn) window.__audio = audio;
 
@@ -94,8 +99,10 @@ try {
 cache = createSpriteCache(sprites, dpr);
 
 // Screens: title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except title and gameover.
+// Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
 let mode = 'title';
 let hudOn = false;
+let settingsFrom = 'title';
 const HUD_MODES = new Set(['run', 'paused', 'levelup']);
 
 function show(next) {
@@ -103,7 +110,8 @@ function show(next) {
   cards.unmount();
   pause.unmount();
   gameover.unmount();
-  const wantHud = HUD_MODES.has(next);
+  settingsScreen.unmount();
+  const wantHud = next === 'settings' ? settingsFrom === 'paused' : HUD_MODES.has(next);
   if (wantHud && !hudOn) hud.mount(ui);
   if (!wantHud && hudOn) hud.unmount();
   hudOn = wantHud;
@@ -111,9 +119,14 @@ function show(next) {
   if (next === 'gameover') music?.stop();
   music?.duck(next !== 'run');
 
-  if (next === 'title') title.mount(ui, { onPlay: startRun });
+  if (next === 'title') title.mount(ui, { onPlay: startRun, onSettings: openSettings });
+  if (next === 'settings') {
+    settingsScreen.mount(ui, { settings, onChange: applySettings, onBack: () => show(settingsFrom) });
+  }
   if (next === 'levelup') cards.mount(ui, { cards: rollCards(world, 3), onPick: pick });
-  if (next === 'paused') pause.mount(ui, { onResume: () => show('run'), onQuit: toTitle });
+  if (next === 'paused') {
+    pause.mount(ui, { onResume: () => show('run'), onSettings: openSettings, onQuit: toTitle });
+  }
   if (next === 'gameover') {
     gameover.mount(ui, {
       stats: { time: world.time, level: world.level, kills: world.stats.kills },
@@ -163,6 +176,23 @@ function startRun() {
   cam.y = world.player.y;
   window.__game = world;
   show('run');
+}
+
+function openSettings() {
+  settingsFrom = mode;
+  show('settings');
+}
+
+// Settings screen changes: apply now and save; blocked storage keeps them for this session only.
+function applySettings(next) {
+  settings = next;
+  audio.setVolumes(settings);
+  try {
+    saveSettings(window.localStorage, settings);
+  } catch {
+    // Storage blocked: the change still applies for this session.
+  }
+  fpsEl.hidden = !settings.showFps;
 }
 
 // Applies the card, then shows another roll if more level-ups are pending.
@@ -264,7 +294,7 @@ startLoop({
       hud.toast(pendingChestToast);
       pendingChestToast = null;
     }
-    if (HUD_MODES.has(mode)) hud.update(world);
+    if (hudOn) hud.update(world);
     perf.work += performance.now() - t0;
     perf.frames++;
 
@@ -275,6 +305,7 @@ startLoop({
       perf.frames = 0;
       perf.work = 0;
       perf.since = now;
+      fpsEl.textContent = `${perf.fps} FPS`;
       if (debugOn) window.__debugStats = { fps: perf.fps, ms: perf.ms };
     }
     if (debugOn) {

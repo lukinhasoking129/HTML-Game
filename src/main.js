@@ -5,13 +5,16 @@ import { startLoop } from './core/loop.js';
 import { createWorld, stepWorld } from './game/world.js';
 import { createTimeFx, hitstop, slowmo, tickTime, isSlow } from './fx/timefx.js';
 import { createFx, fxEvents, updateFx } from './fx/fxworld.js';
-import { loadSettings } from './core/settings.js';
+import { loadSettings, saveSettings } from './core/settings.js';
 import { spawnEnemy } from './game/enemies.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { drawFrame } from './render/draw.js';
 import { MAX_ALIVE } from './data/waves.js';
-import { make } from './ui/dom.js';
+import { createAudio } from './audio/engine.js';
+import { createCues, cuesFor, heartDue } from './audio/cues.js';
+import { createMusic } from './audio/music.js';
+import { make, setUiSound } from './ui/dom.js';
 import * as title from './ui/title.js';
 import * as hud from './ui/hud.js';
 import { chestToastText } from './ui/labels.js';
@@ -58,6 +61,12 @@ try {
 } catch {
   settings = loadSettings({ getItem() { return null; } }); // storage blocked: defaults
 }
+const audio = createAudio(); // silent until the first gesture unlocks it
+let cues = createCues(); // per-run sound rules: sound limits, gem ladder, heartbeat
+let music = null; // created once the audio context exists
+audio.setVolumes(settings);
+setUiSound((id) => audio.play(id));
+if (debugOn) window.__audio = audio;
 
 // Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
 function resize() {
@@ -99,6 +108,8 @@ function show(next) {
   if (!wantHud && hudOn) hud.unmount();
   hudOn = wantHud;
   mode = next;
+  if (next === 'gameover') music?.stop();
+  music?.duck(next !== 'run');
 
   if (next === 'title') title.mount(ui, { onPlay: startRun });
   if (next === 'levelup') cards.mount(ui, { cards: rollCards(world, 3), onPick: pick });
@@ -120,6 +131,7 @@ function toTitle() {
   cam.y = world.player.y;
   window.__game = world;
   show('title');
+  music?.start(); // a no-op while the music already plays; restarts it after a game over
 }
 
 // Stress: no spawner, the hero cannot die, and the pool is filled around the hero with Spitters and elites too.
@@ -140,7 +152,10 @@ function startRun() {
   pendingChestToast = null;
   tf = createTimeFx();
   fx = createFx();
+  cues = createCues();
   slowStarted = false;
+  music?.stop(0.3); // restart from minute 0; start() below cancels the fade
+  music?.start();
   if (stressOn) stress(world);
   console.info('Abyss Gazer seed', world.seed);
   cam.x = world.player.x;
@@ -167,6 +182,20 @@ window.addEventListener('blur', pauseIfRunning);
 show('title');
 if (debugOn) debug.mount(ui);
 
+// Browsers block sound until a gesture, so the audio context is made on the first one.
+// The music starts after that; a failed unlock simply leaves the game silent.
+function startMusic() {
+  if (!audio.ctx || !audio.musicBus) return;
+  music = createMusic(audio.ctx, audio.musicBus);
+  music.duck(mode !== 'run');
+  music.start();
+}
+function onGesture() {
+  for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, onGesture);
+  audio.unlock().then(startMusic);
+}
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, onGesture, { once: true });
+
 startLoop({
   update(dt) {
     const t0 = performance.now();
@@ -174,6 +203,15 @@ startLoop({
     const esc = keyboard.consume('Escape');
     const p = keyboard.consume('KeyP');
     if ((esc || p) && (mode === 'run' || mode === 'paused')) show(mode === 'run' ? 'paused' : 'run');
+    if (keyboard.consume('KeyM')) {
+      settings.muted = !settings.muted;
+      try {
+        saveSettings(window.localStorage, settings);
+      } catch {
+        // Storage blocked: the mute still applies for this session.
+      }
+      audio.setVolumes(settings);
+    }
 
     if (mode === 'title') {
       world.player.animT += dt; // the hero breathes behind the title
@@ -182,6 +220,7 @@ startLoop({
       if (k > 0) stepWorld(world, dt * k, keyboard.vector(), { ignoreLevelUp: isSlow(tf) });
       updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
       followCamera(cam, world.player.x, world.player.y, dt);
+      music?.setMinute(world.time / 60);
       if (world.state === 'dead') {
         show('gameover'); // death beats a pending level-up
       } else if (world.state === 'levelup') {
@@ -201,10 +240,14 @@ startLoop({
     const t0 = performance.now();
     if ((window.devicePixelRatio || 1) !== dpr) resize(); // browser zoom or a monitor change without a resize event
     drawFrame(ctx, world, cam, world.view, cache, world.player.animT, fx, {
-      shake: settings.shake,
+      shake: settings.shake && mode === 'run', // no tremor under the pause or the card screen
       numbers: settings.damageNumbers,
       reducedMotion: motionQuery.matches,
     });
+    // Sounds for this frame's events and the low-hp heartbeat; both run before the events are cleared.
+    const soundNow = performance.now() / 1000;
+    for (const c of cuesFor(cues, world.events, soundNow)) audio.play(c.id, c.rate);
+    if (mode === 'run' && heartDue(cues, soundNow, world.player.hp / world.heroStats.maxHp)) audio.play('heart');
     for (const ev of world.events) {
       if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
       // No hit-stop after the card pick: the micro-pause would run on the card screen.

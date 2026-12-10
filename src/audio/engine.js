@@ -10,6 +10,7 @@ export function createAudio(AC = globalThis.AudioContext) {
   let sfxBus = null;
   let sfxBuffers = null;
   let pending = null;
+  let made = null; // the context of the current attempt, closed if the attempt fails
 
   const audio = { ctx: null, musicBus: null, unlock, play, setVolumes };
 
@@ -24,6 +25,7 @@ export function createAudio(AC = globalThis.AudioContext) {
   async function start() {
     if (!AC) return;
     const ctx = new AC();
+    made = ctx;
     const master = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12;
@@ -37,19 +39,25 @@ export function createAudio(AC = globalThis.AudioContext) {
     audio.ctx = ctx;
     audio.musicBus = music;
     applyVolumes();
-    await ctx.resume();
-    sfxBuffers = await renderSfx(ctx.sampleRate);
+    // Effects bake without a running context; a rejected resume must not stop them.
+    const [, buffers] = await Promise.all([ctx.resume().catch(() => {}), renderSfx(ctx.sampleRate)]);
+    sfxBuffers = buffers;
   }
 
   // First user gesture calls this. Repeated calls share one promise and it never rejects.
+  // After a failure the promise is forgotten, so the next call builds a fresh context.
   function unlock() {
     if (!pending) {
       pending = start().catch(() => {
+        // Close the half-built context, if one was made, so it does not linger.
+        Promise.resolve().then(() => made?.close?.()).catch(() => {});
+        made = null;
         audio.ctx = null;
         audio.musicBus = null;
         masterGain = null;
         sfxBus = null;
         sfxBuffers = null;
+        pending = null;
       });
     }
     return pending;

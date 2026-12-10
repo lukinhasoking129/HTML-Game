@@ -2,7 +2,7 @@
 import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { heroPose, enemyPose } from './pose.js';
-import { shakeOffset } from '../fx/fxworld.js';
+import { shakeOffset, BONE, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE } from '../fx/fxworld.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
@@ -159,13 +159,8 @@ function drawNova(ctx, ring, toX, toY, zd) {
   ctx.restore();
 }
 
-// Effect timings, same as in fxworld.js (that file does not export them).
-const DECAL_LIFE = 4;
-const NUMBER_LIFE = 0.6;
-const BURST_LIFE = 0.4;
 const BURST_RADIUS = 120; // world units
 const INK = '#010101';
-const BONE = '#f1ffd4';
 const WINE_RGB = '176, 33, 58'; // #b0213a, the vignette colour
 
 // Blood decals on the floor: fade out over DECAL_LIFE.
@@ -254,9 +249,9 @@ function drawNumbers(ctx, fx, toX, toY, zd) {
 function drawVignette(ctx, world, t, cw, ch) {
   const frac = world.player.hp / world.heroStats.maxHp;
   if (frac >= 0.25) return;
-  const low = (0.25 - Math.max(0, frac)) / 0.25; // 0 at 25 % life, 1 at none
+  const low = 1 - Math.max(0, frac) / 0.25; // 0 at 25 % life (no jump in), 1 at none
   const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * 1.1 * t);
-  const alpha = (0.15 + 0.6 * low) * (0.6 + 0.4 * pulse);
+  const alpha = 0.75 * low * (0.6 + 0.4 * pulse); // 0.75 is the old peak at 0 % life
   const cx = cw / 2;
   const cy = ch / 2;
   const r = Math.hypot(cw, ch) / 2;

@@ -62,30 +62,36 @@ export function createMusic(ctx, dest) {
   let active = new Set();
 
   // Built once: the master, the layer gains, the drone and the noise buffer.
+  // master is assigned last: if a node fails to build, the next start() retries the whole graph.
   function ensure() {
     if (master) return;
-    master = ctx.createGain();
-    master.gain.value = 1;
-    master.connect(dest);
+    const out = ctx.createGain();
+    out.gain.value = 1;
+    out.connect(dest);
 
-    layerGain = {};
+    const gains = {};
     for (const l of LAYERS) {
       const g = ctx.createGain();
       g.gain.value = 0;
-      g.connect(master);
-      layerGain[l.id] = g;
+      g.connect(out);
+      gains[l.id] = g;
     }
 
-    percFilter = ctx.createBiquadFilter();
-    percFilter.type = 'highpass';
-    percFilter.frequency.value = 1800;
-    percFilter.connect(layerGain.perc);
+    const perc = ctx.createBiquadFilter();
+    perc.type = 'highpass';
+    perc.frequency.value = 1800;
+    perc.connect(gains.perc);
+
+    // One second of white noise, reused by every percussion hit.
+    const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
     // Continuous drone: D2 (sawtooth) and A2 (sine) through a 400 Hz low-pass.
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 400;
-    lp.connect(layerGain.drone);
+    lp.connect(gains.drone);
     for (const [midi, type, amp] of [[38, 'sawtooth', 0.35], [45, 'sine', 0.5]]) {
       const o = ctx.createOscillator();
       o.type = type;
@@ -97,10 +103,10 @@ export function createMusic(ctx, dest) {
       o.start(ctx.currentTime);
     }
 
-    // One second of white noise, reused by every percussion hit.
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const data = noiseBuf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    layerGain = gains;
+    percFilter = perc;
+    noiseBuf = noise;
+    master = out;
   }
 
   function rampParam(param, target, t, time) {
@@ -241,8 +247,8 @@ export function createMusic(ctx, dest) {
       const next = !!on;
       if (next === ducked) return;
       ducked = next;
-      // While a stop fade runs, it keeps control of the master gain.
-      if (master === null || stopTimer !== null) return;
+      // While a stop fade runs, or after it ended, the master gain belongs to stop() and start(); a ramp here would reopen the drone.
+      if (master === null || timer === null || stopTimer !== null) return;
       rampParam(master.gain, ducked ? DUCK_LEVEL : 1, ctx.currentTime, DUCK_TIME);
     } catch (e) {
       // ignored on purpose

@@ -62,3 +62,28 @@ test('renderSfx makes one OfflineAudioContext per recipe, sized by its duration'
     assert.ok(length > 0 && length <= 1.2 * 8000 + 1);
   }
 });
+
+test('unlock retries after a failure', async () => {
+  let built = 0;
+  class Flaky {
+    constructor() {
+      built++;
+      if (built === 1) throw new Error('first attempt fails');
+      return new Proxy({ sampleRate: 8000, destination: stub(), resume: async () => {} },
+        { get: (t, k) => (k in t ? t[k] : stub()) });
+    }
+  }
+  // renderSfx reads the global OfflineAudioContext when none is passed; Node has none.
+  const saved = globalThis.OfflineAudioContext;
+  globalThis.OfflineAudioContext = class { constructor() { return stub(); } };
+  try {
+    const audio = createAudio(Flaky);
+    await audio.unlock();
+    assert.equal(audio.ctx, null);
+    await audio.unlock();
+    assert.equal(built, 2);
+    assert.ok(audio.ctx);
+  } finally {
+    globalThis.OfflineAudioContext = saved;
+  }
+});

@@ -7,10 +7,23 @@ export function make(tag, cls, text) {
   return el;
 }
 
+// Interface sounds: main.js plugs the audio engine in here; the default is silence.
+let uiSound = () => {};
+export function setUiSound(fn) {
+  uiSound = fn;
+}
+
 export function button(cls, label, onClick) {
   const b = make('button', cls, label);
   b.type = 'button';
-  b.addEventListener('click', onClick);
+  b.addEventListener('click', (e) => {
+    uiSound('click');
+    onClick(e);
+  });
+  // Only keyboard focus makes a sound; a mouse click already sounded.
+  b.addEventListener('focus', () => {
+    if (b.matches(':focus-visible')) uiSound('focus');
+  });
   return b;
 }
 

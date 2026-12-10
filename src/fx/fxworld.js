@@ -10,13 +10,13 @@ export const FX_COLORS = {
   spitter: ['#537814', '#3a5410', '#263212'],
 };
 export const BONE = '#f1ffd4';
+export const NUMBER_LIFE = 0.6;
+export const DECAL_LIFE = 4;
+export const BURST_LIFE = 0.4;
 
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
 const NUMBER_CAP = 60;
-const NUMBER_LIFE = 0.6;
-const DECAL_LIFE = 4;
-const BURST_LIFE = 0.4;
 const TRAUMA_ADD = 0.3;
 const TRAUMA_DECAY = 1.5; // per real second
 const BIG_NUMBER = 50;

@@ -287,7 +287,8 @@ startLoop({
     for (const ev of world.events) {
       if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
       // No hit-stop after the card pick: the micro-pause would run on the card screen.
-      if (world.state === 'playing' && ((ev.type === 'kill' && (ev.enemyType === 'brute' || ev.elite)) || ev.type === 'playerHurt')) hitstop(tf);
+      // Hit-stop only on elite kills: on every hurt or brute kill it fired often enough to read as lag (playtest, 10/12).
+      if (world.state === 'playing' && ev.type === 'kill' && ev.elite) hitstop(tf);
     }
     fxEvents(fx, world.events, world, { numbers: settings.damageNumbers });
     world.events.length = 0;

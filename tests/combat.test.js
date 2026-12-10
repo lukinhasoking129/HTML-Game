@@ -36,12 +36,12 @@ test('Claw N1: crawler at (40,0) dies on the first swing, at 1.0 s', () => {
   assert.equal(world.enemies.count, 0);
 });
 
-test('Claw N1: crawler behind the hero at (-40,0) does not die', () => {
+test('Claw N1: crawler behind the hero at (-40,0) is aimed at and dies', () => {
   const world = createWorld({ seed: 1 });
   world.inventory.weapons = { clawSwipe: 1 };
   spawnEnemy(world, 'crawler', -40, 0);
   runWeapons(world, 63);
-  assert.equal(world.stats.kills, 0);
+  assert.equal(world.stats.kills, 1); // the claw aims at the nearest foe, behind included
 });
 
 test('Claw N3 with back swing: crawler at (-40,0) dies', () => {
@@ -106,7 +106,10 @@ test('beam ignores enemies killed earlier in the same step', () => {
   fireGazeBeam(world, WEAPONS.gazeBeam.levels[0], { damageMul: 1, areaMul: 1 });
   const fx = world.effects.find((f) => f.kind === 'beam');
   assert.ok(fx, 'beam fired');
-  assert.ok(Math.abs(fx.x2) < 1 && fx.y2 > 0, `beam pointed at (${fx.x2}, ${fx.y2}), not at the live enemy`);
+  // The beam starts at the drawn eye (-7, -8) and must point at the live enemy at (0, 100).
+  const aimed = Math.atan2(100 - fx.y1, 0 - fx.x1);
+  const got = Math.atan2(fx.y2 - fx.y1, fx.x2 - fx.x1);
+  assert.ok(Math.abs(got - aimed) < 1e-9, `beam angle ${got}, expected ${aimed}: not at the live enemy`);
   assert.equal(live.hp, 0);
   assert.equal(world.stats.damageByWeapon.gazeBeam, 10);
 });

@@ -241,10 +241,9 @@ export function drawFrame(ctx, world, cam, view, cache, t) {
     ctx.globalAlpha = Math.max(0, 1 - fx.t / fx.life);
     ctx.lineCap = 'round';
     if (fx.kind === 'claw') {
-      // Crescent: the band between 0.55 and 1.0 of range, centred on the facing side.
-      const mid = fx.dir > 0 ? 0 : Math.PI;
-      const a0 = mid - fx.arcRad / 2;
-      const a1 = mid + fx.arcRad / 2;
+      // Crescent: the band between 0.55 and 1.0 of range, centred on the swing's angle.
+      const a0 = fx.angle - fx.arcRad / 2;
+      const a1 = fx.angle + fx.arcRad / 2;
       const R = fx.range * zd;
       ctx.translate(toX(fx.x), toY(fx.y));
       ctx.beginPath();

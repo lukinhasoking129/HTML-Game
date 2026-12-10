@@ -1,4 +1,4 @@
-// Claw Swipe: an arc in front of the hero, plus the back when backSwing is on.
+// Claw Swipe: an arc aimed at the nearest foe in reach, plus the back when backSwing is on.
 import { applyDamage } from '../combat.js';
 import { inArc } from '../geom.js';
 
@@ -10,14 +10,32 @@ export function fireClawSwipe(world, lv, mods) {
   const range = lv.range * mods.areaMul;
   const arcRad = (lv.arcDeg * Math.PI) / 180;
   const amount = lv.damage * mods.damageMul;
-  const dirs = lv.backSwing ? [p.facing, -p.facing] : [p.facing];
 
+  // The grid returns foes within range + radius; the nearest live one is the aim, else the facing.
   hits.length = 0;
   world.grid.query(p.x, p.y, range, hits);
+  let aim = null;
+  let aimD = Infinity;
+  for (const e of hits) {
+    if (e.hp <= 0) continue; // killed earlier this step: still in the grid
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (d < aimD) {
+      aim = e;
+      aimD = d;
+    }
+  }
+  let ax = p.facing;
+  let ay = 0;
+  if (aim && aimD >= 1e-6) {
+    ax = (aim.x - p.x) / aimD;
+    ay = (aim.y - p.y) / aimD;
+  }
+  const dirs = lv.backSwing ? [[ax, ay], [-ax, -ay]] : [[ax, ay]];
+
   for (const e of hits) {
     let inside = false;
-    for (const d of dirs) {
-      if (inArc(p.x, p.y, d, 0, arcRad, range, e.x, e.y, e.radius)) {
+    for (const [dx, dy] of dirs) {
+      if (inArc(p.x, p.y, dx, dy, arcRad, range, e.x, e.y, e.radius)) {
         inside = true;
         break;
       }
@@ -33,8 +51,9 @@ export function fireClawSwipe(world, lv, mods) {
     applyDamage(world, e, amount, 'clawSwipe', ux * lv.knockback, uy * lv.knockback);
   }
 
-  for (const dir of dirs) {
-    world.effects.push({ kind: 'claw', x: p.x, y: p.y, dir, range, arcRad, t: 0, life: 0.18 });
+  for (const [dx, dy] of dirs) {
+    world.effects.push({ kind: 'claw', x: p.x, y: p.y, angle: Math.atan2(dy, dx), range, arcRad, t: 0, life: 0.18 });
   }
+  world.events.push({ type: 'claw', x: p.x, y: p.y });
   return true;
 }

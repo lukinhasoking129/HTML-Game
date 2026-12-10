@@ -1,5 +1,5 @@
 // Player and progression numbers, in one place.
-// (x, y) of the hero is the centre of its body; the eye sits at y + eyeOffsetY.
+// (x, y) of the hero is the centre of its body; the eye sits at (x + eyeOffsetX * facing, y + eyeOffsetY).
 export const HERO = {
   maxHp: 150,
   speed: 150,
@@ -10,6 +10,7 @@ export const HERO = {
   passiveSlots: 4,
   radius: 20,
   height: 64,
+  eyeOffsetX: -7, // for the hero facing right; multiply by facing
   eyeOffsetY: -8,
 };
 

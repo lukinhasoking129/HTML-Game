@@ -9,7 +9,7 @@ const cands = [];
 // Returns false when there is no target in reach, so the timer waits instead of resetting.
 export function fireGazeBeam(world, lv, mods) {
   const p = world.player;
-  const ox = p.x;
+  const ox = p.x + HERO.eyeOffsetX * p.facing; // the eye as drawn
   const oy = p.y + HERO.eyeOffsetY;
   const length = lv.length * mods.areaMul;
   const width = lv.width * mods.areaMul;
@@ -23,6 +23,7 @@ export function fireGazeBeam(world, lv, mods) {
     .sort((a, b) => dist(a) - dist(b))
     .slice(0, lv.beams);
   if (targets.length === 0) return false;
+  world.events.push({ type: 'beam', x: ox, y: oy }); // one sound per shot
 
   const struck = new Set(); // an enemy takes at most one hit per shot
   for (const target of targets) {

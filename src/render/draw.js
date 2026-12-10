@@ -1,7 +1,7 @@
 // Draws one frame: floor, pools, gems and pickups, actors sorted by y, shots, orbit shards, effects, hero health bar. Browser only.
 import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
-import { heroPose } from './pose.js';
+import { heroPose, enemyPose } from './pose.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
@@ -57,7 +57,8 @@ function drawAura(ctx, e, c, x, y, zd, t) {
   ctx.restore();
 }
 
-// Foe sprite at its size (elites are bigger), mirrored by facing. Spitters blink white during their windup.
+// Foe sprite at its size (elites are bigger), mirrored by facing, with a per-type motion pose.
+// Spitters blink white during their windup. The pivot is the feet, like the hero's.
 function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t) {
   const name = ENEMIES[e.type].sprite;
   const blinkOn = e.windup && Math.floor(t / 0.05) % 2 === 0;
@@ -65,10 +66,12 @@ function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t) {
   const x = Math.round(toX(e.x));
   const y = Math.round(toY(e.y));
   if (e.elite) drawAura(ctx, e, c, x, y, zd, t);
+  const pose = enemyPose(e.type, t, e.phase);
   ctx.save();
-  ctx.translate(x, y);
-  if (e.facing === -1) ctx.scale(-1, 1);
-  ctx.drawImage(c, -c.width / 2, -c.height / 2);
+  ctx.translate(x + pose.ox * zd, y + c.height / 2 + pose.oy * zd);
+  ctx.rotate(pose.rot * e.facing);
+  ctx.scale(pose.sx * e.facing, pose.sy);
+  ctx.drawImage(c, -c.width / 2, -c.height);
   ctx.restore();
 }
 

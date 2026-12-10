@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heroPose } from '../src/render/pose.js';
+import { heroPose, enemyPose } from '../src/render/pose.js';
 
 const EPS = 1e-9;
 const LEAN_MAX = (6 * Math.PI) / 180;
@@ -31,4 +31,42 @@ test('rotation is at most 6 degrees (radians)', () => {
     assert.ok(Math.abs(p.rot) <= LEAN_MAX + EPS, `rot=${p.rot}`);
   }
   assert.equal(heroPose(0.5, false).rot, 0);
+});
+
+const TYPES = ['crawler', 'flyer', 'brute', 'spitter'];
+const DEG = Math.PI / 180;
+
+test('enemyPose stays in bounds', () => {
+  for (const type of TYPES) {
+    for (let i = 0; i < 200; i++) {
+      const p = enemyPose(type, i * 0.037, 1.3);
+      assert.ok(Math.abs(p.rot) <= 5 * DEG + EPS, `${type} rot=${p.rot}`);
+      assert.ok(p.sx >= 0.85 - EPS && p.sx <= 1.15 + EPS, `${type} sx=${p.sx}`);
+      assert.ok(p.sy >= 0.85 - EPS && p.sy <= 1.15 + EPS, `${type} sy=${p.sy}`);
+      assert.ok(Math.abs(p.ox) <= 2 + EPS, `${type} ox=${p.ox}`);
+      assert.ok(Math.abs(p.oy) <= 2 + EPS, `${type} oy=${p.oy}`);
+    }
+  }
+});
+
+test('phase desyncs enemies of the same type', () => {
+  for (const type of TYPES) {
+    const a = enemyPose(type, 0.42, 0);
+    const b = enemyPose(type, 0.42, 1);
+    const same = a.sx === b.sx && a.sy === b.sy && a.rot === b.rot && a.ox === b.ox && a.oy === b.oy;
+    assert.ok(!same, `${type} gives the same pose for phases 0 and 1`);
+  }
+});
+
+test('flyer flaps at 6 Hz', () => {
+  for (let i = 0; i < 50; i++) {
+    const t = i * 0.021;
+    const a = enemyPose('flyer', t, 0.7).sy;
+    const b = enemyPose('flyer', t + 1 / 6, 0.7).sy;
+    assert.ok(Math.abs(a - b) < EPS, `sy(${t})=${a} vs ${b}`);
+  }
+});
+
+test('unknown type returns identity', () => {
+  assert.deepEqual(enemyPose('boss', 1.5, 0.3), { sx: 1, sy: 1, rot: 0, ox: 0, oy: 0 });
 });

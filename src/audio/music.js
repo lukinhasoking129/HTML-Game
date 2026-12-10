@@ -2,7 +2,7 @@
 // The pure part (scale, layers, melody, pitch) is tested with node --test; the
 // audio part only runs in the browser and never throws into the game.
 
-export const SCALE = [62, 63, 65, 67, 69, 70, 72]; // D dorian/phrygian-ish set, MIDI
+export const SCALE = [62, 63, 65, 67, 69, 70, 72]; // D Phrygian set, MIDI
 export const BPM = 100;
 export const LAYERS = [
   { id: 'drone', from: 0 },

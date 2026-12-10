@@ -94,7 +94,7 @@ export const SFX_RECIPES = {
     },
   },
 
-  // Kill: a low sine dropping away, with a rumble of noise. The jogo passes rate 0.7 for big ones.
+  // Kill: a low sine dropping away, with a rumble of noise. The game passes rate 0.7 for big ones.
   death: {
     dur: 0.55,
     build(ctx) {
@@ -112,7 +112,7 @@ export const SFX_RECIPES = {
     },
   },
 
-  // Level up: four-note arpeggio on D Dorian (MIDI 62, 65, 69, 74).
+  // Level up: four-note arpeggio, D minor (D, F, A, D: MIDI 62, 65, 69, 74).
   levelup: {
     dur: 0.9,
     build(ctx) {

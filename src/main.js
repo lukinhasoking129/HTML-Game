@@ -193,6 +193,7 @@ function applySettings(next) {
     // Storage blocked: the change still applies for this session.
   }
   fpsEl.hidden = !settings.showFps;
+  if (settings.showFps && perf.fps > 0) fpsEl.textContent = `${perf.fps} FPS`; // show now, not after the next 1 s sample
 }
 
 // Applies the card, then shows another roll if more level-ups are pending.
@@ -225,11 +226,11 @@ function startMusic() {
 function onGesture() {
   audio.unlock().then(() => {
     if (!audio.ctx || audio.ctx.state !== 'running') return;
-    for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, onGesture);
+    for (const type of ['pointerdown', 'pointerup', 'keydown']) window.removeEventListener(type, onGesture);
     startMusic();
   });
 }
-for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, onGesture);
+for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, onGesture);
 
 startLoop({
   update(dt) {

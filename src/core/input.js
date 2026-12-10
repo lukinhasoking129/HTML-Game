@@ -23,7 +23,7 @@ export function createKeyboard(target = window) {
   const pressed = new Set(); // presses not yet consumed
 
   const onDown = (e) => {
-    if (!down.has(e.code)) pressed.add(e.code);
+    if (!down.has(e.code) && !e.repeat) pressed.add(e.code); // held keys repeat: not a new press
     down.add(e.code);
   };
   const onUp = (e) => down.delete(e.code);

@@ -15,6 +15,17 @@ test('hitstop does not stack: 3 frames frozen, the 4th runs at full speed', () =
   assert.equal(tickTime(tf, DT), 1);
 });
 
+test('hitstop has a 0.2 s cooldown: calls inside it are ignored, after it they work again', () => {
+  const tf = createTimeFx();
+  hitstop(tf);
+  for (let i = 0; i < 6; i++) tickTime(tf, DT); // 0.1 s
+  hitstop(tf); // inside the cooldown: ignored
+  assert.equal(tickTime(tf, DT), 1); // 7th frame: no freeze left, so the ignored call did nothing
+  for (let i = 0; i < 8; i++) tickTime(tf, DT); // 0.25 s since the first call
+  hitstop(tf); // cooldown over: works again
+  assert.equal(tickTime(tf, DT), 0);
+});
+
 test('slowmo lasts 0.3 s at 0.25x: 18 frames of 1/60, then full speed', () => {
   const tf = createTimeFx();
   slowmo(tf);

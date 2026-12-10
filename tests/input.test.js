@@ -31,3 +31,16 @@ test('consume returns true once per press', () => {
   assert.equal(kb.consume('KeyP'), false);
   kb.dispose();
 });
+
+test('a repeated keydown (held key) is not a new press', () => {
+  const listeners = {};
+  const target = {
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    removeEventListener: () => {},
+  };
+  const kb = createKeyboard(target);
+  listeners.blur(); // focus left: the held key is no longer in down
+  listeners.keydown({ code: 'Escape', repeat: true });
+  assert.equal(kb.consume('Escape'), false);
+  kb.dispose();
+});

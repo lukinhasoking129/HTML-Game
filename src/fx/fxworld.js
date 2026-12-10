@@ -114,7 +114,8 @@ export function updateFx(fx, gameDt, realDt) {
     const p = fx.particles[i];
     p.t += gameDt;
     if (p.t >= p.life) {
-      fx.particles.splice(i, 1);
+      fx.particles[i] = fx.particles[fx.particles.length - 1]; // order of particles does not matter
+      fx.particles.pop();
       continue;
     }
     const drag = Math.max(0, 1 - 3 * gameDt);

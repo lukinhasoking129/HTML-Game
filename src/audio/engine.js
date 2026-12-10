@@ -39,14 +39,25 @@ export function createAudio(AC = globalThis.AudioContext) {
     audio.ctx = ctx;
     audio.musicBus = music;
     applyVolumes();
-    // Effects bake without a running context; a rejected resume must not stop them.
-    const [, buffers] = await Promise.all([ctx.resume().catch(() => {}), renderSfx(ctx.sampleRate)]);
-    sfxBuffers = buffers;
+    // Not awaited: a first gesture the browser ignores (Esc, a touch) leaves resume() pending for a long time.
+    wake(ctx);
+    sfxBuffers = await renderSfx(ctx.sampleRate);
+  }
+
+  // Asks a suspended context to run. Browsers accept this only inside a user gesture; a refusal leaves it suspended.
+  function wake(ctx) {
+    try {
+      return Promise.resolve(ctx.resume()).catch(() => {});
+    } catch {
+      return Promise.resolve();
+    }
   }
 
   // First user gesture calls this. Repeated calls share one promise and it never rejects.
   // After a failure the promise is forgotten, so the next call builds a fresh context.
+  // A later gesture on a still-suspended context resumes it, and its promise waits for that resume.
   function unlock() {
+    let woke = null;
     if (!pending) {
       pending = start().catch(() => {
         // Close the half-built context, if one was made, so it does not linger.
@@ -60,8 +71,10 @@ export function createAudio(AC = globalThis.AudioContext) {
         sfxBuffers = null;
         pending = null;
       });
+    } else if (audio.ctx?.state === 'suspended') {
+      woke = wake(audio.ctx);
     }
-    return pending;
+    return woke ? pending.then(() => woke) : pending;
   }
 
   function play(id, rate = 1) {

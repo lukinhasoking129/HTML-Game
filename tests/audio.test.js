@@ -91,3 +91,38 @@ test('unlock retries after a failure and closes the failed context', async () =>
     globalThis.OfflineAudioContext = saved;
   }
 });
+
+test('a later gesture resumes a suspended context', async () => {
+  let resumes = 0;
+  let plain = null;
+  class Suspended {
+    constructor() {
+      plain = {
+        state: 'suspended',
+        sampleRate: 8000,
+        destination: stub(),
+        close() {},
+        resume() {
+          resumes++;
+          if (resumes === 1) return new Promise(() => {}); // the first gesture the browser ignores
+          plain.state = 'running';
+          return Promise.resolve();
+        },
+      };
+      return new Proxy(plain, { get: (t, k) => (k in t ? t[k] : stub()) });
+    }
+  }
+  const saved = globalThis.OfflineAudioContext;
+  globalThis.OfflineAudioContext = class { constructor() { return stub(); } };
+  try {
+    const audio = createAudio(Suspended);
+    const timeout = new Promise((r) => setTimeout(() => r('timeout'), 200));
+    const first = await Promise.race([audio.unlock().then(() => 'done'), timeout]);
+    assert.equal(first, 'done'); // the first unlock resolves even though resume() is still pending
+    await audio.unlock();
+    assert.equal(audio.ctx.state, 'running');
+    assert.equal(resumes, 2);
+  } finally {
+    globalThis.OfflineAudioContext = saved;
+  }
+});

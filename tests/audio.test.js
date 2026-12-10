@@ -63,14 +63,16 @@ test('renderSfx makes one OfflineAudioContext per recipe, sized by its duration'
   }
 });
 
-test('unlock retries after a failure', async () => {
+test('unlock retries after a failure and closes the failed context', async () => {
   let built = 0;
+  let closed = 0;
   class Flaky {
     constructor() {
       built++;
-      if (built === 1) throw new Error('first attempt fails');
-      return new Proxy({ sampleRate: 8000, destination: stub(), resume: async () => {} },
-        { get: (t, k) => (k in t ? t[k] : stub()) });
+      const ctx = { sampleRate: 8000, destination: stub(), resume: async () => {}, close: () => { closed++; } };
+      // The first context is built, then fails on its first node, so there is something to close.
+      if (built === 1) ctx.createGain = () => { throw new Error('first attempt fails after building'); };
+      return new Proxy(ctx, { get: (t, k) => (k in t ? t[k] : stub()) });
     }
   }
   // renderSfx reads the global OfflineAudioContext when none is passed; Node has none.
@@ -79,6 +81,8 @@ test('unlock retries after a failure', async () => {
   try {
     const audio = createAudio(Flaky);
     await audio.unlock();
+    await new Promise((r) => setTimeout(r, 0)); // close() runs as a microtask after the failure
+    assert.equal(closed, 1);
     assert.equal(audio.ctx, null);
     await audio.unlock();
     assert.equal(built, 2);

@@ -30,10 +30,10 @@ export function createCues() {
 
 // Keeps at most LIMIT_COUNT accept times per id; a rejected cue is dropped, not queued.
 function admit(c, id, now) {
-  const times = (c.recent[id] || []).filter((t) => t > now - LIMIT_WINDOW);
+  const times = (c.recent[id] ??= []); // accept times only grow, so the oldest sit at the front
+  while (times.length && times[0] <= now - LIMIT_WINDOW) times.shift();
   const ok = times.length < LIMIT_COUNT;
   if (ok) times.push(now);
-  c.recent[id] = times;
   return ok;
 }
 

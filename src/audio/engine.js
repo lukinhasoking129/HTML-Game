@@ -50,8 +50,9 @@ export function createAudio(AC = globalThis.AudioContext) {
     if (!pending) {
       pending = start().catch(() => {
         // Close the half-built context, if one was made, so it does not linger.
-        Promise.resolve().then(() => made?.close?.()).catch(() => {});
+        const failed = made;
         made = null;
+        Promise.resolve().then(() => failed?.close?.()).catch(() => {});
         audio.ctx = null;
         audio.musicBus = null;
         masterGain = null;

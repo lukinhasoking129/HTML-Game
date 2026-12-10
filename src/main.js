@@ -131,6 +131,7 @@ function toTitle() {
   cam.y = world.player.y;
   window.__game = world;
   show('title');
+  music?.setMinute(0); // the title has only the drone; the run's layers fade out
   music?.start(); // a no-op while the music already plays; restarts it after a game over
 }
 
@@ -185,16 +186,20 @@ if (debugOn) debug.mount(ui);
 // Browsers block sound until a gesture, so the audio context is made on the first one.
 // The music starts after that; a failed unlock simply leaves the game silent.
 function startMusic() {
-  if (!audio.ctx || !audio.musicBus) return;
+  if (music || !audio.ctx || !audio.musicBus) return;
   music = createMusic(audio.ctx, audio.musicBus);
   music.duck(mode !== 'run');
   music.start();
 }
+// Every gesture retries the unlock until it works (a pending one is shared); the listeners go only after success.
 function onGesture() {
-  for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, onGesture);
-  audio.unlock().then(startMusic);
+  audio.unlock().then(() => {
+    if (!audio.ctx || audio.ctx.state !== 'running') return;
+    for (const type of ['pointerdown', 'keydown']) window.removeEventListener(type, onGesture);
+    startMusic();
+  });
 }
-for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, onGesture, { once: true });
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, onGesture);
 
 startLoop({
   update(dt) {

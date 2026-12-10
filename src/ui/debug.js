@@ -2,6 +2,7 @@
 import { xpToNext } from '../data/balance.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { SPAWNABLE } from '../data/waves.js';
+import { BOSS } from '../data/boss.js';
 import { addXp } from '../game/levelup.js';
 import { spawnEnemy } from '../game/enemies.js';
 import { make, button } from './dom.js';
@@ -35,6 +36,7 @@ export function mount(root) {
     els.seed,
     els.invincible,
     button('ag-debug-btn', '+1 min', act((w) => { w.time += 60; })),
+    button('ag-debug-btn', 'Boss', act((w) => { w.time = BOSS.at - 1; })),
     button('ag-debug-btn', 'Level up', act((w) => { addXp(w, xpToNext(w.level) - w.xp); })),
     button('ag-debug-btn', 'Elite', act((w) => { spawnEnemy(w, w.rng.pick(SPAWNABLE), w.player.x + 200, w.player.y, { elite: true }); })),
     // Debug only: may go past the 4 weapon slots.

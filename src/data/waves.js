@@ -1,5 +1,3 @@
-import { ENEMIES } from './enemies.js';
-
 export const MAX_ALIVE = 450;
 // Spawns happen this far outside the visible rectangle.
 export const SPAWN_MARGIN = 64;
@@ -27,7 +25,7 @@ export const COMPOSITION = [
 ];
 
 // Picks an enemy type for `minute`, only among `available`; weights are renormalized by rng.weighted.
-export function pickEnemyType(minute, rng, available = Object.keys(ENEMIES)) {
+export function pickEnemyType(minute, rng, available = SPAWNABLE) {
   const band = COMPOSITION.find((b) => minute < b.until);
   const entries = Object.entries(band.mix).filter(([type]) => available.includes(type));
   return rng.weighted(entries);

@@ -17,9 +17,9 @@ export function updatePlayer(world, dt, move) {
 }
 
 // Armor reduces damage, but every hit does at least 1. Returns the damage applied.
-// Outside 'playing' (level-up slow motion, death) the hero takes no damage.
+// Outside 'playing' (level-up slow motion, death) and during the victory delay the hero takes no damage.
 export function damagePlayer(world, amount) {
-  if (world.invincible || world.state !== 'playing') return 0;
+  if (world.invincible || world.state !== 'playing' || world.victoryT > 0) return 0;
   const applied = Math.max(1, amount - world.heroStats.armor);
   const p = world.player;
   p.hp -= applied;

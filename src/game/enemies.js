@@ -32,6 +32,7 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.radius = def.radius * scale;
   e.scale = scale;
   e.elite = elite;
+  e.boss = false; // pooled objects are reused: a former boss must not stay one
   e.xp = elite ? def.xp * ELITE.xp : def.xp;
   e.flash = 0;
   e.contactCd = 0;
@@ -54,6 +55,7 @@ export function updateEnemies(world, dt) {
 
   for (const e of world.enemies.items) {
     const def = ENEMIES[e.type];
+    if (def.move === 'boss') continue; // walked by updateBoss; never repositioned
 
     // Direction to the hero; zero when on top of it, so no NaN.
     const dx = p.x - e.x;

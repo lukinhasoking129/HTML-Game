@@ -3,11 +3,13 @@ import { createPool } from '../core/pool.js';
 import { SpatialGrid } from '../core/grid.js';
 import { HERO } from '../data/balance.js';
 import { ELITE } from '../data/enemies.js';
+import { BOSS } from '../data/boss.js';
 import { computeStats } from '../data/passives.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
 import { updateShots } from './shots.js';
 import { updateSpawner, updateDirector } from './spawner.js';
+import { spawnBoss, updateBoss } from './boss.js';
 import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
 import { updateGems } from './pickups.js';
@@ -23,6 +25,9 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     spawnAcc: 0,
     nextEliteAt: ELITE.every, // seconds; the director puts an elite here, then every ELITE.every
     waveIndex: 0, // next SPECIAL_WAVES entry
+    boss: null, // the Matriarch while alive
+    bossSpawned: false, // she is placed once, at BOSS.at (retried while the pool is full)
+    victoryT: 0, // seconds left before state becomes won after her death
     player: createPlayer(heroStats),
     enemies: createPool(() => ({}), MAX_ALIVE),
     gems: createPool(() => ({}), 1200),
@@ -58,9 +63,11 @@ export function stepWorld(world, dt, move, { ignoreLevelUp = false } = {}) {
     updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));
     updateDirector(world, (t, x, y, opts) => spawnEnemy(world, t, x, y, opts));
   }
+  if (!world.bossSpawned && world.time >= BOSS.at) spawnBoss(world);
   world.grid.clear();
   for (const e of world.enemies.items) world.grid.insert(e);
   updateEnemies(world, dt);
+  if (world.boss) updateBoss(world, dt);
   updateShots(world, dt);
   updateWeapons(world, dt);
   updateContact(world, dt);
@@ -70,6 +77,13 @@ export function stepWorld(world, dt, move, { ignoreLevelUp = false } = {}) {
     const fx = world.effects[i];
     fx.t += dt;
     if (fx.t >= fx.life) world.effects.splice(i, 1);
+  }
+  if (world.victoryT > 0) {
+    world.victoryT -= dt;
+    if (world.victoryT <= 0) {
+      world.victoryT = 0;
+      world.state = 'won';
+    }
   }
   world.time += dt;
 }

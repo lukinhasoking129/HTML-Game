@@ -1,6 +1,7 @@
 // Damage, death and contact damage. Pure logic: no DOM, no canvas.
 import { ENEMIES } from '../data/enemies.js';
 import { CONTACT_COOLDOWN } from '../data/balance.js';
+import { BOSS } from '../data/boss.js';
 import { damagePlayer } from './player.js';
 import { dropXp } from './pickups.js';
 import { rollDrops, spawnItem } from './items.js';
@@ -19,6 +20,10 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   world.events.push({ type: 'hit', x: enemy.x, y: enemy.y, amount: dealt, weaponId });
   if (enemy.hp <= 0) {
     enemy.hp = 0;
+    if (enemy.boss) {
+      killBoss(world, enemy);
+      return dealt;
+    }
     world.stats.kills++;
     dropXp(world, enemy.x, enemy.y, enemy.xp);
     rollDrops(world, enemy.x, enemy.y);
@@ -27,6 +32,17 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
     world.enemies.release(enemy);
   }
   return dealt;
+}
+
+// The Matriarch dies: no drops, and everything left dies with her without gems or kills.
+function killBoss(world, boss) {
+  world.events.push({ type: 'bossDeath', x: boss.x, y: boss.y });
+  world.boss = null;
+  world.victoryT = BOSS.victoryDelay;
+  for (const e of world.enemies.items.slice()) {
+    e.hp = 0; // a weapon still holding this enemy gets 0 back from applyDamage
+    world.enemies.release(e);
+  }
 }
 
 // Each enemy touching the hero hurts it once per CONTACT_COOLDOWN.

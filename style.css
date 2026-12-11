@@ -10,6 +10,8 @@
   --ag-veil: rgba(10, 27, 44, 0.84);
   --ag-void: #16171a;
   --ag-deep: #0a1b2c;
+  --ag-boss: #b83a9e; /* the Matriarch's highlight magenta */
+  --ag-boss-base: #872a74;
 }
 
 html,
@@ -92,6 +94,11 @@ body {
 
 .ag-h1.ag-lose {
   color: var(--ag-wine);
+}
+
+.ag-h1.ag-win {
+  color: var(--ag-bone);
+  text-shadow: 0 0 18px var(--ag-boss);
 }
 
 .ag-h2 {
@@ -494,6 +501,98 @@ body {
   height: 100%;
   width: 100%;
   background: var(--ag-wine);
+}
+
+/* Boss bar under the XP strip, centred; hidden until the Matriarch is alive (.on). */
+.ag-boss {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  width: min(520px, 60vw);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.ag-boss.on {
+  opacity: 1;
+}
+
+.ag-boss-name {
+  margin-bottom: 4px;
+  text-align: center;
+  font-family: var(--ag-title);
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-shadow: 2px 2px 0 var(--ag-ink);
+}
+
+.ag-boss-track {
+  position: relative;
+  height: 12px;
+  border: 2px solid var(--ag-ink);
+  background: var(--ag-ink);
+}
+
+.ag-boss-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--ag-boss);
+}
+
+.ag-boss-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ag-bone);
+  opacity: 0.6;
+}
+
+/* The chest toast moves below the boss bar while she is alive. */
+.ag-boss.on ~ .ag-toast {
+  top: 112px;
+}
+
+@media (max-width: 700px) {
+  .ag-boss {
+    top: 84px;
+  }
+
+  .ag-boss.on ~ .ag-toast {
+    top: 140px;
+  }
+}
+
+/* Entrance line, centred on the screen for 2.5 s. Slides in unless reduced motion is on. */
+.ag-awaken {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, calc(-50% + 14px));
+  white-space: nowrap;
+  font-family: var(--ag-title);
+  font-size: clamp(28px, 5vw, 56px);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--ag-boss);
+  text-shadow: 4px 4px 0 var(--ag-ink);
+  opacity: 0;
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+.ag-awaken.on {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-awaken {
+    transform: translate(-50%, -50%);
+    transition: opacity 0.4s;
+  }
 }
 
 /* Debug panel (?debug=1): above the screen layers so its buttons stay clickable in every mode. */

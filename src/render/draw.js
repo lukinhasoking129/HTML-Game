@@ -2,7 +2,7 @@
 import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { heroPose, enemyPose } from './pose.js';
-import { shakeOffset, BONE, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE } from '../fx/fxworld.js';
+import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE } from '../fx/fxworld.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
@@ -267,6 +267,103 @@ function drawVignette(ctx, world, t, cw, ch) {
   ctx.fillRect(0, 0, cw, ch);
 }
 
+// The Matriarca's effects. They keep their own fades, so the generic alpha of step 7 skips them.
+const BOSS_WARN = '#b0213a'; // the game's danger red (hp bar, vignette)
+const TAU = 2 * Math.PI;
+
+// Ground warnings sit under the gems and actors, so they never hide a foe.
+function drawBossWarns(ctx, world, toX, toY, zd) {
+  for (const fx of world.effects) {
+    if (fx.type === 'sweepWarn') drawSweepWarn(ctx, fx, toX, toY, zd);
+    else if (fx.type === 'slamWarn') drawSlamWarn(ctx, fx, toX, toY, zd);
+  }
+}
+
+// Sweep warning: a faint red band from her eye, with a centre line that pulses and grows opaque as time runs out.
+function drawSweepWarn(ctx, fx, toX, toY, zd) {
+  const k = fx.t / fx.life;
+  const x = toX(fx.x);
+  const y = toY(fx.y);
+  const ex = x + Math.cos(fx.angle) * fx.len * zd;
+  const ey = y + Math.sin(fx.angle) * fx.len * zd;
+  const pulse = 0.5 + 0.5 * Math.sin(TAU * 4 * fx.t);
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = BOSS_WARN;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(ex, ey);
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = fx.width * zd;
+  ctx.stroke();
+  ctx.globalAlpha = (0.3 + 0.7 * k) * (0.5 + 0.5 * pulse);
+  ctx.lineWidth = 4 * zd;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Slam warning: a translucent disc with a border, and an inner ring that grows to the full radius when the blow lands.
+function drawSlamWarn(ctx, fx, toX, toY, zd) {
+  const k = fx.t / fx.life;
+  const x = toX(fx.x);
+  const y = toY(fx.y);
+  const r = fx.r * zd;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = BOSS_WARN;
+  ctx.fill();
+  ctx.globalAlpha = 0.8;
+  ctx.strokeStyle = BOSS_WARN;
+  ctx.lineWidth = 3 * zd;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, r * k, 0, TAU);
+  ctx.globalAlpha = 0.9;
+  ctx.lineWidth = 2 * zd;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Sweep: a bar of fx.width and fx.len turning from angle0 by dir * 90 degrees. Fades only in its last 15 %.
+function drawSweep(ctx, fx, toX, toY, zd) {
+  const k = fx.t / fx.life;
+  const ang = fx.angle0 + fx.dir * (Math.PI / 2) * k;
+  const x = toX(fx.x);
+  const y = toY(fx.y);
+  const ex = x + Math.cos(ang) * fx.len * zd;
+  const ey = y + Math.sin(ang) * fx.len * zd;
+  ctx.globalAlpha = 1 - Math.max(0, k - 0.85) / 0.15;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(ex, ey);
+  const strokes = [
+    [INK, (fx.width + 4) * zd],
+    [BOSS_COLORS.hi, fx.width * zd],
+    [BONE, fx.width * 0.35 * zd],
+  ];
+  for (const [color, w] of strokes) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = w;
+    ctx.stroke();
+  }
+}
+
+// Slam ring: grows from 0 to fx.rMax over its life; it fades only in the last 30 %.
+function drawSlamRing(ctx, fx, toX, toY, zd) {
+  const k = fx.t / fx.life;
+  ctx.globalAlpha = 1 - Math.max(0, k - 0.7) / 0.3;
+  ctx.beginPath();
+  ctx.arc(toX(fx.x), toY(fx.y), fx.rMax * k * zd, 0, TAU);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = (fx.width + 4) * zd;
+  ctx.stroke();
+  ctx.strokeStyle = BOSS_COLORS.hi;
+  ctx.lineWidth = fx.width * zd;
+  ctx.stroke();
+}
+
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
 // opts: shake, numbers and reducedMotion. The shake moves a local camera copy only, never cam.
 export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
@@ -298,6 +395,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 2. Vein Pools lie on the floor, under everything else.
   drawPools(ctx, world, cache, zoom, toX, toY);
+  drawBossWarns(ctx, world, toX, toY, zd);
 
   // 3. Gems, centred and never mirrored.
   const gemName = (value) => (value >= 20 ? 'gem-large' : value >= 5 ? 'gem-medium' : 'gem-small');
@@ -376,6 +474,10 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
       ctx.strokeStyle = '#010101';
       ctx.lineWidth = 2 * zd;
       ctx.stroke();
+    } else if (fx.type === 'sweep') {
+      drawSweep(ctx, fx, toX, toY, zd);
+    } else if (fx.type === 'slamRing') {
+      drawSlamRing(ctx, fx, toX, toY, zd);
     } else if (fx.kind === 'beam') {
       const x1 = toX(fx.x1), y1 = toY(fx.y1), x2 = toX(fx.x2), y2 = toY(fx.y2);
       const strokes = [

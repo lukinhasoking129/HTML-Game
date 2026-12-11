@@ -6,11 +6,19 @@ import { make, formatTime } from './dom.js';
 import { hudSlots, cardIconSrc } from './labels.js';
 
 const TOAST_MS = 2500;
+const AWAKEN_MS = 2500;
 
 let els = null;
 let hudRoot = null;
 let last = {}; // last text/width written per key, so unchanged values skip the DOM
 let toastTimer = 0;
+let awakenTimer = 0;
+let wasSpawned = false; // to catch the moment world.bossSpawned turns true
+
+// Share of the boss bar that is filled: hp over maxHp, 0 to 1.
+export function bossFill(hp, maxHp) {
+  return maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
+}
 
 export function mount(root) {
   unmount();
@@ -21,6 +29,17 @@ export function mount(root) {
   const hpTrack = make('div', 'ag-hp-track');
   const hpFill = make('div', 'ag-hp-fill');
   hpTrack.append(hpFill);
+  // Boss bar: name, track, and thin marks at the phase changes (66 % and 33 %).
+  const boss = make('div', 'ag-boss');
+  const bossTrack = make('div', 'ag-boss-track');
+  const bossFillEl = make('div', 'ag-boss-fill');
+  bossTrack.append(bossFillEl);
+  for (const at of [66, 33]) {
+    const mark = make('div', 'ag-boss-mark');
+    mark.style.left = `${at}%`;
+    bossTrack.append(mark);
+  }
+  boss.append(make('div', 'ag-boss-name', 'THE MATRIARCH'), bossTrack);
   els = {
     xpFill,
     lv: make('div', 'ag-lv'),
@@ -31,22 +50,37 @@ export function mount(root) {
     hpFill,
     slots: make('div', 'ag-slots'),
     toast: make('div', 'ag-toast'),
+    boss,
+    bossFill: bossFillEl,
+    awaken: make('div', 'ag-awaken', 'THE MATRIARCH AWAKENS'),
   };
   const hp = make('div', 'ag-hp');
   hp.append(els.hpText, hpTrack);
-  hud.append(xpTrack, els.lv, els.timer, els.kills, els.ichor, hp, els.slots, els.toast);
+  // The boss bar sits before the toast so the .ag-boss.on ~ .ag-toast rule can move the toast down.
+  hud.append(xpTrack, els.lv, els.timer, els.kills, els.ichor, hp, els.slots, boss, els.toast, els.awaken);
   root.append(hud);
   hudRoot = hud;
   last = {};
+  wasSpawned = false;
 }
 
 export function unmount() {
   clearTimeout(toastTimer);
+  clearTimeout(awakenTimer);
   toastTimer = 0;
+  awakenTimer = 0;
   hudRoot?.remove();
   hudRoot = null;
   els = null;
   last = {};
+  wasSpawned = false;
+}
+
+// Shows the entrance line for 2.5 s; CSS does the fade (and the slide, unless reduced motion).
+function awaken() {
+  els.awaken.classList.add('on');
+  clearTimeout(awakenTimer);
+  awakenTimer = setTimeout(() => els.awaken.classList.remove('on'), AWAKEN_MS);
 }
 
 // Shows the lines for 2.5 s. A new call replaces the current toast.
@@ -92,4 +126,9 @@ export function update(world) {
   set('slots', JSON.stringify(slots), () => els.slots.replaceChildren(...slots.map(slotEl)));
   set('hpText', `HP ${Math.ceil(world.player.hp)} / ${world.heroStats.maxHp}`, (v) => { els.hpText.textContent = v; });
   set('hpFill', `${hpRatio * 100}%`, (v) => { els.hpFill.style.width = v; });
+  const boss = world.boss;
+  set('bossOn', boss ? 'on' : 'off', (v) => els.boss.classList.toggle('on', v === 'on'));
+  if (boss) set('bossFill', `${bossFill(boss.hp, boss.maxHp) * 100}%`, (v) => { els.bossFill.style.width = v; });
+  if (world.bossSpawned && !wasSpawned) awaken();
+  wasSpawned = !!world.bossSpawned;
 }

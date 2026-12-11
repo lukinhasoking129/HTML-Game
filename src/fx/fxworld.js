@@ -10,19 +10,25 @@ export const FX_COLORS = {
   spitter: ['#537814', '#3a5410', '#263212'],
 };
 export const BONE = '#f1ffd4';
+export const BOSS_COLORS = { hi: '#b83a9e', base: '#872a74' }; // the Matriarch's magenta
 export const NUMBER_LIFE = 0.6;
 export const DECAL_LIFE = 4;
 export const BURST_LIFE = 0.4;
+export const EXPLOSION_LIFE = 1.5; // her death: bursts for this long
+export const EXPLOSION_STEP = 0.1; // seconds between bursts
 
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
 const NUMBER_CAP = 60;
+const EXPLOSION_CAP = 4;
 const TRAUMA_ADD = 0.3;
 const TRAUMA_DECAY = 1.5; // per real second
 const BIG_NUMBER = 50;
+const EXPLOSION_BURST = 10; // particles per burst
+const PHASE_BURST = 16; // particles when she changes phase
 
 export function createFx(seed = 7) {
-  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], trauma: 0 };
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], trauma: 0 };
 }
 
 // Pushes onto a capped list; when full, the oldest item is dropped to make room.
@@ -52,6 +58,12 @@ function spawnParticle(fx, x, y, color, chip) {
     spin: rng.range(-8, 8),
     chip,
   });
+}
+
+// Magenta dust, or a bone chip when chip is true, at a point (the boss, or her death spot).
+function spawnBossParticle(fx, at, chip) {
+  const color = chip ? BONE : fx.rng.pick([BOSS_COLORS.hi, BOSS_COLORS.base]);
+  spawnParticle(fx, at.x, at.y, color, chip);
 }
 
 function onKill(fx, e) {
@@ -94,7 +106,18 @@ export function fxEvents(fx, events, world, { numbers = true } = {}) {
       case 'levelup':
         fx.bursts.push({ x: world.player.x, y: world.player.y, t: 0 });
         break;
-      default:
+      case 'bossIntro':
+        addTrauma(fx, 0.8);
+        break;
+      case 'bossPhase':
+        addTrauma(fx, 0.5);
+        if (world.boss) for (let i = 0; i < PHASE_BURST; i++) spawnBossParticle(fx, world.boss, false);
+        break;
+      case 'bossDeath':
+        addTrauma(fx, 1);
+        pushCapped(fx.explosions, EXPLOSION_CAP, { x: e.x, y: e.y, t: 0, next: 0, n: 0 });
+        break;
+      default: // bossAttack: the slam's shake comes with its ring (slamRing), so nothing here
         break;
     }
   }
@@ -123,6 +146,17 @@ export function updateFx(fx, gameDt, realDt) {
     p.vy *= drag;
     p.x += p.vx * gameDt;
     p.y += p.vy * gameDt;
+  }
+  // Her death: a burst every EXPLOSION_STEP until EXPLOSION_LIFE, then the explosion is removed.
+  for (let i = fx.explosions.length - 1; i >= 0; i--) {
+    const ex = fx.explosions[i];
+    ex.t += gameDt;
+    while (ex.next < EXPLOSION_LIFE - 1e-9 && ex.next <= ex.t) {
+      const chip = ex.n++ % 3 === 0; // a third of each burst is bone chips
+      for (let k = 0; k < EXPLOSION_BURST; k++) spawnBossParticle(fx, ex, chip && k % 2 === 0);
+      ex.next += EXPLOSION_STEP;
+    }
+    if (ex.t >= EXPLOSION_LIFE) fx.explosions.splice(i, 1);
   }
   for (const n of fx.numbers) n.y -= 30 * gameDt;
   age(fx.numbers, gameDt, NUMBER_LIFE);

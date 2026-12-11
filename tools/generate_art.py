@@ -5,7 +5,7 @@ import math, random, sys
 from pathlib import Path
 
 # usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the spitter, pickups and bone shard,
-#        the 12 weapon/passive icons in icons/, the boss and the title logo (default: assets/)
+#        the 12 weapon/passive icons and the 6 evolved weapon icons in icons/, the boss and the title logo (default: assets/)
 ARGS = sys.argv[1:]
 OUT = Path(ARGS[0] if ARGS else Path(__file__).resolve().parent.parent / 'assets')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -844,21 +844,27 @@ def arc(c, R, a0, a1, n=9):
             for i in range(n)]
 
 
-def icon_frame(passive):
+def icon_frame(passive, evolved=False):
     def square(t):   # the tile inset by t; the passives' cut corners shrink by t(2 - sqrt 2)
         e, a, b = max(0.0, 9 - t * 0.586) if passive else 0, t, ICON - t
         pts = [(a + e, a), (b - e, a), (b, a + e), (b, b - e), (b - e, b), (a + e, b), (a, b - e), (a, a + e)]
         return [q for i, q in enumerate(pts) if q != pts[i - 1]]
-    return [(BLACK, square(0)), (BONE if passive else GLOW, square(2)), (VOID, square(ICON_INNER))]
+    frame = [(BLACK, square(0)), (BONE if passive else ICHOR['light'] if evolved else GLOW, square(2)), (VOID, square(ICON_INNER))]
+    if evolved:   # gold L brackets in the 4 corners (black edge inside): "evolved" by shape too, in grey. The void stays
+        i, o = ICON_INNER, ICON - ICON_INNER   # square: filled corner triangles made it an octagon, the passives' shape
+        for cx, cy, sx, sy in ((i, i, 1, 1), (o, i, -1, 1), (i, o, 1, -1), (o, o, -1, -1)):
+            bracket = lambda L, w: [(cx + sx * x, cy + sy * y) for x, y in ((0, 0), (L, 0), (L, w), (w, w), (w, L), (0, L))]
+            frame += [(BLACK, bracket(15, 4)), (ICHOR['base'], bracket(14, 3))]
+    return frame
 
 
-def icon(draw, name, seed, passive=False):
+def icon(draw, name, seed, passive=False, evolved=False):
     A = Art(seed, 0.5, ICON_D)
     draw(A)
     x0, x1, y0, y1 = A.bbox()
     lo, hi = ICON_INNER + 1, ICON - ICON_INNER - 1
     assert lo <= x0 and x1 <= hi and lo <= y0 and y1 <= hi, (name, A.bbox())   # 1 unit of void inside the frame
-    body = '\n'.join(f'  <path {fill(c)} d="{path(p)}"/>' for c, p in icon_frame(passive) + A.layers)
+    body = '\n'.join(f'  <path {fill(c)} d="{path(p)}"/>' for c, p in icon_frame(passive, evolved) + A.layers)
     (OUT / 'icons').mkdir(exist_ok=True)
     (OUT / 'icons' / f'{name}.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {ICON} {ICON}" '
                                                f'width="{ICON}" height="{ICON}">\n{body}\n</svg>\n', encoding='utf-8')
@@ -890,16 +896,17 @@ def icon_beam(A):
     lit_eye(A, 42, 82, 21)
 
 
-def icon_orbit(A):
-    """Bone Orbit: 3 bone shards (the field's shard) circling the hero's eye clockwise, each with a short trail."""
-    c, R = (63, 65), 33
+def icon_orbit(A, n=3, s=0.42, R=33, trail=1.3):
+    """Bone Orbit: 3 bone shards (the field's shard) circling the hero's eye clockwise, each with a short trail.
+    Ossuary Ward (evolved) calls it with 6 shards of 2 sizes (s = a list, cycled): 6 equal ones read as a saw blade."""
+    c, ss = (63, 65), s if isinstance(s, list) else [s]
     fang, shade = fang_shape()
-    for i in range(3):
-        t = math.radians(-100 + 120 * i)
-        A.layers.append((GEM_BONE['shadow'], A._e(limb(arc(c, R, t - 1.3, t - 0.25, 7), [0, 2, 3, 4, 5, 6, 0]))))
+    for i in range(n):
+        t, si = math.radians(-100 + 360 / n * i), ss[i % len(ss)]
+        A.layers.append((GEM_BONE['shadow'], A._e(limb(arc(c, R, t - trail, t - 0.25, 7), [0, 2, 3, 4, 5, 6, 0]))))
         at = (c[0] + math.cos(t) * R, c[1] + math.sin(t) * R)
-        A.group([(jitter(place(fang, 0.42, t + math.pi, at), 0.3, A.rnd), BONE, 1)],
-                [(GEM_BONE['base'], place(shade, 0.42, t + math.pi, at))])
+        A.group([(jitter(place(fang, si, t + math.pi, at), 0.3, A.rnd), BONE, 1)],
+                [(GEM_BONE['base'], place(shade, si, t + math.pi, at))])
     lit_eye(A, 64, 64, 10)
 
 
@@ -913,23 +920,35 @@ def icon_lash(A):
 
 def icon_nova(A):
     """Blood Nova: a ring of blood splashing outward - spikes of uneven length, the void in the middle, drops flying off."""
-    r, c = A.rnd, (66, 64)
-    pts, tips = [], []
-    for i in range(22):
-        a = 2 * math.pi * (i + r.uniform(-0.15, 0.15)) / 22
-        R = r.uniform(30, 33) if i % 2 == 0 else r.choice([37, 40, 43, 46])
+    c = (66, 64)
+    tips = blood_ring(A, c, 22, (30, 33), [37, 40, 43, 46], 21)
+    blood_drops(A, c, tips[:4], 42)
+
+
+def blood_ring(A, c, n, short, longs, hole):
+    """a ring of blood with n spikes of uneven length (short base, long tips) around a void hole; returns the angles of
+    the longest tips."""
+    r, pts, tips = A.rnd, [], []
+    for i in range(n):
+        a = 2 * math.pi * (i + r.uniform(-0.15, 0.15)) / n
+        R = r.uniform(*short) if i % 2 == 0 else r.choice(longs)
         pts.append((c[0] + math.cos(a) * R, c[1] + math.sin(a) * R))
-        if R > 41:
+        if R > (longs[1] + longs[2]) / 2:
             tips.append(a)
     A.group([(pts, BLOOD['base'], 1)], [(BLOOD['light'], crescent(pts, c, -3.0, -0.5, 0.4)),
                                         (BLOOD['shadow'], crescent(pts, c, 0.5, 2.6, 0.3))])
-    A.group([(blob(c[0], c[1], 21, 21, 11, r, 0.1), VOID, 0.8)])
-    for a in tips[:4]:   # a drop flying off the longest spikes
+    A.group([(blob(c[0], c[1], hole, hole, 11, r, 0.1), VOID, 0.8)])
+    return tips
+
+
+def blood_drops(A, c, angles, r0, s=1):
+    for a in angles:   # a drop flying off the longest spikes
         q = lambda rr: (c[0] + math.cos(a) * rr, c[1] + math.sin(a) * rr)
-        A.group([(limb([q(42), q(45), q(48), q(50.5)], [0, 4.5, 6.5, 0]), BLOOD['light'], 0.8)])   # point back, round front
+        A.group([(limb([q(r0), q(r0 + 3 * s), q(r0 + 6 * s), q(r0 + 8.5 * s)], [0, 4.5 * s, 6.5 * s, 0]),
+                  BLOOD['light'], 0.8)])   # point back, round front
 
 
-def icon_pools(A):
+def icon_pools(A, maw=None):
     """Vein Pools: the field's pool (same shape and veins, thicker) seen low: dark blood with the veins glowing in it
     (as on the field, the veins are the brightest part), a bone sheen, and a drop falling in, so it reads as liquid.
     Light pink pools with veins read as marbled meat; a drop is the liquid sign."""
@@ -940,6 +959,8 @@ def icon_pools(A):
     veins = [(col, outline(p, 0.9, A.rnd, var=(1, 1))) for col, p in polys[2:]]
     sheen = limb([(x - 32, y - 2), (x - 21, y - 8), (x - 6, y - 12)], [0, 4, 0])
     A.group([(polys[0][1], polys[0][0], 1)], [polys[1]] + veins + [(BONE, sheen)])
+    if maw:
+        maw(A, x, y)
     A.group([(limb([(x, y - 58), (x, y - 50), (x, y - 43), (x, y - 39), (x, y - 36)], [0, 6, 10.5, 9, 0]), BLOOD['light'], 1)])
 
 
@@ -1030,6 +1051,80 @@ def icon_hunger(A):
 ICONS = [('clawSwipe', icon_claw), ('gazeBeam', icon_beam), ('boneOrbit', icon_orbit), ('tentacleLash', icon_lash),
          ('bloodNova', icon_nova), ('veinPools', icon_pools), ('thickHide', icon_hide), ('quickTendrils', icon_tendrils),
          ('abyssalPull', icon_pull), ('sharpBone', icon_sharp), ('manyEyes', icon_eyes), ('hunger', icon_hunger)]
+
+
+# ---------------------------------------------------------------- the 6 evolved weapon icons
+# Each one is its base weapon's icon with more of the same thing (3 talons, 5 beams, 6 bones, 8 tentacles, 2 rings,
+# a maw in the pool), in a gold (Ichor) frame with gold corner fangs: "evolved" by colour and by shape.
+def icon_talons(A):
+    """Rending Talons: the Claw Swipe claw, smaller, under 3 parallel bone slashes (the swipe's 3 talons)."""
+    for R, a0, a1, w in ((60, -86, -10, 9), (76, -80, -16, 10), (92, -72, -26, 11)):
+        sweep = arc((28, 106), R, math.radians(a0), math.radians(a1), 11)
+        A.group([(limb(sweep, [w * math.sin(math.pi * i / 10) ** 0.8 for i in range(11)]), BONE, 1)])
+    r, (_, arm_w, hand, fingers) = 24, WATCHER_CLAWS[0]
+    P = lambda dx, dy: place([(dx, dy)], r, -0.5, (36, 84), c=(3.2, 1.25))[0]
+    claw(A, HERO, P, r, [(2.45, 1.75), (2.8, 1.58), (3.1, 1.35)], arm_w, hand, fingers, sleeve=True)
+
+
+def icon_gaze(A):
+    """Thousand Gaze: the Gaze Beam eye firing 5 thinner beams in a fan."""
+    e = (40, 86)
+    for i in range(5):
+        a = math.radians(-98 + 22 * i)
+        ca, sa = math.cos(a), math.sin(a)
+        L = min((e[1] - 20) / -sa, (108 - e[0]) / ca if ca > 0 else 1e9)
+        line = [(e[0] + ca * t, e[1] + sa * t) for t in (10, L * 0.6, L)]
+        A.group([(limb(line, [6, 9, 9]), GLOW, 1)], [(BONE, limb(line, [1.5, 3.5, 3.5]))])
+    lit_eye(A, e[0], e[1], 18)
+
+
+def icon_ward(A):
+    """Ossuary Ward: the Bone Orbit with 6 bones."""
+    icon_orbit(A, n=6, s=[0.37, 0.25], R=36, trail=0.8)
+
+
+def icon_mass(A):
+    """Writhing Mass: 8 of the hero's tentacles of uneven length lashing out of a dark knot with the hero's eye, each
+    curling its own way, most in the highlight with the base-tone underside. Back ones in the base tone. With 4 light and
+    4 dark ones evenly spaced, the light ones read as a shuriken."""
+    c, r = (64, 64), A.rnd
+    for i, tone in ((1, 'base'), (4, 'base'), (6, 'base'), (0, 'light'), (2, 'light'), (3, 'light'), (5, 'light'), (7, 'light')):
+        a = 2 * math.pi * i / 8 + 0.2 + r.uniform(-0.15, 0.15)
+        L, bend = r.choice([37, 41, 44, 46]), r.choice([-1, 1]) * r.uniform(0.3, 0.5)
+        ctrl = [(c[0] + math.cos(a + bend * (t / L) ** 2) * t, c[1] + math.sin(a + bend * (t / L) ** 2) * t)
+                for t in (6, 18, 30, L)]
+        ctrl.append((c[0] + math.cos(a + bend * 1.5) * (L - 3), c[1] + math.sin(a + bend * 1.5) * (L - 3)))
+        A.group([(jitter(tentacle(ctrl, [12, 9, 6, 4, 0], 11), 0.3, r), HERO[tone], 1)])
+    A.group([(blob(c[0], c[1], 15, 15, 10, r, 0.08), VOID, 0.8)])
+    lit_eye(A, c[0], c[1], 8)
+
+
+def icon_tide(A):
+    """Crimson Tide: the Blood Nova with 2 rings, one inside the other, and more drops flying off."""
+    c = (64, 64)
+    tips = blood_ring(A, c, 22, (33, 36), [40, 42, 44, 46], 27)
+    blood_ring(A, c, 13, (12, 14), [17, 18, 20, 21], 6)
+    blood_drops(A, c, tips[:6], 41, 0.9)
+
+
+def maw(A, x, y):
+    """a lamprey maw (Hunger's) flattened into the pool: a dark throat ringed by bone fangs pointing in."""
+    r, f = A.rnd, 0.6
+    throat = [(px, y + (py - y) * f) for px, py in blob(x, y, 21, 21, 11, r, 0.08)]
+    A.group([(throat, VOID, 0.8)])
+    for i in range(8):
+        a = 2 * math.pi * (i + 0.3 + r.uniform(-0.12, 0.12)) / 8
+        q = lambda rr, da: (x + math.cos(a + da) * rr, y + math.sin(a + da) * rr * f)
+        A.group([(limb([q(24, 0), q(18, 0.1), q(13, 0.26)], [8, 5, 0]), BONE, 0.7)])
+
+
+def icon_maw(A):
+    """Abyssal Maw: the Vein Pools pool with a maw opening in the middle."""
+    icon_pools(A, maw=maw)
+
+
+EVOLVED_ICONS = [('rendingTalons', icon_talons), ('thousandGaze', icon_gaze), ('ossuaryWard', icon_ward),
+                 ('writhingMass', icon_mass), ('crimsonTide', icon_tide), ('abyssalMaw', icon_maw)]
 
 
 # ---------------------------------------------------------------- The Matriarch (final boss, 3.5 x the hero)
@@ -1175,6 +1270,8 @@ if __name__ == '__main__':
     generate(vein_pool, 70 * (1 + 2 * MARGIN) / ((x1 - x0) / (y1 - y0) + 2 * MARGIN), 'vein-pool.svg')
     for i, (name, draw) in enumerate(ICONS):   # the 6 weapons first, then the 6 passives
         icon(draw, name, 211 + 2 * i, passive=i >= 6)
+    for i, (name, draw) in enumerate(EVOLVED_ICONS):   # the evolved weapons, in the same order as the 6 weapons
+        icon(draw, name, 241 + 2 * i, evolved=True)
     # The final boss, 3.5 x the hero; outline 2.7% of the drawing (viewBox / 1.08), like the hero
     generate(matriarch, 350, 'enemy-matriarch.svg', OUTLINE_PCT * 350 / (1 + 2 * MARGIN))
     # The title logo, a UI piece out of the one scale: viewBox 300 tall (~530 wide, drawn ~400-700 px wide);

@@ -4,6 +4,7 @@ import { ITEMS } from '../data/items.js';
 import { heroPose, enemyPose } from './pose.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
+import { drawClawSwipe } from './clawfx.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
@@ -501,20 +502,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.globalAlpha = Math.max(0, 1 - fx.t / fx.life);
     ctx.lineCap = 'round';
     if (fx.kind === 'claw') {
-      // Crescent: the band between 0.55 and 1.0 of range, centred on the swing's angle.
-      const a0 = fx.angle - fx.arcRad / 2;
-      const a1 = fx.angle + fx.arcRad / 2;
-      const R = fx.range * zd;
-      ctx.translate(toX(fx.x), toY(fx.y));
-      ctx.beginPath();
-      ctx.arc(0, 0, R, a0, a1);
-      ctx.arc(0, 0, 0.55 * R, a1, a0, true);
-      ctx.closePath();
-      ctx.fillStyle = '#f1ffd4';
-      ctx.fill();
-      ctx.strokeStyle = '#010101';
-      ctx.lineWidth = 2 * zd;
-      ctx.stroke();
+      drawClawSwipe(ctx, fx, toX(fx.x), toY(fx.y), zd);
     } else if (fx.type === 'sweep') {
       drawSweep(ctx, fx, toX, toY, zd);
     } else if (fx.type === 'slamRing') {

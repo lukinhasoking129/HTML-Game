@@ -9,7 +9,8 @@ import { rollDrops, spawnItem } from './items.js';
 // Deals up to `amount` damage to `enemy` (never more than its remaining hp) and pushes it.
 // kx/ky is the raw push; the enemy's knockbackResist scales it here.
 export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
-  if (enemy.hp <= 0) return 0; // already dead, still listed in the grid until the next step
+  // Dead (still in the grid until the next step), or buried: the grid is built before she buries herself, so weapons can still reach her that step.
+  if (enemy.hp <= 0 || enemy.buried) return 0;
   // The hero's death in this same step beats hers: the Matriarch keeps 1 hp.
   const floor = enemy.boss && world.state === 'dead' ? 1 : 0;
   const dealt = Math.min(amount, enemy.hp - floor);

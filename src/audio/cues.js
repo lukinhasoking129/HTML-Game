@@ -26,8 +26,10 @@ const ID_OF = new Map([
   ['bossIntro', 'bossIntro'],
   ['bossPhase', 'bossIntro'],
   ['bossDeath', 'death'],
-  ['bossBurrow', 'slam'], // she sinks: the slam's warning sound
-  ['bossEmerge', 'slam'], // she comes up under the disc: the impact
+  // The sinking (bossBurrow) is silent: the sound comes when the disc appears (bossDisc), the same warning sound as a slam.
+  ['bossDisc', 'slam'],
+  // There is no separate impact sound, so her emergence repeats the slam sound.
+  ['bossEmerge', 'slam'],
 ]);
 
 // bossAttack names its sound by attack; 'brood' stays silent on purpose.

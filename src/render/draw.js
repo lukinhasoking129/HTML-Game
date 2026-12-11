@@ -1,6 +1,7 @@
 // Draws one frame: floor, pools, gems and pickups, actors sorted by y, shots, orbit shards, effects, hero health bar. Browser only.
 import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
+import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
@@ -383,7 +384,9 @@ function drawSlamRing(ctx, fx, toX, toY, zd) {
 function drawBossArrow(ctx, world, cam, view, t, reducedMotion) {
   const b = world.boss;
   if (!b) return;
-  const a = offscreenArrow(b.ai.stage === 'burrowWarn' ? b.ai : b, cam, view);
+  // Her body is half her drawn height either side of her centre; the disc is a point, so it gets no pad.
+  const burrowing = b.ai.stage === 'burrowWarn';
+  const a = offscreenArrow(burrowing ? b.ai : b, cam, view, 40, burrowing ? 0 : (BOSS.height / 2) * view.zoom);
   if (!a) return;
   const dpr = view.dpr || 1;
   const len = 28 * dpr * (reducedMotion ? 1 : 1 + 0.08 * Math.sin(TAU * t));
@@ -396,7 +399,7 @@ function drawBossArrow(ctx, world, cam, view, t, reducedMotion) {
   ctx.lineTo(-len * 0.2, 0);
   ctx.lineTo(-len / 2, len * 0.45);
   ctx.closePath();
-  ctx.fillStyle = BOSS_WARN;
+  ctx.fillStyle = BOSS_COLORS.hi;
   ctx.fill();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 3 * dpr;

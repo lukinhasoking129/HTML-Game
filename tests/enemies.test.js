@@ -64,3 +64,13 @@ test('crawler hp at minute 5 is 10 x 1.6', () => {
   assert.ok(Math.abs(e.hp - 16) < 1e-9, `hp was ${e.hp}`);
   assert.equal(e.maxHp, e.hp);
 });
+
+test('a pooled object reused by spawnEnemy is not buried', () => {
+  const world = createWorld();
+  const e = spawnEnemy(world, 'crawler', 0, 0);
+  e.buried = true;
+  world.enemies.release(e);
+  const again = spawnEnemy(world, 'crawler', 0, 0);
+  assert.equal(again, e, 'the pool hands back the same object');
+  assert.equal(again.buried, false);
+});

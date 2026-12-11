@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createWorld } from '../src/game/world.js';
 import { rollCards, applyCard, grantCard, evolutionsReady } from '../src/game/levelup.js';
 import { spawnItem, updateItems } from '../src/game/items.js';
@@ -243,7 +244,9 @@ test('weaponName and weaponIconSrc switch to the evolved name and icon at level 
 
 test('every weapon names its evolved icon file after the evolution id', () => {
   for (const id of Object.keys(EXPECTED_EVOLUTION)) {
-    assert.equal(weaponIconSrc(id, 6), `assets/icons/${EXPECTED_EVOLUTION[id].id}.svg`, id);
+    const src = weaponIconSrc(id, 6);
+    assert.equal(src, `assets/icons/${EXPECTED_EVOLUTION[id].id}.svg`, id);
+    assert.ok(fs.existsSync(new URL(`../${src}`, import.meta.url)), `${src} is on disk`);
   }
 });
 

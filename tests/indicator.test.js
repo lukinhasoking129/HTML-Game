@@ -58,3 +58,9 @@ test('The margin is a parameter, 40 by default', () => {
   const a = offscreenArrow({ x: 600, y: 0 }, cam, view, 10);
   assert.ok(near(a.x, 990), `at ${a.x}`);
 });
+
+test('With a pad, a target whose body still reaches the view gives no arrow', () => {
+  assert.equal(offscreenArrow({ x: 0, y: -405 }, cam, view, 40, 112), null, 'centre 105 above the top, body still in view');
+  assert.ok(offscreenArrow({ x: 0, y: -405 }, cam, view, 40, 0) !== null, 'with no pad the same point gets an arrow');
+  assert.ok(offscreenArrow({ x: 0, y: -420 }, cam, view, 40, 112) !== null, 'past the pad: arrow');
+});

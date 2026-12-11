@@ -27,7 +27,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Off-screen arrow**: when she is out of view, an arrow on the edge of the screen points to her
   - Beating her ends the run with a slow-motion death and the victory screen, *The Abyss Blinks*
 - **Boss Rush**: from the title, start at 7:30 at level 20 with Claw Swipe, two seeded weapons at level 4 and two passives at level 3, and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**
-- Six weapons that fire on their own, each with 5 levels:
+- Six weapons that fire on their own, each with 5 levels and an evolution:
   - **Claw Swipe** slashes in an arc at the nearest foe; from level 3 it also swings back the opposite way
   - **Gaze Beam** fires a piercing beam from the drawn eye at the nearest foe
   - **Bone Orbit** keeps bone shards circling you

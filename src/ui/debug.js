@@ -41,7 +41,7 @@ export function mount(root) {
     button('ag-debug-btn', 'Level up', act((w) => { addXp(w, xpToNext(w.level) - w.xp); })),
     button('ag-debug-btn', 'Elite', act((w) => { spawnEnemy(w, w.rng.pick(SPAWNABLE), w.player.x + 200, w.player.y, { elite: true }); })),
     // Debug only: may go past the 4 weapon slots.
-    button('ag-debug-btn', 'All weapons', act((w) => { for (const id of WEAPON_ORDER) w.inventory.weapons[id] = 5; })),
+    button('ag-debug-btn', 'All weapons', act((w) => { for (const id of WEAPON_ORDER) w.inventory.weapons[id] = Math.max(5, w.inventory.weapons[id] ?? 0); })),
   );
   root.append(panel);
   last = {};

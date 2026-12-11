@@ -120,3 +120,10 @@ test('every cue id is in SFX_IDS', () => {
     for (const q of cuesFor(c, all, t, MID)) assert.ok(SFX_IDS.includes(q.id), q.id);
   }
 });
+
+test('the slam sound marks a disc appearing; the sink is silent and the emergence repeats the slam sound', () => {
+  const one = (ev) => cuesFor(createCues(), [ev], 0, MID)[0];
+  assert.deepEqual(cuesFor(createCues(), [{ type: 'bossBurrow', x: 0, y: 0 }], 0, MID), []);
+  assert.equal(one({ type: 'bossDisc', x: 0, y: 0 }).id, 'slam');
+  assert.equal(one({ type: 'bossEmerge', x: 0, y: 0 }).id, 'slam');
+});

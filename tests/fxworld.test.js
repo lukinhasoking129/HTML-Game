@@ -153,3 +153,14 @@ test('fx never touches the game', () => {
   assert.equal(withFx.player.x, plain.player.x);
   assert.equal(withFx.player.y, plain.player.y);
 });
+
+test('a burrow leaves magenta dust where she sinks', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [{ type: 'bossBurrow', x: 50, y: 60 }], fakeWorld);
+  assert.ok(fx.particles.length > 0, 'particles were spawned');
+  for (const p of fx.particles) {
+    assert.equal(p.x, 50);
+    assert.equal(p.y, 60);
+    assert.equal(p.chip, false);
+  }
+});

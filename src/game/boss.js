@@ -131,6 +131,7 @@ function nextStage(world, b, ai) {
       ai.x = p.x;
       ai.y = p.y;
       world.effects.push({ type: 'slamWarn', x: ai.x, y: ai.y, r: A.burrow.r, t: 0, life: start('burrowWarn', A.burrow.warn) });
+      world.events.push({ type: 'bossDisc', x: ai.x, y: ai.y });
       break;
     case 'burrowWarn':
       // Same rule as the slam: only a hero still inside the disc takes the blow, and only when it ends.

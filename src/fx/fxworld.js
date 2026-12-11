@@ -26,6 +26,7 @@ const TRAUMA_DECAY = 1.5; // per real second
 const BIG_NUMBER = 50;
 const EXPLOSION_BURST = 10; // particles per burst
 const PHASE_BURST = 16; // particles when she changes phase
+const BURROW_BURST = 16; // particles where she sinks
 
 export function createFx(seed = 7) {
   return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], trauma: 0 };
@@ -113,6 +114,9 @@ export function fxEvents(fx, events, world, { numbers = true } = {}) {
       case 'bossPhase':
         addTrauma(fx, 0.5);
         if (world.boss) for (let i = 0; i < PHASE_BURST; i++) spawnBossParticle(fx, world.boss, false);
+        break;
+      case 'bossBurrow':
+        for (let i = 0; i < BURROW_BURST; i++) spawnBossParticle(fx, e, false);
         break;
       case 'bossDeath':
         addTrauma(fx, 1);

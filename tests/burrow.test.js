@@ -143,6 +143,31 @@ test('A buried Matriarch is out of the collision grid and gives no contact damag
   assert.deepEqual(hurt, []);
 });
 
+test('A buried Matriarch takes no weapon damage, not even on the step she buries herself', () => {
+  const world = bossWorld(57);
+  world.inventory.weapons = { clawSwipe: 5 };
+  // Hero far away until the pause is about to end with a burrow due: the next step is the bury step.
+  const isDue = () => world.boss.ai.stage === 'pause' && world.boss.ai.burrowDue && world.boss.ai.t <= DT;
+  for (let i = 0; i < Math.round(30 / DT) && !isDue(); i++) step(world, NO_MOVE, far(1000));
+  assert.ok(isDue(), 'a burrow is due at the end of a pause');
+
+  // Hero 40 from her, inside the claw's reach, with the claw's timer already up: it fires on the bury step.
+  const b = world.boss;
+  world.player.x = b.x + 40;
+  world.player.y = b.y;
+  world.weaponTimers.clawSwipe = 10;
+  let buriedSteps = 0;
+  for (let i = 0; i < Math.round(2 / DT); i++) {
+    const hpBefore = b.hp;
+    step(world);
+    if (b.buried) {
+      buriedSteps++;
+      assert.equal(b.hp, hpBefore, `hp fell on buried step ${i} (stage ${b.ai.stage})`);
+    }
+  }
+  assert.ok(buriedSteps > 0, 'she buried herself');
+});
+
 test('Speed is 90 and she walks 90 units a second in a pause', () => {
   assert.equal(BOSS.speed, 90);
   const world = bossWorld(56);
@@ -154,4 +179,16 @@ test('Speed is 90 and she walks 90 units a second in a pause', () => {
     walked += Math.hypot(world.boss.x - x, world.boss.y - y);
   }
   assert.ok(Math.abs(walked - 90) < 1e-6, `walked ${walked} in 1 s`);
+});
+
+test('the disc event comes when the disc appears, one sink after the burrow starts', () => {
+  const world = bossWorld(58);
+  const times = {};
+  for (let i = 0; i < Math.round(30 / DT) && !times.disc; i++) {
+    for (const ev of step(world, NO_MOVE, far(1000))) {
+      if (ev.type === 'bossBurrow' || ev.type === 'bossDisc') times[ev.type] = world.time;
+    }
+  }
+  assert.ok(times.bossBurrow !== undefined && times.bossDisc !== undefined, 'both events came');
+  assert.ok(Math.abs(times.bossDisc - times.bossBurrow - B.sink) < 2 * DT, `disc ${times.bossDisc - times.bossBurrow} s after the burrow`);
 });

@@ -23,6 +23,7 @@ export function tickBoneOrbit(world, lv, mods, dt) {
   }
 
   const reach = lv.shardRadius * mods.areaMul;
+  if (lv.blockShots) cutShots(world, orbit.shards, reach);
   const amount = lv.damage * mods.damageMul;
   for (const s of orbit.shards) {
     hits.length = 0;
@@ -34,5 +35,14 @@ export function tickBoneOrbit(world, lv, mods, dt) {
       const u = awayFrom(p.x, p.y, e.x, e.y, p.facing); // push away from the hero
       applyDamage(world, e, amount, 'boneOrbit', u.x * lv.knockback, u.y * lv.knockback);
     }
+  }
+}
+
+// Ossuary Ward: a shard that touches an enemy shot releases it. Backwards: release moves the last item into the freed slot.
+function cutShots(world, shards, reach) {
+  const shots = world.shots;
+  for (let i = shots.items.length - 1; i >= 0; i--) {
+    const s = shots.items[i];
+    if (shards.some((sh) => Math.hypot(s.x - sh.x, s.y - sh.y) < s.radius + reach)) shots.release(s);
   }
 }

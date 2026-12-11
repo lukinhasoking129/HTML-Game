@@ -36,6 +36,7 @@ export function fireVeinPools(world, lv, mods) {
     pool.tickT = 0; // seconds until the next tick
     pool.ticks = 0;
     pool.maxTicks = Math.round(lv.duration / lv.tick); // a fixed count, so float sums never add a tick
+    pool.pull = lv.pull ?? 0;
   }
   return true;
 }
@@ -50,6 +51,7 @@ export function updatePools(world, dt) {
       pool.ticks++;
       pool.tickT += pool.tick;
     }
+    if (pool.pull > 0) pullFoes(world, pool, dt);
     pool.tickT -= dt;
     pool.t += dt;
     if (pool.t >= pool.life - FLOAT_EPS) pools.release(pool); // eps: 180 steps of 1/60 sum to just under 3 s
@@ -62,5 +64,21 @@ function tickPool(world, pool) {
   for (const e of hits) {
     if (e.hp <= 0) continue; // killed earlier this step: still in the grid
     applyDamage(world, e, pool.damage, 'veinPools');
+  }
+}
+
+// Abyssal Maw: foes inside the pool walk to its centre at `pull` u/s, every step. Bosses and elites stay put.
+function pullFoes(world, pool, dt) {
+  hits.length = 0;
+  world.grid.query(pool.x, pool.y, pool.radius, hits);
+  for (const e of hits) {
+    if (e.hp <= 0 || e.boss || e.elite) continue;
+    const dx = pool.x - e.x;
+    const dy = pool.y - e.y;
+    const d = Math.hypot(dx, dy);
+    if (d > pool.radius || d < 1e-9) continue; // outside the pool, or already at its centre
+    const step = Math.min(pool.pull * dt, d); // never overshoots the centre
+    e.x += (dx / d) * step;
+    e.y += (dy / d) * step;
   }
 }

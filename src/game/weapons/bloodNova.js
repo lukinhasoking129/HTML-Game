@@ -12,6 +12,7 @@ export function fireBloodNova(world, lv, mods) {
   const p = world.player;
   const radius = lv.radius * mods.areaMul;
   const damage = lv.damage * mods.damageMul;
+  const heal = { left: lv.healCap ?? 0 }; // healing budget shared by all rings of this nova
   for (let i = 0; i < lv.rings; i++) {
     world.novas.push({
       x: p.x,
@@ -22,6 +23,8 @@ export function fireBloodNova(world, lv, mods) {
       damage,
       knockback: lv.knockback,
       id: 'bloodNova',
+      healPerHit: lv.healPerHit ?? 0,
+      heal,
       hit: new Set(), // foes this ring has already hit
     });
   }
@@ -44,9 +47,20 @@ export function updateNovas(world, dt) {
         if (e.hp <= 0 || ring.hit.has(e)) continue; // dead, or already hit by this ring
         ring.hit.add(e);
         const u = awayFrom(ring.x, ring.y, e.x, e.y, p.facing);
-        applyDamage(world, e, ring.damage, ring.id, u.x * ring.knockback, u.y * ring.knockback);
+        const dealt = applyDamage(world, e, ring.damage, ring.id, u.x * ring.knockback, u.y * ring.knockback);
+        if (dealt > 0) healFromHit(world, ring);
       }
     }
     if (ring.t >= ring.grow + RING_FADE) novas.splice(i, 1);
   }
+}
+
+// Crimson Tide: each hit heals the hero, within the nova's shared budget and never above max life.
+// The budget only shrinks by what is actually healed, so a full-life hero keeps it for later hits.
+function healFromHit(world, ring) {
+  const p = world.player;
+  const room = Math.min(ring.healPerHit, ring.heal.left, world.heroStats.maxHp - p.hp);
+  if (room <= 0) return;
+  p.hp += room;
+  ring.heal.left -= room;
 }

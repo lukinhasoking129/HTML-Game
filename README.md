@@ -99,15 +99,15 @@ Boss Rush has its own mode, which reports the fight length (from the Matriarch's
 node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5
 ```
 
-With the invincible `circle` bot, her health (1800) is tuned so the fight lasts 45 to 150 seconds:
+With the invincible `circle` bot, her health (1700) is tuned so the fight lasts 45 to 150 seconds:
 
 | Seed | Build | Fight |
 | --- | --- | --- |
-| 1 | Claw Swipe, Blood Nova, Gaze Beam; Sharp Bone, Hunger | 79.6 s |
-| 2 | Claw Swipe, Blood Nova, Bone Orbit; Quick Tendrils, Sharp Bone | 147.8 s |
-| 3 | Claw Swipe, Blood Nova, Gaze Beam; Abyssal Pull, Thick Hide | 95.0 s |
-| 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 99.0 s |
-| 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 73.5 s |
+| 1 | Claw Swipe, Blood Nova, Gaze Beam; Sharp Bone, Hunger | 78.3 s |
+| 2 | Claw Swipe, Blood Nova, Bone Orbit; Quick Tendrils, Sharp Bone | 143.0 s |
+| 3 | Claw Swipe, Blood Nova, Gaze Beam; Abyssal Pull, Thick Hide | 91.6 s |
+| 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 96.0 s |
+| 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 71.0 s |
 
 ## Debug switches
 

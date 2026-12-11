@@ -131,7 +131,7 @@ function age(list, dt, life) {
   }
 }
 
-// gameDt moves the effects (they freeze in the micro-pause); realDt drains the trauma.
+// gameDt moves the effects (they freeze in the micro-pause); realDt drains the trauma and times her death explosion.
 export function updateFx(fx, gameDt, realDt) {
   for (let i = fx.particles.length - 1; i >= 0; i--) {
     const p = fx.particles[i];
@@ -150,7 +150,7 @@ export function updateFx(fx, gameDt, realDt) {
   // Her death: a burst every EXPLOSION_STEP until EXPLOSION_LIFE, then the explosion is removed.
   for (let i = fx.explosions.length - 1; i >= 0; i--) {
     const ex = fx.explosions[i];
-    ex.t += gameDt;
+    ex.t += realDt; // real time: the death fight is in slow motion, and the victory screen waits 1.5 s real
     while (ex.next < EXPLOSION_LIFE - 1e-9 && ex.next <= ex.t) {
       const chip = ex.n++ % 3 === 0; // a third of each burst is bone chips
       for (let k = 0; k < EXPLOSION_BURST; k++) spawnBossParticle(fx, ex, chip && k % 2 === 0);

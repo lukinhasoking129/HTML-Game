@@ -115,3 +115,22 @@ test('start, duck, setMinute and stop do not throw on a minimal context', () => 
   m.duck(false);
   m.stop(0.01);
 });
+
+test('start after a boss fight plays the normal layers again, as a fresh start does', () => {
+  const fresh = countingCtx();
+  const a = createMusic(fresh.ctx, { connect() {} });
+  const freshBefore = fresh.ramps.n;
+  a.start();
+  const freshCost = fresh.ramps.n - freshBefore;
+  a.stop(0.01);
+
+  const used = countingCtx();
+  const b = createMusic(used.ctx, { connect() {} });
+  b.start();
+  b.setBoss(true);
+  b.stop(0.01);
+  const before = used.ramps.n;
+  b.start();
+  assert.equal(used.ramps.n - before, freshCost, 'same layer fades as a fresh start');
+  b.stop(0.01);
+});

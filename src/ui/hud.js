@@ -34,12 +34,22 @@ export function mount(root) {
   const bossTrack = make('div', 'ag-boss-track');
   const bossFillEl = make('div', 'ag-boss-fill');
   bossTrack.append(bossFillEl);
+  bossTrack.setAttribute('role', 'progressbar');
+  bossTrack.setAttribute('aria-label', 'The Matriarch');
+  bossTrack.setAttribute('aria-valuemin', '0');
+  bossTrack.setAttribute('aria-valuemax', '100');
+  bossTrack.setAttribute('aria-valuenow', '100');
   for (const at of [66, 33]) {
     const mark = make('div', 'ag-boss-mark');
     mark.style.left = `${at}%`;
+    mark.setAttribute('aria-hidden', 'true');
     bossTrack.append(mark);
   }
   boss.append(make('div', 'ag-boss-name', 'THE MATRIARCH'), bossTrack);
+  boss.setAttribute('aria-hidden', 'true'); // hidden until she is on the field
+  const awakenEl = make('div', 'ag-awaken');
+  awakenEl.setAttribute('role', 'status');
+  awakenEl.setAttribute('aria-hidden', 'true');
   els = {
     xpFill,
     lv: make('div', 'ag-lv'),
@@ -51,8 +61,9 @@ export function mount(root) {
     slots: make('div', 'ag-slots'),
     toast: make('div', 'ag-toast'),
     boss,
+    bossTrack,
     bossFill: bossFillEl,
-    awaken: make('div', 'ag-awaken', 'THE MATRIARCH AWAKENS'),
+    awaken: awakenEl,
   };
   const hp = make('div', 'ag-hp');
   hp.append(els.hpText, hpTrack);
@@ -78,9 +89,15 @@ export function unmount() {
 
 // Shows the entrance line for 2.5 s; CSS does the fade (and the slide, unless reduced motion).
 function awaken() {
+  // The text is set only now, so a screen reader announces it once, when it shows.
+  els.awaken.textContent = 'THE MATRIARCH AWAKENS';
+  els.awaken.setAttribute('aria-hidden', 'false');
   els.awaken.classList.add('on');
   clearTimeout(awakenTimer);
-  awakenTimer = setTimeout(() => els.awaken.classList.remove('on'), AWAKEN_MS);
+  awakenTimer = setTimeout(() => {
+    els.awaken.classList.remove('on');
+    els.awaken.setAttribute('aria-hidden', 'true');
+  }, AWAKEN_MS);
 }
 
 // Shows the lines for 2.5 s. A new call replaces the current toast.
@@ -127,8 +144,16 @@ export function update(world) {
   set('hpText', `HP ${Math.ceil(world.player.hp)} / ${world.heroStats.maxHp}`, (v) => { els.hpText.textContent = v; });
   set('hpFill', `${hpRatio * 100}%`, (v) => { els.hpFill.style.width = v; });
   const boss = world.boss;
-  set('bossOn', boss ? 'on' : 'off', (v) => els.boss.classList.toggle('on', v === 'on'));
-  if (boss) set('bossFill', `${bossFill(boss.hp, boss.maxHp) * 100}%`, (v) => { els.bossFill.style.width = v; });
+  set('bossOn', boss ? 'on' : 'off', (v) => {
+    els.boss.classList.toggle('on', v === 'on');
+    els.boss.setAttribute('aria-hidden', String(v !== 'on'));
+  });
+  if (boss) {
+    set('bossFill', `${bossFill(boss.hp, boss.maxHp) * 100}%`, (v) => {
+      els.bossFill.style.width = v;
+      els.bossTrack.setAttribute('aria-valuenow', String(Math.round(bossFill(boss.hp, boss.maxHp) * 100)));
+    });
+  }
   if (world.bossSpawned && !wasSpawned) awaken();
   wasSpawned = !!world.bossSpawned;
 }

@@ -572,9 +572,11 @@ body {
   top: 40%;
   left: 50%;
   transform: translate(-50%, calc(-50% + 14px));
-  white-space: nowrap;
+  width: max-content;
+  max-width: 92vw; /* in a narrow window the line wraps instead of leaving the screen */
+  text-align: center;
   font-family: var(--ag-title);
-  font-size: clamp(28px, 5vw, 56px);
+  font-size: clamp(18px, 6vw, 56px);
   font-weight: 900;
   letter-spacing: 0.12em;
   color: var(--ag-boss);

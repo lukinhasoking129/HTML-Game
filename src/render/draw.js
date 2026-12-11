@@ -272,22 +272,34 @@ const BOSS_WARN = '#b0213a'; // the game's danger red (hp bar, vignette)
 const TAU = 2 * Math.PI;
 
 // Ground warnings sit under the gems and actors, so they never hide a foe.
-function drawBossWarns(ctx, world, toX, toY, zd) {
+function drawBossWarns(ctx, world, toX, toY, zd, reducedMotion) {
   for (const fx of world.effects) {
-    if (fx.type === 'sweepWarn') drawSweepWarn(ctx, fx, toX, toY, zd);
+    if (fx.type === 'sweepWarn') drawSweepWarn(ctx, fx, toX, toY, zd, reducedMotion);
     else if (fx.type === 'slamWarn') drawSlamWarn(ctx, fx, toX, toY, zd);
   }
 }
 
-// Sweep warning: a faint red band from her eye, with a centre line that pulses and grows opaque as time runs out.
-function drawSweepWarn(ctx, fx, toX, toY, zd) {
+// Opacity of the sweep's centre line. It pulses at 4 Hz; with reduced motion it holds still and only grows with k.
+export function warnAlpha(k, t, reducedMotion) {
+  const pulse = reducedMotion ? 1 : 0.5 + 0.5 * Math.sin(TAU * 4 * t);
+  return (0.3 + 0.7 * k) * pulse;
+}
+
+// Sweep warning: a faint red band from her eye, and a light wedge of 90 degrees on the side the sweep turns to.
+function drawSweepWarn(ctx, fx, toX, toY, zd, reducedMotion) {
   const k = fx.t / fx.life;
   const x = toX(fx.x);
   const y = toY(fx.y);
   const ex = x + Math.cos(fx.angle) * fx.len * zd;
   const ey = y + Math.sin(fx.angle) * fx.len * zd;
-  const pulse = 0.5 + 0.5 * Math.sin(TAU * 4 * fx.t);
   ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y, fx.len * zd, fx.angle, fx.angle + fx.dir * (Math.PI / 2), fx.dir < 0);
+  ctx.closePath();
+  ctx.globalAlpha = 0.1; // weaker than the band, so the band still reads as the danger
+  ctx.fillStyle = BONE;
+  ctx.fill();
   ctx.lineCap = 'butt';
   ctx.strokeStyle = BOSS_WARN;
   ctx.beginPath();
@@ -296,13 +308,13 @@ function drawSweepWarn(ctx, fx, toX, toY, zd) {
   ctx.globalAlpha = 0.25;
   ctx.lineWidth = fx.width * zd;
   ctx.stroke();
-  ctx.globalAlpha = (0.3 + 0.7 * k) * (0.5 + 0.5 * pulse);
+  ctx.globalAlpha = warnAlpha(k, fx.t, reducedMotion);
   ctx.lineWidth = 4 * zd;
   ctx.stroke();
   ctx.restore();
 }
 
-// Slam warning: a translucent disc with a border, and an inner ring that grows to the full radius when the blow lands.
+// Slam warning: a disc that fills in as the blow nears (it is where the blow lands), with a border and an inner ring that grows to the full radius.
 function drawSlamWarn(ctx, fx, toX, toY, zd) {
   const k = fx.t / fx.life;
   const x = toX(fx.x);
@@ -311,7 +323,7 @@ function drawSlamWarn(ctx, fx, toX, toY, zd) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
-  ctx.globalAlpha = 0.2;
+  ctx.globalAlpha = 0.2 + 0.3 * k;
   ctx.fillStyle = BOSS_WARN;
   ctx.fill();
   ctx.globalAlpha = 0.8;
@@ -395,7 +407,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 2. Vein Pools lie on the floor, under everything else.
   drawPools(ctx, world, cache, zoom, toX, toY);
-  drawBossWarns(ctx, world, toX, toY, zd);
+  drawBossWarns(ctx, world, toX, toY, zd, reducedMotion);
 
   // 3. Gems, centred and never mirrored.
   const gemName = (value) => (value >= 20 ? 'gem-large' : value >= 5 ? 'gem-medium' : 'gem-small');

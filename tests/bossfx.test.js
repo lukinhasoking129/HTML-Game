@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFx, fxEvents, updateFx, BOSS_COLORS, BONE } from '../src/fx/fxworld.js';
 import { bossFill } from '../src/ui/hud.js';
-import { drawFrame } from '../src/render/draw.js';
+import { drawFrame, warnAlpha } from '../src/render/draw.js';
 
 const DT = 1 / 60;
 const noBoss = { player: { x: 0, y: 0 }, boss: null };
@@ -131,4 +131,70 @@ test('drawFrame draws the four boss effects without throwing', () => {
   drawFrame(ctx, fakeWorld(effects), cam, view, fakeCache, 1, fx, { shake: false });
   assert.ok(calls.arc >= 3, `arc calls ${calls.arc}`); // slamWarn (2) and slamRing (1)
   assert.ok(calls.lineTo >= 2, `lineTo calls ${calls.lineTo}`); // sweepWarn and sweep
+});
+
+test('bossDeath bursts last 1.5 s of real time, even in slow motion', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [{ type: 'bossDeath', x: 0, y: 0 }], noBoss);
+  let real = 0;
+  let lastBurst = 0;
+  for (let i = 0; i < 120; i++) { // 2 s of real time, game time at a quarter speed
+    real += DT;
+    updateFx(fx, DT * 0.25, DT);
+    if (fx.particles.some((p) => p.t === 0)) lastBurst = real;
+  }
+  assert.ok(lastBurst > 1.3, `last burst at ${lastBurst} real s`);
+  assert.ok(lastBurst < 1.55, `bursts go on past 1.5 real s: ${lastBurst}`);
+  assert.equal(fx.explosions.length, 0);
+});
+
+// Canvas stub that logs every method call and every property set, in order.
+function recordingCtx() {
+  const log = [];
+  const stub = { addColorStop() {}, setTransform() {} };
+  const ctx = new Proxy({ canvas: { width: 800, height: 600 } }, {
+    get(t, p) {
+      if (p in t) return t[p];
+      return (...args) => { log.push([p, ...args]); return stub; };
+    },
+    set(t, p, v) {
+      log.push(['set', p, v]);
+      t[p] = v;
+      return true;
+    },
+  });
+  return { ctx, log };
+}
+
+test('sweepWarn draws a 90 degree wedge on the side it turns to, and the band at its real width', () => {
+  globalThis.DOMMatrix ??= class {};
+  for (const dir of [1, -1]) {
+    const { ctx, log } = recordingCtx();
+    const effects = [{ type: 'sweepWarn', x: 0, y: 0, angle: 0.3, dir, len: 700, width: 34, life: 1, t: 0.5 }];
+    drawFrame(ctx, fakeWorld(effects), { x: 0, y: 0 }, { zoom: 1, dpr: 1 }, fakeCache, 1, createFx(1), { shake: false });
+    const wedge = log.filter((e) => e[0] === 'arc' && e[3] === 700);
+    assert.equal(wedge.length, 1, `dir ${dir}: one wedge of radius len`);
+    assert.ok(Math.abs(wedge[0][5] - (0.3 + dir * Math.PI / 2)) < 1e-9, `dir ${dir}: ends at ${wedge[0][5]}`);
+    assert.equal(wedge[0][6], dir < 0, `dir ${dir}: counter-clockwise only for -1`);
+    assert.ok(log.some((e) => e[0] === 'set' && e[1] === 'lineWidth' && e[2] === 34), `dir ${dir}: band at width 34`);
+  }
+});
+
+test('slamWarn disc is clearly visible when the blow is about to land', () => {
+  globalThis.DOMMatrix ??= class {};
+  const { ctx, log } = recordingCtx();
+  const effects = [{ type: 'slamWarn', x: 0, y: 0, r: 100, life: 1.1, t: 1.05 }];
+  drawFrame(ctx, fakeWorld(effects), { x: 0, y: 0 }, { zoom: 1, dpr: 1 }, fakeCache, 1, createFx(1), { shake: false });
+  const firstFill = log.findIndex((e) => e[0] === 'fill');
+  assert.ok(firstFill > 0, 'the disc is filled');
+  let alpha = 0;
+  for (let i = 0; i < firstFill; i++) if (log[i][0] === 'set' && log[i][1] === 'globalAlpha') alpha = log[i][2];
+  assert.ok(alpha >= 0.4, `disc alpha ${alpha} at the end of the warning`);
+});
+
+test('sweep centre line: pulses while motion is on, holds still with reduced motion and grows with k', () => {
+  assert.notEqual(warnAlpha(0.5, 0, false), warnAlpha(0.5, 0.0625, false), 'pulses');
+  assert.equal(warnAlpha(0.5, 0, true), warnAlpha(0.5, 0.0625, true), 'still');
+  assert.ok(Math.abs(warnAlpha(0.5, 0.3, true) - 0.65) < 1e-9);
+  assert.ok(warnAlpha(0.9, 0.3, true) > warnAlpha(0.2, 0.3, true), 'grows');
 });

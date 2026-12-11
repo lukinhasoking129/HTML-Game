@@ -249,6 +249,8 @@ export function createMusic(ctx, dest) {
       }
       active = new Set();
       minute = 0;
+      boss = false; // a boss fight left on must not carry into the next start (title, retry)
+      stepLen = STEP;
       applyLayers();
     } catch (e) {
       // No audio context or a broken one: the game runs silent.

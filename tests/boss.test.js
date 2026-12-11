@@ -165,7 +165,7 @@ test('matriarch is not in SPAWNABLE and its entry uses the boss stats', () => {
   assert.equal(ENEMIES.matriarch.xp, 0);
 });
 
-// ---- T2: attacks ----
+// ---- attacks ----
 const A = BOSS.attacks;
 const armorOf = (world) => world.heroStats.armor;
 const isAttack = (name) => (ev) => ev.type === 'bossAttack' && ev.attack === name;

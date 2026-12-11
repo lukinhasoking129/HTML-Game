@@ -1,4 +1,4 @@
-// The Matriarch (8:00 boss). hp is tuned in T7; the boss ignores hpScale.
+// The Matriarch (8:00 boss). hp is tuned with `node tools/simulate.mjs --bossrush`; the boss ignores hpScale.
 // height is the drawn height in world units; radius is her hit size (the body around the eye, not the tentacles).
 // attacks: seconds and world units. Phases 2 and 3 divide every time by speedUp.
 export const BOSS = {

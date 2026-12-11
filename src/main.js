@@ -62,7 +62,7 @@ let runBossRush = false; // the current run is a Boss Rush; Retry keeps the mode
 let bossBornAt = null; // world time when the Matriarch was placed (the Boss Rush fight timer starts here)
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
-// Options are read each frame, so the settings screen (Task 10) can change them live.
+// Options are read each frame, so the settings screen can change them live.
 let settings;
 try {
   settings = loadSettings(window.localStorage);

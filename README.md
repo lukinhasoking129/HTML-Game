@@ -10,8 +10,14 @@ Abyss Gazer is a survival arena game in the style of *Vampire Survivors*, built 
 
 You play as **The Watcher**, a hooded creature of the abyss with one enormous eye glowing in the dark of its hood. You only move; your weapons attack on their own. Collect the crystals that enemies drop, pick upgrades when you level up, and stay alive as the swarm grows.
 
-## Features (v0.4)
+## Features (v0.5)
 
+- **Upgrade shop**: spend the Ichor you bank at the end of each run on permanent upgrades: Vitality (+10 max HP), Swiftness (+5% speed), Power (+5% damage), Magnetism (+10% pickup radius), Recovery (+0.2 HP per second) and **Second Chance**, which revives you once per run at half health with 2 seconds of invulnerability. *Refund all* gives every Ichor back (it asks for a second tap first)
+- **Records**: best time, most kills and the first victory for normal runs, and the fastest Matriarch kill in Boss Rush. The end screen shows the Ichor gained, damage per weapon and a *New record!* badge; the title shows your bests and your Ichor
+- **Save** in the browser: options, Ichor, shop levels and records under one key, with a version number and a migration from the v0.4 save. A blocked storage (private mode) never stops the game
+- **Gamepad**: left stick or D-pad to move, Start to pause, and full menu navigation (A confirms, B goes back)
+- **Touch**: a floating joystick appears where your finger lands (anywhere in portrait, the left half in landscape), with a pause button on touch screens
+- New title screen with the logo and enemies circling the hero, plus Credits and a one-time *How to play* that shows the controls of the device you are using
 - **The Matriarch**, the boss at 8:00: the spawner stops, she rises from above and every attack is telegraphed first
   - **Sweep**: a red line marks where her eye will fire, then a beam turns 90 degrees
   - **Brood**: a ring of 12 crawlers bursts out around her
@@ -30,7 +36,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Six passives: Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger
 - Four enemy types: Crawler, Flyer, Brute and the new **Spitter**, a ranged enemy that keeps its distance and spits acid shots you can dodge
 - Elites every 90 seconds: bigger, much tougher, they hit harder and drop a chest
-- Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (a currency counted on the HUD; spending it comes with the shop in v0.5), and chests (a free upgrade plus 25 ichor, announced with a toast)
+- Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (the shop's currency), and chests (a free upgrade plus 25 ichor, announced with a toast)
 - Special waves at 2:00, 4:00, 6:00 and 7:30: rings of crawlers, flyer swarms from one side, a brute pack, and a mixed final wave
 - Weapon and passive icons on the level-up cards and in the HUD slots
 - Animated hero with idle bob, blinking and facing
@@ -67,6 +73,8 @@ Every sound effect is synthesized in the browser: 16 effects are rendered once w
 | Pick a level-up card | `1` `2` `3`, or `Left` / `Right` + `Enter`, or click |
 | Mute | `M` |
 
+With a gamepad: left stick or D-pad to move, Start to pause, D-pad to move between buttons, A to confirm, B to go back. On a touch screen, drag to move and tap **II** to pause.
+
 ## Run locally
 
 ES modules do not load from `file://`, so serve the folder over HTTP:
@@ -99,6 +107,8 @@ Boss Rush has its own mode, which reports the fight length (from the Matriarch's
 node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5
 ```
 
+Add `--shop max` to either mode to play with every shop upgrade bought. With it, the mortal `dodger` bot lives longer (230 to 266 s against 205 to 226 s on seeds 1 to 5) but still never reaches 8:00, so the shop helps without making the run trivial.
+
 With the invincible `circle` bot, her health (1700) is tuned so the fight lasts 45 to 150 seconds:
 
 | Seed | Build | Fight |
@@ -125,16 +135,18 @@ index.html            page shell and canvas
 style.css             screen and HUD styles
 src/
   main.js             entry point: loop, screens, sprite loading
-  core/               engine basics: camera, input, loop, grid, object pool, seeded RNG
-  data/               balance and content tables: weapons, passives, enemies, items, waves, boss
-  game/               game rules: world step, player, enemies, combat, pickups, level-up, boss, Boss Rush setup
+  core/               engine basics: camera, keyboard, gamepad, touch, loop, grid, object pool, seeded RNG, save
+  data/               balance and content tables: weapons, passives, enemies, items, waves, boss, shop
+  game/               game rules: world step, player, enemies, combat, pickups, level-up, boss, Boss Rush setup,
+                      shop, end-of-run results, title crowd
   game/weapons/       one module per weapon
   render/             drawing, sprite cache, hero pose
-  ui/                 DOM screens: title, HUD, cards, pause, game over, settings, debug panel
+  ui/                 DOM screens: title, HUD, cards, pause, game over, settings, upgrades, credits, how to play,
+                      touch joystick, gamepad focus, debug panel
   fx/                 visual effects: time freeze and slow motion, particles, decals, damage numbers, shake
                       (pure and tested; they read world events and never write to the world)
   audio/              sound: cue rules (pure and tested), synthesized effects, live music
-assets/               procedural SVG sprites (generated), plus assets/icons/ (weapon and passive icons)
+assets/               procedural SVG sprites and logo (generated), plus assets/icons/ (weapon and passive icons)
 tools/                generate_art.py (art generator), screenshot.mjs (README screenshot tool),
                       sim.js (headless balance simulator), simulate.mjs (its CLI)
 tests/                node:test suites
@@ -144,7 +156,7 @@ docs/                 images used in this README
 
 ## Art
 
-Every sprite is a procedural SVG generated by:
+Every sprite, and the logo, is a procedural SVG generated by:
 
 ```bash
 python tools/generate_art.py
@@ -160,7 +172,7 @@ The script uses Python 3 and only the standard library, with fixed seeds, so the
 | v0.2 | Full arsenal: 4 more weapons, a ranged enemy, elites and chests, more pickups, special waves, weapon icons | Done |
 | v0.3 | Impact and sound: hit flash, damage numbers, hit-stop, screen shake, particles, synthesized sound effects and music, settings | Done |
 | v0.4 | Boss and Boss Rush: The Matriarch with telegraphed attacks and phases, victory screen, boss music, Boss Rush mode | Done |
-| v0.5 | Meta progression and platforms: save, shop, gamepad, touch joystick | Planned |
+| v0.5 | Meta progression and platforms: save, shop, records, new title and screens, gamepad, touch joystick | Done |
 | v1.0 | Polish and release: at least 55 FPS in stress mode, final README with GIF | Planned |
 
 ## License

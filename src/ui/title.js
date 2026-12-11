@@ -3,9 +3,11 @@ import { make, button } from './dom.js';
 
 let layer = null;
 
-export function mount(root, { onPlay, onSettings }) {
+// focusBossRush (URL ?mode=bossrush) puts the focus on Boss Rush instead of Play; nothing starts by itself.
+export function mount(root, { onPlay, onBossRush, onSettings, focusBossRush = false }) {
   unmount();
   const play = button('ag-btn ag-btn-big', 'Play', onPlay);
+  const bossRush = button('ag-btn', 'Boss Rush', onBossRush);
   const settings = button('ag-btn', 'Settings', onSettings);
   const top = make('div', 'ag-title-top');
   top.append(
@@ -13,12 +15,12 @@ export function mount(root, { onPlay, onSettings }) {
     make('p', 'ag-tagline', 'Survive the abyss. Stare back.'),
   );
   const bottom = make('div', 'ag-title-bottom');
-  bottom.append(play, settings, make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
+  bottom.append(play, bossRush, settings, make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
   layer = make('div', 'ag-layer ag-title');
   layer.append(top, make('div'), bottom); // the empty middle row keeps the hero visible
 
   root.append(layer);
-  play.focus();
+  (focusBossRush ? bossRush : play).focus();
 }
 
 export function unmount() {

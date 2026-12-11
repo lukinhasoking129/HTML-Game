@@ -20,6 +20,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
   const heroStats = computeStats(HERO, {});
   return {
     seed,
+    mode: 'normal', // 'bossrush' after setupBossRush (src/game/bossrush.js)
     rng: createRng(seed),
     time: 0,
     spawnAcc: 0,

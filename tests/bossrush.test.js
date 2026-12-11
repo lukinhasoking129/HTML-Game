@@ -1,0 +1,163 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorld, stepWorld } from '../src/game/world.js';
+import { setupBossRush } from '../src/game/bossrush.js';
+import { WEAPON_ORDER } from '../src/data/weapons.js';
+import { PASSIVES, computeStats } from '../src/data/passives.js';
+import { HERO } from '../src/data/balance.js';
+import { BOSS } from '../src/data/boss.js';
+import { SPECIAL_WAVES } from '../src/data/waves.js';
+
+const STILL = { x: 0, y: 0 };
+
+function rush(seed) {
+  const w = createWorld({ seed });
+  setupBossRush(w);
+  return w;
+}
+
+// Sorted [id, level] pairs of what the run starts with, so two runs compare by content.
+function loadout(w) {
+  const owned = (inv) => Object.entries(inv).filter(([, lv]) => lv > 0).sort();
+  return JSON.stringify({ weapons: owned(w.inventory.weapons), passives: owned(w.inventory.passives) });
+}
+
+test('createWorld without Boss Rush is in normal mode', () => {
+  assert.equal(createWorld({ seed: 1 }).mode, 'normal');
+});
+
+test('setupBossRush: mode bossrush, clock at 7:30, level 20, xp 0', () => {
+  const w = rush(1);
+  assert.equal(w.mode, 'bossrush');
+  assert.equal(w.time, 450);
+  assert.equal(w.level, 20);
+  assert.equal(w.xp, 0);
+  assert.equal(w.bossRushStart, 450);
+});
+
+test('setupBossRush: next elite is the first one after 7:30 on the normal grid', () => {
+  assert.equal(rush(1).nextEliteAt, 540); // ELITE.every is 90: 450 floors to 5 steps, the next is 6 * 90
+});
+
+test('setupBossRush: Claw Swipe at level 4 plus exactly 2 other weapons at level 4', () => {
+  const w = rush(1);
+  const owned = Object.entries(w.inventory.weapons).filter(([, lv]) => lv > 0);
+  assert.equal(owned.length, 3);
+  assert.equal(w.inventory.weapons.clawSwipe, 4);
+  for (const [id, lv] of owned) {
+    assert.ok(WEAPON_ORDER.includes(id), id);
+    assert.equal(lv, 4, id);
+  }
+});
+
+test('setupBossRush: exactly 2 passives at level 3, within their max level', () => {
+  const w = rush(1);
+  const owned = Object.entries(w.inventory.passives).filter(([, lv]) => lv > 0);
+  assert.equal(owned.length, 2);
+  for (const [id, lv] of owned) {
+    assert.ok(id in PASSIVES, id);
+    assert.equal(lv, 3, id);
+    assert.ok(lv <= PASSIVES[id].maxLevel);
+  }
+});
+
+test('setupBossRush: heroStats recalculated from the passives, life full', () => {
+  const w = rush(1);
+  assert.deepEqual(w.heroStats, computeStats(HERO, w.inventory.passives));
+  assert.equal(w.player.hp, w.heroStats.maxHp);
+});
+
+test('setupBossRush: same seed gives the same loadout', () => {
+  assert.equal(loadout(rush(3)), loadout(rush(3)));
+});
+
+test('setupBossRush: 5 different seeds give at least 2 different loadouts', () => {
+  const seen = new Set([1, 2, 3, 4, 5].map((s) => loadout(rush(s))));
+  assert.ok(seen.size >= 2, `only ${seen.size} distinct loadout(s)`);
+});
+
+test('first step fires only the 7:30 wave, not the earlier ones', () => {
+  const w = rush(1);
+  assert.equal(w.waveIndex, 3); // SPECIAL_WAVES[3] is the 450 s wave; 0..2 are skipped
+  stepWorld(w, 1 / 60, STILL);
+  assert.equal(w.waveIndex, SPECIAL_WAVES.length);
+  const expected = SPECIAL_WAVES[3].groups.reduce((sum, g) => sum + g.count, 0); // 38
+  assert.ok(w.enemies.count >= expected && w.enemies.count <= expected + 1, `enemies ${w.enemies.count}`);
+});
+
+test('the Matriarch is born only once the clock passes 480 s', () => {
+  const w = rush(1);
+  w.spawning = false; // no regular spawns: this test is about the boss clock
+  w.invincible = true;
+  let guard = 0;
+  while (w.time < BOSS.at - 1 && guard++ < 5000) stepWorld(w, 1 / 60, STILL);
+  assert.equal(w.boss, null);
+  while (!w.boss && guard++ < 5000) stepWorld(w, 1 / 60, STILL);
+  assert.ok(w.boss, 'boss not born');
+  assert.ok(w.time > BOSS.at, `born at ${w.time}`);
+});
+
+// Title screen with a minimal DOM stand-in (same idea as tests/gameover.test.js).
+class FakeEl {
+  constructor(tag) {
+    this.tagName = tag;
+    this.children = [];
+    this.className = '';
+    this.parent = null;
+    this.focused = false;
+    this.listeners = {};
+    this._text = '';
+  }
+  get textContent() {
+    return this._text;
+  }
+  set textContent(v) {
+    this._text = String(v);
+  }
+  append(...nodes) {
+    for (const n of nodes) {
+      n.parent = this;
+      this.children.push(n);
+    }
+  }
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+    this.parent = null;
+  }
+  focus() {
+    this.focused = true;
+  }
+  addEventListener(type, fn) {
+    (this.listeners[type] ??= []).push(fn);
+  }
+}
+
+globalThis.document = { createElement: (tag) => new FakeEl(tag) };
+const title = await import('../src/ui/title.js');
+
+function buttonsOf(el, out = []) {
+  if (el.tagName === 'button') out.push(el);
+  for (const c of el.children) buttonsOf(c, out);
+  return out;
+}
+
+function mountTitle(opts) {
+  const root = new FakeEl('div');
+  title.mount(root, { onPlay() {}, onBossRush() {}, onSettings() {}, ...opts });
+  return buttonsOf(root);
+}
+
+test('title: buttons read Play, Boss Rush, Settings in that order', () => {
+  const labels = mountTitle().map((b) => b.textContent);
+  assert.deepEqual(labels, ['Play', 'Boss Rush', 'Settings']);
+  title.unmount();
+});
+
+test('title: Play has focus by default, Boss Rush with focusBossRush', () => {
+  let [play, bossRush] = mountTitle();
+  assert.ok(play.focused && !bossRush.focused);
+  title.unmount();
+  [play, bossRush] = mountTitle({ focusBossRush: true });
+  assert.ok(bossRush.focused && !play.focused);
+  title.unmount();
+});

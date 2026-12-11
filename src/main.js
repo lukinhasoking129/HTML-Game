@@ -15,7 +15,8 @@ import { MAX_ALIVE } from './data/waves.js';
 import { createAudio } from './audio/engine.js';
 import { createCues, cuesFor, heartDue } from './audio/cues.js';
 import { createMusic } from './audio/music.js';
-import { make, setUiSound } from './ui/dom.js';
+import { make, setUiSound, formatTime } from './ui/dom.js';
+import { setupBossRush } from './game/bossrush.js';
 import * as title from './ui/title.js';
 import * as hud from './ui/hud.js';
 import { chestToastText } from './ui/labels.js';
@@ -30,10 +31,12 @@ const SPRITE_NAMES = [
   'floor', 'gem-small', 'gem-medium', 'gem-large',
   'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
 ];
-// URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed (N >= 0), ?stress=1 starts stress runs.
+// URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed (N >= 0), ?stress=1 starts stress runs,
+// ?mode=bossrush puts the focus on the Boss Rush button of the title (it does not start the run by itself).
 const params = new URLSearchParams(window.location.search);
 const debugOn = params.get('debug') === '1';
 const stressOn = params.get('stress') === '1';
+const bossRushFocus = params.get('mode') === 'bossrush';
 const seedParam = Number.parseInt(params.get('seed'), 10);
 const fixedSeed = Number.isInteger(seedParam) && seedParam >= 0 ? seedParam : null;
 
@@ -55,6 +58,8 @@ let pendingChestToast = null; // kept while a level-up screen covers the HUD; th
 let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
 let slowStarted = false; // level-up slow motion already started for the current level-up
 let victorySlow = false; // the Matriarch's slow motion already started for this run
+let runBossRush = false; // the current run is a Boss Rush; Retry keeps the mode
+let bossBornAt = null; // world time when the Matriarch was placed (the Boss Rush fight timer starts here)
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
 // Options are read each frame, so the settings screen (Task 10) can change them live.
@@ -121,7 +126,14 @@ function show(next) {
   if (next === 'gameover') music?.stop();
   music?.duck(next !== 'run');
 
-  if (next === 'title') title.mount(ui, { onPlay: startRun, onSettings: openSettings });
+  if (next === 'title') {
+    title.mount(ui, {
+      onPlay: () => startRun(),
+      onBossRush: () => startRun({ bossRush: true }),
+      onSettings: openSettings,
+      focusBossRush: bossRushFocus,
+    });
+  }
   if (next === 'settings') {
     settingsScreen.mount(ui, { settings, onChange: applySettings, onBack: () => show(settingsFrom) });
   }
@@ -130,9 +142,14 @@ function show(next) {
     pause.mount(ui, { onResume: () => show('run'), onSettings: openSettings, onQuit: toTitle });
   }
   if (next === 'gameover') {
+    // Boss Rush: the fight runs from the Matriarch's birth (or from 7:30 if she never came) to the end.
+    const fightStart = bossBornAt ?? world.bossRushStart;
+    const extra = runBossRush
+      ? [['Mode', 'Boss Rush'], ['Fight', formatTime(world.time - fightStart)]]
+      : [];
     gameover.mount(ui, {
-      stats: { time: world.time, level: world.level, kills: world.stats.kills },
-      onRetry: startRun,
+      stats: { time: world.time, level: world.level, kills: world.stats.kills, extra },
+      onRetry: () => startRun({ bossRush: runBossRush }),
       onTitle: toTitle,
       victory: world.state === 'won',
     });
@@ -164,8 +181,12 @@ function stress(w) {
   }
 }
 
-function startRun() {
+// bossRush starts the run at 7:30 with the seeded level-20 build (see src/game/bossrush.js).
+function startRun({ bossRush = false } = {}) {
+  runBossRush = bossRush;
+  bossBornAt = null;
   world = createWorld({ seed: fixedSeed ?? ((Date.now() % 2147483647) || 1), view: world.view });
+  if (bossRush) setupBossRush(world);
   pendingChestToast = null;
   tf = createTimeFx();
   fx = createFx();
@@ -259,6 +280,7 @@ startLoop({
     } else if (mode === 'run') {
       const k = tickTime(tf, dt);
       if (k > 0) stepWorld(world, dt * k, keyboard.vector(), { ignoreLevelUp: isSlow(tf) });
+      if (bossBornAt === null && world.boss) bossBornAt = world.time;
       updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
       if (world.victoryT > 0 && !victorySlow) {
         slowmo(tf, 1.5); // the Matriarch's death: slow-mo lasts the victory delay, then the victory screen

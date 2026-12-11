@@ -1032,6 +1032,56 @@ ICONS = [('clawSwipe', icon_claw), ('gazeBeam', icon_beam), ('boneOrbit', icon_o
          ('abyssalPull', icon_pull), ('sharpBone', icon_sharp), ('manyEyes', icon_eyes), ('hunger', icon_hunger)]
 
 
+# ---------------------------------------------------------------- phase 4: The Matriarch (final boss, 3.5 x the hero)
+MAGENTA = dict(light='#b83a9e', base='#872a74', shadow='#561d52')   # matriarch: magenta, hue ~310 (L 92 / 67 / 45)
+MOTHER_VEIN = '#e070c0'   # her veins, glowing under the skin from the eye to the tentacles (L 142)
+
+
+def matriarch(k, d, T=MAGENTA, seed=89):
+    """final boss, front-on: a mother-eye. A big lumpy flesh bulb with the hero's eye, enormous, in a highlight lid set
+    high on it; a crooked crown of bone spines on top (the right-of-centre one a tall horn), floor tentacles splayed
+    out under her ending in bone hooks that dig into the ground (the slam) and one lash tentacle raised on the left with
+    a bone sickle. Glowing veins run from the lid down the bulb to the tentacles."""
+    A = Art(seed, k, d); r = A.rnd
+    cx, cy = 108, 84   # eye centre, high and a bit left on the bulb
+    bx, by = 114, 104  # bulb centre
+    def leg(c, w, T_):   # floor tentacle (tone T_) ending in a bone hook pointing down into the ground
+        A.group([(jitter(tentacle(c, [w, w * 0.8, w * 0.6, w * 0.45], 9), 0.6, r), T_, 1)],
+                [A.sliver([curve(c, 9)[j] for j in (2, 3, 4)], 0.5)])
+        (x0, y0), (x1, y1) = c[-2], c[-1]
+        s = 1 if x1 > x0 else -1
+        A.group([(tentacle([(x1, y1), (x1 + s * 0.2 * w, y1 + 0.5 * w), (x1 + s * 0.05 * w, y1 + w), (x1 - s * 0.25 * w, y1 + 1.25 * w)],
+                           [0.5 * w, 0.4 * w, 0.22 * w, 0], 6), BONE, 0.85)])
+    # back floor tentacles (shadow), behind everything
+    leg([(70, 150), (44, 160), (20, 166), (2, 162)], 20, T['shadow'])
+    leg([(160, 150), (190, 158), (212, 160), (228, 154)], 19, T['shadow'])
+    # crown of bone spines (behind the bulb: its outline cuts their base), crooked, different lengths
+    for c, w in (([(60, 62), (44, 46), (32, 34), (24, 26)], 14), ([(82, 44), (74, 26), (70, 10), (74, -4)], 15),
+                 ([(118, 38), (124, 14), (134, -10), (150, -26)], 20), ([(150, 50), (164, 32), (178, 22), (190, 20)], 14),
+                 ([(170, 74), (186, 66), (198, 62), (208, 63)], 11)):
+        A.group([(tentacle(c, [w, w * 0.7, w * 0.35, 0], 6), BONE, 0.9)])
+    # the lash tentacle, raised on the left, ending in a bone sickle that points outward
+    A.group([(jitter(tentacle([(52, 108), (30, 100), (14, 80), (10, 58)], [26, 22, 18, 14], 8), 0.5, r), T['base'], 1)],
+            [A.sliver([(48, 103), (30, 95), (18, 78)], 0.5, MOTHER_VEIN)])
+    A.group([(tentacle([(10, 60), (4, 44), (-8, 32), (-24, 30), (-34, 36)], [15, 13, 9, 4, 0], 8), BONE, 0.9)],
+            [A.sliver([(6, 46), (-6, 36), (-20, 33)], 0.4)])
+    # the bulb: base, a shadow belly and veins from the lid down and out (zigzag with a branch, like the eye's)
+    bulb = jitter(blob(bx, by, 84, 70, 14, r, 0.05, rot=0.1), 0.8, r)
+    veins = [A.sliver(c, 0.6, MOTHER_VEIN) for c in (
+        [(64, 96), (52, 104), (54, 118), (44, 126)], [(84, 122), (74, 134), (80, 146), (70, 156)], [(54, 118), (66, 124)],
+        [(150, 98), (166, 104), (168, 118), (182, 124)], [(132, 124), (142, 138), (136, 150), (146, 160)],
+        [(166, 104), (180, 98)], [(110, 128), (104, 142), (112, 154)])]
+    A.group([(bulb, T['base'], 1)], [(T['shadow'], crescent(bulb, (bx, by), 0.2, 2.95, 0.3))] + veins)
+    # front floor tentacles (base), splayed out
+    leg([(88, 150), (62, 172), (36, 186), (18, 186)], 24, T['base'])
+    leg([(118, 158), (116, 182), (126, 198), (142, 202)], 26, T['base'])
+    leg([(150, 150), (176, 168), (200, 178), (216, 174)], 22, T['base'])
+    # the highlight lid (her "hood") and the eye, enormous
+    A.group([(jitter(blob(cx, cy + 2, 54, 47, 13, r, 0.06), 0.5, r), T['light'], 1)])
+    A.eye(cx, cy, 33)
+    return A
+
+
 if __name__ == '__main__':
     # hero outline = 2.7% of the DRAWING's height (viewBox without the margin), rule from the arte-jogo skill v6; the
     # enemies still use the whole viewBox (2.9-3.2% measured) and do not change, so the approved assets stay identical
@@ -1058,3 +1108,5 @@ if __name__ == '__main__':
     generate(vein_pool, 70 * (1 + 2 * MARGIN) / ((x1 - x0) / (y1 - y0) + 2 * MARGIN), 'vein-pool.svg')
     for i, (name, draw) in enumerate(ICONS):   # the 6 weapons first, then the 6 passives
         icon(draw, name, 211 + 2 * i, passive=i >= 6)
+    # phase 4: the final boss, 3.5 x the hero; outline 2.7% of the drawing (viewBox / 1.08), like the hero
+    generate(matriarch, 350, 'enemy-matriarch.svg', OUTLINE_PCT * 350 / (1 + 2 * MARGIN))

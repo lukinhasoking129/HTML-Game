@@ -1,7 +1,6 @@
 // The Matriarch: spawn above the hero and her walk. Her attacks are added here in T2.
 import { visibleRect } from '../core/camera.js';
 import { BOSS } from '../data/boss.js';
-import { ENEMIES } from '../data/enemies.js';
 import { SPAWN_MARGIN } from '../data/waves.js';
 import { spawnEnemy } from './enemies.js';
 
@@ -13,7 +12,6 @@ export function spawnBoss(world) {
   if (e === null) return null;
   e.hp = BOSS.hp; // no hpScale: her hp is fixed
   e.maxHp = BOSS.hp;
-  e.scale = BOSS.height / ENEMIES.matriarch.height;
   e.boss = true;
   world.boss = e;
   world.bossSpawned = true;

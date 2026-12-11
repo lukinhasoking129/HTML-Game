@@ -255,3 +255,15 @@ test('chestToastText names the evolved weapon at level 6', () => {
   const card = { kind: 'evolution', id: 'clawSwipe', from: 5, to: 6, name: 'Rending Talons', text: '' };
   assert.deepEqual(chestToastText(card), ['CHEST · Rending Talons LV 6', `+${ITEMS.chest.ichor} ICHOR`]);
 });
+
+test('a passive card gives no hint once its weapon has evolved', () => {
+  let seen = 0;
+  for (const hand of handsFor(setInventory({ clawSwipe: 6 }, { sharpBone: 1 }))) {
+    for (const c of hand) {
+      if (c.id !== 'sharpBone') continue;
+      assert.equal(c.hint, undefined);
+      seen++;
+    }
+  }
+  assert.ok(seen > 0, 'sharpBone was drawn with Rending Talons owned');
+});

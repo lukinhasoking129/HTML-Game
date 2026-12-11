@@ -68,7 +68,8 @@ function synergyHint(inv, kind, id) {
     return `Evolves with ${PASSIVES[WEAPONS[id].evolution.passive].name}`;
   }
   const pair = WEAPON_ORDER.find((w) => WEAPONS[w].evolution.passive === id);
-  if (pair && (inv.weapons[pair] ?? 0) >= 1) return `Evolves ${WEAPONS[pair].name}`;
+  const lv = pair ? inv.weapons[pair] ?? 0 : 0;
+  if (lv >= 1 && lv <= MAX_LEVEL) return `Evolves ${WEAPONS[pair].name}`; // no hint once that weapon has evolved
   return undefined;
 }
 

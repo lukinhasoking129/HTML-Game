@@ -184,6 +184,57 @@ export const SFX_RECIPES = {
       tone(ctx, { from: 2400, len: 0.05, peak: 0.3 });
     },
   },
+
+  // Boss roar: a low sawtooth falling 110 -> 45 Hz through a lowpass that opens and closes, over low noise.
+  bossIntro: {
+    dur: 1.5,
+    build(ctx) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.Q.value = 4;
+      f.frequency.setValueAtTime(150, 0);
+      f.frequency.exponentialRampToValueAtTime(700, 0.6);
+      f.frequency.exponentialRampToValueAtTime(150, 1.5);
+      f.connect(ctx.destination);
+      tone(ctx, { type: 'sawtooth', from: 110, to: 45, len: 1.5, peak: 0.35, out: f });
+      noise(ctx, { len: 1.2, peak: 0.25, filter: 'lowpass', from: 300, q: 0.7 });
+    },
+  },
+
+  // Sweep charge: a sawtooth rising 200 -> 900 Hz while its vibrato speeds up.
+  sweepCharge: {
+    dur: 1.0,
+    build(ctx) {
+      const o = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(200, 0);
+      o.frequency.exponentialRampToValueAtTime(900, 1.0);
+      lfo.frequency.setValueAtTime(4, 0);
+      lfo.frequency.exponentialRampToValueAtTime(22, 1.0);
+      depth.gain.value = 25;
+      lfo.connect(depth).connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, 0);
+      g.gain.exponentialRampToValueAtTime(0.25, ATTACK);
+      g.gain.exponentialRampToValueAtTime(0.0001, 1.0);
+      o.connect(g).connect(ctx.destination);
+      o.start(0);
+      lfo.start(0);
+      o.stop(1.0);
+      lfo.stop(1.0);
+    },
+  },
+
+  // Slam: a low sine dropping 90 -> 35 Hz, with a short noise crack on top.
+  slam: {
+    dur: 0.6,
+    build(ctx) {
+      tone(ctx, { from: 90, to: 35, len: 0.6, peak: 0.6 });
+      noise(ctx, { len: 0.05, peak: 0.4, filter: 'bandpass', from: 1200, q: 0.8 });
+    },
+  },
 };
 
 // Bakes every recipe at sampleRate. A recipe that fails is left out; the others still render.

@@ -24,10 +24,20 @@ test('a recipe for every sfx id', () => {
   assert.deepEqual(Object.keys(SFX_RECIPES).sort(), [...SFX_IDS].sort());
 });
 
+// Longest allowed recipe per id; everything else is a short hit (0.6 s).
+const MAX_DUR = { levelup: 1.2, bossIntro: 1.6, sweepCharge: 1.2 };
+
 test('recipe durations', () => {
   for (const [id, { dur }] of Object.entries(SFX_RECIPES)) {
     assert.ok(dur > 0, `${id} has no duration`);
-    assert.ok(dur <= (id === 'levelup' ? 1.2 : 0.6), `${id} lasts ${dur}s`);
+    assert.ok(dur <= (MAX_DUR[id] ?? 0.6), `${id} lasts ${dur}s`);
+  }
+});
+
+test('boss sounds exist as recipes and ids', () => {
+  for (const id of ['bossIntro', 'sweepCharge', 'slam']) {
+    assert.ok(SFX_IDS.includes(id), `${id} not in SFX_IDS`);
+    assert.ok(SFX_RECIPES[id], `${id} has no recipe`);
   }
 });
 
@@ -59,7 +69,7 @@ test('renderSfx makes one OfflineAudioContext per recipe, sized by its duration'
   for (const { channels, length, rate } of made) {
     assert.equal(channels, 1);
     assert.equal(rate, 8000);
-    assert.ok(length > 0 && length <= 1.2 * 8000 + 1);
+    assert.ok(length > 0 && length <= 1.6 * 8000 + 1);
   }
 });
 

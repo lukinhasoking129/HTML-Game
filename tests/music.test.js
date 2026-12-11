@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SCALE, BPM, LAYERS, activeLayers, arpNote, midiToHz, createMusic } from '../src/audio/music.js';
+import { SCALE, BPM, BOSS_BPM, LAYERS, activeLayers, arpNote, bossArpNote, midiToHz, createMusic } from '../src/audio/music.js';
 
 test('layers by minute', () => {
   assert.deepEqual(activeLayers(0), ['drone']);
@@ -31,6 +31,27 @@ test('arp varies within 64 steps', () => {
   assert.ok(varies);
 });
 
+test('boss tempo is 132 and the normal tempo is unchanged', () => {
+  assert.equal(BOSS_BPM, 132);
+  assert.equal(BPM, 100);
+});
+
+test('boss arp stays in the scale and repeats every 64 steps', () => {
+  const pcs = new Set(SCALE.map((m) => m % 12));
+  for (let s = 0; s < 256; s++) {
+    assert.ok(pcs.has(bossArpNote(s) % 12), `step ${s} gave ${bossArpNote(s)}`);
+  }
+  for (let s = 0; s < 128; s++) {
+    assert.equal(bossArpNote(s), bossArpNote(s + 64), `step ${s}`);
+  }
+});
+
+test('boss arp is lower than the normal arp', () => {
+  let lower = 0;
+  for (let s = 0; s < 64; s++) if (bossArpNote(s) < arpNote(s)) lower++;
+  assert.ok(lower > 32, `lower in ${lower} of 64 steps`);
+});
+
 test('midiToHz maps A4 and A5', () => {
   assert.equal(midiToHz(69), 440);
   assert.equal(midiToHz(81), 880);
@@ -52,6 +73,38 @@ const fakeCtx = {
   createBufferSource: node,
   createBuffer: (ch, len) => ({ getChannelData: () => new Float32Array(len) }),
 };
+
+// Like fakeCtx, but counts ramps so a test can see whether a layer change happened.
+function countingCtx() {
+  const ramps = { n: 0 };
+  const par = (v = 0) => ({ value: v, setValueAtTime() {}, linearRampToValueAtTime() { ramps.n++; }, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} });
+  const nd = () => ({ gain: par(1), frequency: par(), Q: par(), type: '', connect() {}, start() {}, stop() {} });
+  const ctx = {
+    currentTime: 0, sampleRate: 8000,
+    createGain: nd, createOscillator: nd, createBiquadFilter: nd, createBufferSource: nd,
+    createBuffer: (ch, len) => ({ getChannelData: () => new Float32Array(len) }),
+  };
+  return { ctx, ramps };
+}
+
+test('setBoss changes layers once; repeated calls with the same value do nothing', () => {
+  const { ctx, ramps } = countingCtx();
+  const m = createMusic(ctx, { connect() {} });
+  m.start();
+  const started = ramps.n;
+  m.setBoss(true);
+  const on = ramps.n;
+  assert.ok(on > started, 'boss turns the upper layers on');
+  m.setBoss(true);
+  assert.equal(ramps.n, on, 'same value again');
+  m.setBoss(false);
+  assert.ok(ramps.n > on, 'boss off drops the layers back');
+  m.setBoss(false);
+  const off = ramps.n;
+  m.setBoss(false);
+  assert.equal(ramps.n, off, 'same value again');
+  m.stop(0.01);
+});
 
 test('start, duck, setMinute and stop do not throw on a minimal context', () => {
   const m = createMusic(fakeCtx, node());

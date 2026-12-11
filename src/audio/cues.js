@@ -1,7 +1,7 @@
 // Pure sound-cue rules: which sound plays, how fast, and when.
 // No Web Audio here; the caller turns each { id, rate } into a sound.
 
-export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus'];
+export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam'];
 
 const LIMIT_COUNT = 4;      // max sounds of one id...
 const LIMIT_WINDOW = 0.05;  // ...in this many seconds
@@ -22,6 +22,20 @@ const ID_OF = new Map([
   ['chest', 'chest'],
   ['shot', 'spit'],
   ['item', 'pickup'],
+  ['bossIntro', 'bossIntro'],
+  ['bossPhase', 'bossIntro'],
+  ['bossDeath', 'death'],
+]);
+
+// bossAttack names its sound by attack; 'brood' stays silent on purpose.
+const ATTACK_ID = new Map([
+  ['sweep', 'sweepCharge'],
+  ['slam', 'slam'],
+]);
+
+const RATE_OF = new Map([
+  ['bossPhase', 1.15],
+  ['bossDeath', 0.5],
 ]);
 
 export function createCues() {
@@ -48,14 +62,14 @@ function gemRate(c, now) {
 export function cuesFor(c, events, now, rand = Math.random) {
   const out = [];
   for (const ev of events) {
-    const id = ID_OF.get(ev.type);
+    const id = ev.type === 'bossAttack' ? ATTACK_ID.get(ev.attack) : ID_OF.get(ev.type);
     if (!id) continue;
     if (ev.type === 'gem') {
       const rate = gemRate(c, now);
       if (admit(c, id, now)) out.push({ id, rate });
       continue;
     }
-    const base = ev.type === 'kill' && (ev.enemyType === 'brute' || ev.elite) ? 0.7 : 1;
+    const base = ev.type === 'kill' && (ev.enemyType === 'brute' || ev.elite) ? 0.7 : (RATE_OF.get(ev.type) ?? 1);
     if (!admit(c, id, now)) continue;
     out.push({ id, rate: base * (1 + (rand() * 2 - 1) * JITTER) });
   }

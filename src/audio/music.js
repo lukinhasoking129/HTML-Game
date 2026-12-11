@@ -4,6 +4,7 @@
 
 export const SCALE = [62, 63, 65, 67, 69, 70, 72]; // D Phrygian set, MIDI
 export const BPM = 100;
+export const BOSS_BPM = 132;
 export const LAYERS = [
   { id: 'drone', from: 0 },
   { id: 'arp', from: 1 },
@@ -12,6 +13,8 @@ export const LAYERS = [
 ];
 
 const STEP = 60 / BPM / 4;     // sixteenth note: 0.15 s
+const BOSS_STEP = 60 / BOSS_BPM / 4;
+const BOSS_MINUTE = 6;         // the boss uses the layer set of minute 6: all of them
 const BAR_STEPS = 16;
 const PHRASE_STEPS = 64;       // four bars before the melody repeats
 const LOOKAHEAD = 0.1;         // seconds scheduled ahead of ctx.currentTime
@@ -38,10 +41,25 @@ export function activeLayers(minute) {
   return LAYERS.filter((l) => minute >= l.from).map((l) => l.id);
 }
 
-export function arpNote(step) {
+// Boss phrase: same scale, lower register, with minor seconds and tritone leaps (Eb -> A).
+const BOSS_BARS = [
+  [-3, -3, 0, -3, 1, 1, 0, -1, -3, -3, 0, 0, 1, 4, 3, 1],
+  [-2, -2, 0, -2, 1, 4, 1, 0, -3, -3, 1, 1, 2, 1, 0, -1],
+  [-3, 0, -3, 0, 1, 1, 4, 1, -2, -2, 0, 0, 3, 1, 0, -1],
+  [-3, -3, -2, -3, 1, 4, 5, 4, 1, 0, -1, -3, 0, -2, -3, -3],
+];
+
+function phraseNote(bars, step) {
   const s = ((step % PHRASE_STEPS) + PHRASE_STEPS) % PHRASE_STEPS;
-  const bar = BARS[Math.floor(s / BAR_STEPS)];
-  return degreeToMidi(bar[s % BAR_STEPS]);
+  return degreeToMidi(bars[Math.floor(s / BAR_STEPS)][s % BAR_STEPS]);
+}
+
+export function arpNote(step) {
+  return phraseNote(BARS, step);
+}
+
+export function bossArpNote(step) {
+  return phraseNote(BOSS_BARS, step);
 }
 
 export function midiToHz(m) {
@@ -59,6 +77,8 @@ export function createMusic(ctx, dest) {
   let nextTime = 0;
   let minute = 0;
   let ducked = false;
+  let boss = false;
+  let stepLen = STEP;     // the tempo in use: STEP, or BOSS_STEP while the boss is on
   let active = new Set();
 
   // Built once: the master, the layer gains, the drone and the noise buffer.
@@ -116,8 +136,8 @@ export function createMusic(ctx, dest) {
   }
 
   // Ramps each layer to its level or to 0 when the set of active layers changes.
-  function applyLayers(m) {
-    const want = new Set(activeLayers(m));
+  function applyLayers() {
+    const want = new Set(activeLayers(boss ? BOSS_MINUTE : minute));
     const t = ctx.currentTime;
     for (const l of LAYERS) {
       const on = want.has(l.id);
@@ -154,9 +174,24 @@ export function createMusic(ctx, dest) {
     src.stop(t + 0.1);
   }
 
+  // Boss kick: a sine falling 120 -> 40 Hz, straight to the perc layer (no highpass, so it stays low).
+  function playKick(t) {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(120, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.15);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.9, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(g);
+    g.connect(layerGain.perc);
+    o.start(t);
+    o.stop(t + 0.2);
+  }
+
   // A long note, two bars, one octave above the arpeggio.
   function playHigh(t, midi) {
-    const hold = STEP * BAR_STEPS * 2;
+    const hold = stepLen * BAR_STEPS * 2;
     const o = ctx.createOscillator();
     o.type = 'sine';
     o.frequency.value = midiToHz(midi);
@@ -172,9 +207,11 @@ export function createMusic(ctx, dest) {
   }
 
   function scheduleStep(s, t) {
-    if (active.has('arp')) playArp(t, arpNote(s));
+    const note = boss ? bossArpNote : arpNote;
+    if (active.has('arp')) playArp(t, note(s));
+    if (boss && s % 4 === 0) playKick(t);
     if (active.has('perc') && s % 2 === 0) playPerc(t, s % 4 === 0 ? 0.9 : 0.4);
-    if (active.has('high') && s % (BAR_STEPS * 2) === 0) playHigh(t, arpNote(s) + 12);
+    if (active.has('high') && s % (BAR_STEPS * 2) === 0) playHigh(t, note(s) + 12);
   }
 
   // Runs every TICK_MS: schedules the steps that fall inside the lookahead window.
@@ -184,7 +221,7 @@ export function createMusic(ctx, dest) {
       if (nextTime < now) nextTime = now + 0.02;
       while (nextTime < now + LOOKAHEAD) {
         scheduleStep(nextStep, nextTime);
-        nextTime += STEP;
+        nextTime += stepLen;
         nextStep++;
       }
     } catch (e) {
@@ -212,7 +249,7 @@ export function createMusic(ctx, dest) {
       }
       active = new Set();
       minute = 0;
-      applyLayers(0);
+      applyLayers();
     } catch (e) {
       // No audio context or a broken one: the game runs silent.
     }
@@ -236,7 +273,21 @@ export function createMusic(ctx, dest) {
   function setMinute(m) {
     try {
       minute = m;
-      if (master !== null && timer !== null) applyLayers(m);
+      if (master !== null && timer !== null) applyLayers();
+    } catch (e) {
+      // ignored on purpose
+    }
+  }
+
+  // Boss on: faster tempo, every layer, the boss phrase and a kick on each beat. Off: back to the minute's layers.
+  // Same value again does nothing, so the game may call it every frame.
+  function setBoss(on) {
+    try {
+      const next = !!on;
+      if (next === boss) return;
+      boss = next;
+      stepLen = boss ? BOSS_STEP : STEP;
+      if (master !== null && timer !== null) applyLayers();
     } catch (e) {
       // ignored on purpose
     }
@@ -255,5 +306,5 @@ export function createMusic(ctx, dest) {
     }
   }
 
-  return { start, stop, setMinute, duck };
+  return { start, stop, setMinute, setBoss, duck };
 }

@@ -91,13 +91,30 @@ test('heart beats at 1.1 Hz only below 25 %', () => {
   }
 });
 
+test('boss events map to their sounds', () => {
+  const one = (ev) => cuesFor(createCues(), [ev], 0, MID)[0];
+  assert.equal(one({ type: 'bossIntro' }).id, 'bossIntro');
+  const phase = one({ type: 'bossPhase', phase: 2 });
+  assert.equal(phase.id, 'bossIntro');
+  assert.ok(Math.abs(phase.rate - 1.15) < 1e-12, `phase rate ${phase.rate}`);
+  assert.equal(one({ type: 'bossAttack', attack: 'sweep' }).id, 'sweepCharge');
+  assert.equal(one({ type: 'bossAttack', attack: 'slam' }).id, 'slam');
+  const death = one({ type: 'bossDeath' });
+  assert.equal(death.id, 'death');
+  assert.ok(Math.abs(death.rate - 0.5) < 1e-12, `death rate ${death.rate}`);
+  assert.deepEqual(cuesFor(createCues(), [{ type: 'bossAttack', attack: 'brood' }], 0, MID), []);
+  assert.deepEqual(cuesFor(createCues(), [{ type: 'bossAttack' }], 0, MID), []);
+});
+
 test('every cue id is in SFX_IDS', () => {
-  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus']);
+  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam']);
   const c = createCues();
   const all = [
     { type: 'claw' }, { type: 'beam' }, { type: 'hit' }, { type: 'kill', enemyType: 'brute' },
     { type: 'gem' }, { type: 'levelup' }, { type: 'playerHurt' }, { type: 'chest' },
     { type: 'shot' }, { type: 'item' },
+    { type: 'bossIntro' }, { type: 'bossPhase', phase: 3 }, { type: 'bossAttack', attack: 'sweep' },
+    { type: 'bossAttack', attack: 'slam' }, { type: 'bossAttack', attack: 'brood' }, { type: 'bossDeath' },
   ];
   for (let t = 0; t < 1; t += 0.1) {
     for (const q of cuesFor(c, all, t, MID)) assert.ok(SFX_IDS.includes(q.id), q.id);

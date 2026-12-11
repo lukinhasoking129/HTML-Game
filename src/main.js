@@ -54,6 +54,7 @@ let cache = null; // created after the sprites load
 let pendingChestToast = null; // kept while a level-up screen covers the HUD; the last chest wins
 let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
 let slowStarted = false; // level-up slow motion already started for the current level-up
+let victorySlow = false; // the Matriarch's slow motion already started for this run
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
 // Options are read each frame, so the settings screen (Task 10) can change them live.
@@ -133,6 +134,7 @@ function show(next) {
       stats: { time: world.time, level: world.level, kills: world.stats.kills },
       onRetry: startRun,
       onTitle: toTitle,
+      victory: world.state === 'won',
     });
   }
 }
@@ -169,6 +171,7 @@ function startRun() {
   fx = createFx();
   cues = createCues();
   slowStarted = false;
+  victorySlow = false;
   music?.stop(0.3); // restart from minute 0; start() below cancels the fade
   music?.start();
   if (stressOn) stress(world);
@@ -257,10 +260,18 @@ startLoop({
       const k = tickTime(tf, dt);
       if (k > 0) stepWorld(world, dt * k, keyboard.vector(), { ignoreLevelUp: isSlow(tf) });
       updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
+      if (world.victoryT > 0 && !victorySlow) {
+        slowmo(tf, 1.5); // the Matriarch's death: slow-mo lasts the victory delay, then the victory screen
+        victorySlow = true;
+      }
       followCamera(cam, world.player.x, world.player.y, dt);
       music?.setMinute(world.time / 60);
+      music?.setBoss(!!world.boss);
       if (world.state === 'dead') {
         show('gameover'); // death beats a pending level-up
+      } else if (world.state === 'won' || (victorySlow && !isSlow(tf))) {
+        world.state = 'won'; // the screen covers the end of the slow-mo ramp, so the cut is hidden
+        show('gameover'); // the victory screen beats a pending level-up too
       } else if (world.state === 'levelup') {
         if (!slowStarted) {
           slowmo(tf);

@@ -60,7 +60,7 @@ test('keeps other save keys', () => {
   assert.equal(saveSettings(storage, { ...DEFAULT_SETTINGS, master: 0.5 }), true);
   const saved = JSON.parse(storage.map.get(SETTINGS_KEY));
   assert.equal(saved.ichor, 40);
-  assert.equal(saved.version, 1);
+  assert.equal(saved.version, 2);
   assert.equal(saved.settings.master, 0.5);
 });
 

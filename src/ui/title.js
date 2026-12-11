@@ -29,7 +29,9 @@ export function mount(root, {
     make('p', 'ag-tagline', 'Survive the abyss. Stare back.'),
   );
   const bottom = make('div', 'ag-title-bottom');
-  bottom.append(play, bossRush, upgrades, settings, credits);
+  const small = make('div', 'ag-title-row'); // the three small buttons side by side keep the menu short
+  small.append(upgrades, settings, credits);
+  bottom.append(play, bossRush, small);
   if (best) bottom.append(make('p', 'ag-best', `Best: ${formatTime(best.time)} · ${best.kills.toLocaleString('en-US')} kills`));
   if (bossRushBest != null) bottom.append(make('p', 'ag-best', `Boss Rush best: ${formatTime(bossRushBest)}`));
   bottom.append(make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));

@@ -59,7 +59,7 @@ body {
 /* Title: a free 200px band in the middle keeps the hero (at the window centre) unveiled. */
 .ag-layer.ag-title {
   display: grid;
-  grid-template-rows: 1fr 200px 1fr;
+  grid-template-rows: 1fr clamp(96px, 22vh, 200px) 1fr;
   gap: 0;
   justify-items: center;
   background: radial-gradient(ellipse at center, rgba(10, 27, 44, 0.1) 0%, rgba(10, 27, 44, 0.55) 45%, rgba(10, 27, 44, 0.92) 100%);
@@ -79,6 +79,14 @@ body {
 
 .ag-title-bottom {
   align-self: start;
+  gap: clamp(8px, 2vh, 18px);
+}
+
+.ag-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
 }
 
 .ag-h1 {

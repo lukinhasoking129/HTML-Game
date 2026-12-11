@@ -4,8 +4,8 @@
 import math, random, sys
 from pathlib import Path
 
-# usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the phase-2 pieces
-#        and the 12 weapon/passive icons in icons/ (default: assets/)
+# usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the phase-2 pieces,
+#        the 12 weapon/passive icons in icons/, the boss and the title logo (default: assets/)
 ARGS = sys.argv[1:]
 OUT = Path(ARGS[0] if ARGS else Path(__file__).resolve().parent.parent / 'assets')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -1082,6 +1082,73 @@ def matriarch(k, d, T=MAGENTA, seed=89):
     return A
 
 
+# ---------------------------------------------------------------- phase 5: the title logo
+# Each letter in a 100-tall box (y down): (width, outer polygon, black counters). Faceted capitals of straight cuts;
+# the black outline is the merged silhouette of all letters (one die-cut sticker), like the pieces' cut outline.
+LOGO_GLYPHS = {
+    'A': (84, [(36, 2), (45, -9), (53, 2), (84, 100), (59, 100), (53, 79), (31, 79), (25, 100), (0, 100)],
+          [[(42, 30), (49, 58), (35, 58)]]),
+    'B': (72, [(0, 0), (52, 0), (66, 10), (66, 38), (58, 47), (72, 58), (72, 88), (58, 100), (0, 100)],
+          [[(22, 18), (44, 18), (46, 22), (46, 36), (42, 40), (22, 40)], [(22, 58), (48, 58), (50, 62), (50, 80), (46, 83), (22, 83)]]),
+    'Y': (80, [(-3, -9), (25, 1), (40, 34), (55, 1), (83, -9), (52, 56), (52, 100), (40, 110), (28, 100), (28, 56)], []),
+    'S': (70, [(8, 0), (77, -6), (64, 20), (26, 20), (26, 38), (62, 40), (70, 50), (70, 90), (60, 100), (-7, 106), (6, 80),
+               (46, 80), (46, 62), (10, 60), (0, 50), (0, 10)], []),
+    'G': (76, [(10, 0), (70, 0), (76, 8), (77, 32), (52, 24), (52, 20), (26, 20), (26, 80), (50, 80), (50, 64), (33, 55),
+               (40, 46), (76, 46), (76, 92), (68, 100), (8, 100), (0, 92), (0, 8)], []),
+    'Z': (70, [(-6, -7), (70, 0), (70, 18), (28, 80), (70, 80), (77, 107), (0, 100), (0, 82), (42, 20), (0, 20)], []),
+    'E': (64, [(0, 0), (71, -5), (60, 20), (24, 20), (24, 39), (54, 39), (52, 58), (24, 58), (24, 80), (60, 80), (73, 105),
+               (0, 100)], []),
+    'R': (72, [(0, 0), (54, 0), (68, 10), (68, 42), (56, 52), (82, 107), (49, 100), (34, 56), (24, 56), (24, 100), (0, 100)],
+          [[(24, 18), (42, 18), (46, 22), (46, 34), (42, 38), (24, 38)]]),
+    # the A of GAZER: no crossbar, the hero's eye peeks out of the dark of its counter (the hood's void and light)
+    '@': (120, [(52, 2), (60, -10), (68, 2), (120, 100), (92, 100), (60, 16), (28, 100), (0, 100)], []),
+}
+# face = light, bevel = base: ABYSS in the hero's teal, GAZER in the bone's shadow tones (the eye's white stays the brightest)
+LOGO_FACE = dict(ABYSS=HERO, GAZER=dict(light=GEM_BONE['base'], base=GEM_BONE['shadow']))
+def wobble(p, rnd, step=20, amt=1.4):
+    """long edges get jittered points in between: the edge of cut paper, not a ruler."""
+    out = []
+    for i, a in enumerate(p):
+        b = p[(i + 1) % len(p)]
+        L = math.dist(a, b); n = int(L / step)
+        out.append(a)
+        for j in range(1, n + 1):
+            t, o = j / (n + 1), rnd.uniform(-amt, amt)
+            out.append((a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / L * o, a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * o))
+    return out
+
+
+def logo(k, d, seed=97, words=('ABYSS', 'GAZER'), face=LOGO_FACE):
+    """'ABYSS' over 'GAZER', centred; each letter tilted and lifted a little (crooked like the pieces), claw points on
+    the terminals. The face is flat with a bevel of its darker tone on the bottom-right (light from the top-left)."""
+    A = Art(seed, k, d); rnd = A.rnd
+    parts, faces, counters, eyes = [], [], [], []
+    for row, word in enumerate(words):
+        glyphs = [LOGO_GLYPHS['@' if (word, i) == ('GAZER', 1) else ch] for i, ch in enumerate(word)]
+        gap = 9
+        x = -(sum(g[0] for g in glyphs) + gap * (len(glyphs) - 1)) / 2
+        y = row * 124
+        for i, (w, outer, holes) in enumerate(glyphs):
+            a, dy = rnd.uniform(-0.06, 0.06), rnd.uniform(-2.5, 2.5)
+            c = (w / 2, 50)
+            to = lambda p, j=1.2: [(px + x, py + y + dy) for px, py in turn(jitter(p, j, rnd), c, a)]
+            base = to(wobble(outer, rnd), 0.6)
+            T = face[word]
+            parts.append((base, T['base'], 1))
+            t = 0.45 * d / k
+            faces.append((T['light'], [(px - 0.8 * t, py - 0.9 * t) for px, py in outline(base, -t, rnd, var=(0.8, 1.2))]))
+            counters += [(BLACK, to(h)) for h in holes]
+            if w == 120:   # the eye-A: inner black edge, the void and the eye with the hero's light below
+                void = to([(60, 26), (33, 97), (87, 97)])
+                counters += [(BLACK, outline(void, 0.7 * d / k, rnd)), (VOID, void)]
+                eyes.append(to([(60, 70)], 0)[0])
+            x += w + gap
+    A.group(parts, faces + counters)
+    for cx, cy in eyes:
+        lit_eye(A, cx, cy, 14)
+    return A
+
+
 if __name__ == '__main__':
     # hero outline = 2.7% of the DRAWING's height (viewBox without the margin), rule from the arte-jogo skill v6; the
     # enemies still use the whole viewBox (2.9-3.2% measured) and do not change, so the approved assets stay identical
@@ -1110,3 +1177,6 @@ if __name__ == '__main__':
         icon(draw, name, 211 + 2 * i, passive=i >= 6)
     # phase 4: the final boss, 3.5 x the hero; outline 2.7% of the drawing (viewBox / 1.08), like the hero
     generate(matriarch, 350, 'enemy-matriarch.svg', OUTLINE_PCT * 350 / (1 + 2 * MARGIN))
+    # phase 5: the title logo, a UI piece out of the one scale: viewBox 300 tall (~530 wide, drawn ~400-700 px wide);
+    # outline 2.7% of the drawing, like the hero
+    generate(logo, 300, 'logo.svg', OUTLINE_PCT * 300 / (1 + 2 * MARGIN))

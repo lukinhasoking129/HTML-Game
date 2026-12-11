@@ -140,10 +140,12 @@ function resolveLevelUps(world) {
   }
 }
 
-// Returns levelAt (level at the end of each minute; after a death, the level at death), firstLevelUp and diedAt (seconds or null), kills and damageByWeapon.
-export function runSim({ seed, bot, minutes = 8, mortal = false, dt = 1 / 60 }) {
+// Returns levelAt (level at the end of each minute; after a death, the level at death), firstLevelUp and diedAt (seconds or null), kills,
+// damageByWeapon and heroMaxHp (the hero's max HP after the shop, so a test can see the shop reached the world).
+// shop: id → level, as the save stores it (createWorld's shop option). {} is no shop.
+export function runSim({ seed, bot, minutes = 8, mortal = false, dt = 1 / 60, shop = {} }) {
   if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
-  const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 } });
+  const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop });
   world.invincible = !mortal;
   const move = BOTS[bot]({ x: world.player.x, y: world.player.y });
   const end = minutes * 60;
@@ -167,14 +169,15 @@ export function runSim({ seed, bot, minutes = 8, mortal = false, dt = 1 / 60 }) 
     diedAt,
     kills: world.stats.kills,
     damageByWeapon: { ...world.stats.damageByWeapon },
+    heroMaxHp: world.heroStats.maxHp,
   };
 }
 
 // Boss Rush run from 7:30 until the Matriarch dies (state 'won'), the hero dies or the clock passes 450 + limit.
 // fight is birth to her death; if she is still alive at the end (dead or timeout), birth to the end of the run.
-export function runBossRush({ seed, bot, mortal = false, dt = 1 / 60, limit = 600 }) {
+export function runBossRush({ seed, bot, mortal = false, dt = 1 / 60, limit = 600, shop = {} }) {
   if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
-  const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 } });
+  const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop });
   world.invincible = !mortal;
   setupBossRush(world);
   const owned = (table) => Object.fromEntries(Object.entries(table).filter(([, lv]) => lv > 0));

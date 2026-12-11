@@ -1,7 +1,9 @@
-// CLI: node tools/simulate.mjs --bot circle --seeds 1,2,3 [--mortal]
-//      node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5 [--mortal]
+// CLI: node tools/simulate.mjs --bot circle --seeds 1,2,3 [--mortal] [--shop none|max]
+//      node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5 [--mortal] [--shop none|max]
+// --shop max buys every shop item to its SHOP_MAX level; none (default) plays without the shop.
 // Prints one table per seed. Headless only; no files are written.
 import { runSim, runBossRush, BOTS } from './sim.js';
+import { SHOP_MAX } from '../src/core/save.js';
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -12,11 +14,19 @@ const bot = opt('--bot') ?? 'circle';
 const rawSeeds = (opt('--seeds') ?? '1').split(',');
 const mortal = args.includes('--mortal');
 const bossrush = args.includes('--bossrush');
+const shopMode = opt('--shop') ?? 'none';
 
 if (!BOTS[bot]) {
   console.error(`unknown bot "${bot}". Use one of: ${Object.keys(BOTS).join(', ')}`);
   process.exit(1);
 }
+
+if (shopMode !== 'none' && shopMode !== 'max') {
+  console.error(`unknown --shop "${shopMode}". Use none or max`);
+  process.exit(1);
+}
+const shop = shopMode === 'max' ? SHOP_MAX : {};
+const shopTag = shopMode === 'max' ? ' | shop max' : '';
 
 const badSeed = rawSeeds.find((s) => !/^\d+$/.test(s));
 if (badSeed !== undefined) {
@@ -30,11 +40,11 @@ const fmtSec = (s) => (s === null ? '-' : `${s.toFixed(1)} s`);
 function printBossRush() {
   const mode = mortal ? 'mortal' : 'invincible';
   const fights = [];
-  console.log(`\n### Boss Rush | bot ${bot} | ${mode}\n`);
+  console.log(`\n### Boss Rush | bot ${bot} | ${mode}${shopTag}\n`);
   console.log(`| Seed | Result | Fight | HP left | Build |`);
   console.log(`|---|---|---|---|---|`);
   for (const seed of seeds) {
-    const r = runBossRush({ seed, bot, mortal, dt: 1 / 60 });
+    const r = runBossRush({ seed, bot, mortal, dt: 1 / 60, shop });
     if (r.fight !== null) fights.push(r.fight);
     const weapons = Object.entries(r.build.weapons).map(([id, lv]) => `${id} ${lv}`).join(', ');
     const passives = Object.entries(r.build.passives).map(([id, lv]) => `${id} ${lv}`).join(', ');
@@ -53,10 +63,10 @@ function printBossRush() {
 
 function printSeeds() {
   for (const seed of seeds) {
-    const r = runSim({ seed, bot, mortal, minutes: 8, dt: 1 / 60 });
+    const r = runSim({ seed, bot, mortal, minutes: 8, dt: 1 / 60, shop });
     const mode = mortal ? 'mortal' : 'invincible';
     const minutes = r.levelAt.map((_, i) => i + 1);
-    console.log(`\n### seed ${seed} | bot ${bot} | ${mode}\n`);
+    console.log(`\n### seed ${seed} | bot ${bot} | ${mode}${shopTag}\n`);
     console.log(`| Minute | ${minutes.join(' | ')} |`);
     console.log(`|---|${minutes.map(() => '---').join('|')}|`);
     console.log(`| Level | ${r.levelAt.join(' | ')} |`);

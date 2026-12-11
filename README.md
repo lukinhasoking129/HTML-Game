@@ -10,8 +10,15 @@ Abyss Gazer is a survival arena game in the style of *Vampire Survivors*, built 
 
 You play as **The Watcher**, a hooded creature of the abyss with one enormous eye glowing in the dark of its hood. You only move; your weapons attack on their own. Collect the crystals that enemies drop, pick upgrades when you level up, and stay alive as the swarm grows.
 
-## Features (v0.3)
+## Features (v0.4)
 
+- **The Matriarch**, the boss at 8:00: the spawner stops, she rises from above and every attack is telegraphed first
+  - **Sweep**: a red line marks where her eye will fire, then a beam turns 90 degrees
+  - **Brood**: a ring of 12 crawlers bursts out around her
+  - **Slam**: a circle marks your spot, then a shockwave ring spreads from it
+  - Two phase changes (at 66% and 33% health) speed her up and add attacks to the cycle; a boss health bar with the phase marks sits under the XP bar
+  - Beating her ends the run with a slow-motion death and the victory screen, *The Abyss Blinks*
+- **Boss Rush**: from the title, start at 7:30 at level 20 with Claw Swipe, two seeded weapons at level 4 and two passives at level 3, and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**
 - Six weapons that fire on their own, each with 5 levels:
   - **Claw Swipe** slashes in an arc at the nearest foe; from level 3 it also swings back the opposite way
   - **Gaze Beam** fires a piercing beam from the drawn eye at the nearest foe
@@ -32,7 +39,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Level-up cards: choose 1 of 3 upgrades (a new weapon, a weapon level or a passive)
 - Title screen, HUD, pause, game over
 - Auto-pause when the tab loses focus
-- Impact: white hit flash, damage numbers (bigger for hits of 50 or more), a short hit-stop on brute and elite kills and when the hero is hurt, screen shake, death particles and bone chips, ground stains that fade in 4 seconds
+- Impact: white hit flash, damage numbers (bigger for hits of 50 or more), a short, eased hit-stop on elite kills, screen shake, death particles and bone chips, ground stains that fade in 4 seconds
 - Each enemy type moves its own way: crawlers jitter, flyers beat their wings, brutes sway, spitters breathe
 - Level-up slow motion (0.3 seconds at a quarter speed, with the hero invulnerable), and a red low-health vignette that pulses when HP is under 25%
 - Level-up cards slide in
@@ -40,7 +47,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 
 ## Sound
 
-Every sound effect is synthesized in the browser: 13 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
+Every sound effect is synthesized in the browser: 16 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus; when the Matriarch arrives it switches to a heavier boss theme at 132 BPM with a kick on every beat. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
 
 ## Technical highlights
 
@@ -86,12 +93,29 @@ node tools/simulate.mjs --bot dodger --seeds 1,2,3 --mortal
 
 For each seed it prints the level reached at each minute, the time of the first level-up, when the hero died and the kill count. Bots: `circle`, `skirmish`, `dodger`, `kite`, `flee` and `still`. Without `--mortal` the hero is invincible.
 
+Boss Rush has its own mode, which reports the fight length (from the Matriarch's arrival to her death):
+
+```bash
+node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5
+```
+
+With the invincible `circle` bot, her health (1800) is tuned so the fight lasts 45 to 150 seconds:
+
+| Seed | Build | Fight |
+| --- | --- | --- |
+| 1 | Claw Swipe, Blood Nova, Gaze Beam; Sharp Bone, Hunger | 77.5 s |
+| 2 | Claw Swipe, Blood Nova, Bone Orbit; Quick Tendrils, Sharp Bone | 126.2 s |
+| 3 | Claw Swipe, Blood Nova, Gaze Beam; Abyssal Pull, Thick Hide | 83.6 s |
+| 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 98.5 s |
+| 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 72.5 s |
+
 ## Debug switches
 
 Add these to the URL:
 
-- `?debug=1` shows a panel with FPS, frame time, entity counts, and buttons for Invincible, +1 minute, Level up, Elite (spawns an elite next to you) and All weapons (gives every weapon at level 5)
+- `?debug=1` shows a panel with FPS, frame time, entity counts, and buttons for Invincible, +1 minute, Level up, Boss (jumps the clock to 7:59), Elite (spawns an elite next to you) and All weapons (gives every weapon at level 5)
 - `?seed=N` fixes the random seed, so a run can be repeated
+- `?mode=bossrush` opens the title with the Boss Rush button focused (the run starts on a click, because browsers only allow sound after one)
 - `?stress=1` starts a stress run: 450 enemies, spawner off, hero invincible
 
 ## Project structure
@@ -102,8 +126,8 @@ style.css             screen and HUD styles
 src/
   main.js             entry point: loop, screens, sprite loading
   core/               engine basics: camera, input, loop, grid, object pool, seeded RNG
-  data/               balance and content tables: weapons, passives, enemies, items, waves
-  game/               game rules: world step, player, enemies, combat, pickups, level-up
+  data/               balance and content tables: weapons, passives, enemies, items, waves, boss
+  game/               game rules: world step, player, enemies, combat, pickups, level-up, boss, Boss Rush setup
   game/weapons/       one module per weapon
   render/             drawing, sprite cache, hero pose
   ui/                 DOM screens: title, HUD, cards, pause, game over, settings, debug panel
@@ -135,7 +159,7 @@ The script uses Python 3 and only the standard library, with fixed seeds, so the
 | v0.1 | Playable foundation: hero, 3 enemies, 2 weapons, 6 passives, title, HUD, pause, game over | Done |
 | v0.2 | Full arsenal: 4 more weapons, a ranged enemy, elites and chests, more pickups, special waves, weapon icons | Done |
 | v0.3 | Impact and sound: hit flash, damage numbers, hit-stop, screen shake, particles, synthesized sound effects and music, settings | Done |
-| v0.4 | Boss and Boss Rush | Planned |
+| v0.4 | Boss and Boss Rush: The Matriarch with telegraphed attacks and phases, victory screen, boss music, Boss Rush mode | Done |
 | v0.5 | Meta progression and platforms: save, shop, gamepad, touch joystick | Planned |
 | v1.0 | Polish and release: at least 55 FPS in stress mode, final README with GIF | Planned |
 

@@ -10,7 +10,7 @@ Abyss Gazer is a survival arena game in the style of *Vampire Survivors*, built 
 
 You play as **The Watcher**, a hooded creature of the abyss with one enormous eye glowing in the dark of its hood. You only move; your weapons attack on their own. Collect the crystals that enemies drop, pick upgrades when you level up, and stay alive as the swarm grows.
 
-## Features (v0.5)
+## Features (v0.6)
 
 - **Upgrade shop**: spend the Ichor you bank at the end of each run on permanent upgrades: Vitality (+10 max HP), Swiftness (+5% speed), Power (+5% damage), Magnetism (+10% pickup radius), Recovery (+0.2 HP per second) and **Second Chance**, which revives you once per run at half health with 2 seconds of invulnerability. *Refund all* gives every Ichor back (it asks for a second tap first)
 - **Records**: best time, most kills and the first victory for normal runs, and the fastest Matriarch kill in Boss Rush. The end screen shows the Ichor gained, damage per weapon and a *New record!* badge; the title shows your bests and your Ichor
@@ -23,6 +23,8 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Brood**: a ring of 12 crawlers bursts out around her
   - **Slam**: a circle marks your spot, then a shockwave ring spreads from it
   - Two phase changes (at 66% and 33% health) speed her up and add attacks to the cycle; a boss health bar with the phase marks sits under the XP bar
+  - **Hunting**: she walks faster (90, up from 40), and only between attacks. If you are more than 600 units away when a pause starts (at most every 6 seconds), she sinks into the ground and a warning disc appears where you stand; she erupts from the disc, which does not follow you, so keep moving
+  - **Off-screen arrow**: when she is out of view, an arrow on the edge of the screen points to her
   - Beating her ends the run with a slow-motion death and the victory screen, *The Abyss Blinks*
 - **Boss Rush**: from the title, start at 7:30 at level 20 with Claw Swipe, two seeded weapons at level 4 and two passives at level 3, and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**
 - Six weapons that fire on their own, each with 5 levels:
@@ -34,6 +36,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Vein Pools** opens pools of corrupt blood under foes that keep hurting them
   - Up to 4 weapons and 4 passives per run
 - Six passives: Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger
+- **Evolutions**: a weapon at level 5 evolves when you also hold its paired passive (at any level). The next level-up always offers the evolution as a gold card, and a chest can give it too. The evolved weapon keeps its slot and gets a new effect (see the table below)
 - Four enemy types: Crawler, Flyer, Brute and the new **Spitter**, a ranged enemy that keeps its distance and spits acid shots you can dodge
 - Elites every 90 seconds: bigger, much tougher, they hit harder and drop a chest
 - Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (the shop's currency), and chests (a free upgrade plus 25 ichor, announced with a toast)
@@ -50,6 +53,17 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Level-up slow motion (0.3 seconds at a quarter speed, with the hero invulnerable), and a red low-health vignette that pulses when HP is under 25%
 - Level-up cards slide in
 - Settings screen, on the title and pause screens: Master, Music and Effects volumes; Screen shake, Damage numbers and Show FPS toggles; Fullscreen. Saved in the browser. With the system's reduced-motion setting on, the shake and the card slide are off even if their toggles are on
+
+### Evolutions
+
+| Weapon | Passive | Evolution | What changes |
+| --- | --- | --- | --- |
+| Claw Swipe | Sharp Bone | Rending Talons | Three curved claws sweep a full circle around you. |
+| Gaze Beam | Many Eyes | Thousand Gaze | Five piercing beams strike the nearest foes. |
+| Bone Orbit | Thick Hide | Ossuary Ward | Six bone shards orbit you, and a shard that touches an enemy shot clears it. |
+| Tentacle Lash | Quick Tendrils | Writhing Mass | Eight lashes: the four straight ones and four diagonal ones. |
+| Blood Nova | Hunger | Crimson Tide | Two blood rings. Each foe a ring hits heals you a little. |
+| Vein Pools | Abyssal Pull | Abyssal Maw | Four pools open under foes and pull them toward their centre. |
 
 ## Sound
 
@@ -113,11 +127,11 @@ With the invincible `circle` bot, her health (1700) is tuned so the fight lasts 
 
 | Seed | Build | Fight |
 | --- | --- | --- |
-| 1 | Claw Swipe, Blood Nova, Gaze Beam; Sharp Bone, Hunger | 78.3 s |
-| 2 | Claw Swipe, Blood Nova, Bone Orbit; Quick Tendrils, Sharp Bone | 143.0 s |
-| 3 | Claw Swipe, Blood Nova, Gaze Beam; Abyssal Pull, Thick Hide | 91.6 s |
-| 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 96.0 s |
-| 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 71.0 s |
+| 1 | Claw Swipe, Blood Nova, Gaze Beam; Sharp Bone, Hunger | 62.1 s |
+| 2 | Claw Swipe, Blood Nova, Bone Orbit; Quick Tendrils, Sharp Bone | 109.4 s |
+| 3 | Claw Swipe, Blood Nova, Gaze Beam; Abyssal Pull, Thick Hide | 61.4 s |
+| 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 85.0 s |
+| 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 54.1 s |
 
 ## Debug switches
 
@@ -173,6 +187,7 @@ The script uses Python 3 and only the standard library, with fixed seeds, so the
 | v0.3 | Impact and sound: hit flash, damage numbers, hit-stop, screen shake, particles, synthesized sound effects and music, settings | Done |
 | v0.4 | Boss and Boss Rush: The Matriarch with telegraphed attacks and phases, victory screen, boss music, Boss Rush mode | Done |
 | v0.5 | Meta progression and platforms: save, shop, records, new title and screens, gamepad, touch joystick | Done |
+| v0.6 | Evolutions, the hunting Matriarch (faster, burrows toward distant heroes), off-screen boss arrow | Done |
 | v1.0 | Polish and release: at least 55 FPS in stress mode, final README with GIF | Planned |
 
 ## License

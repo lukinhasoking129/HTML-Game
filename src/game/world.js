@@ -16,10 +16,13 @@ import { updateGems } from './pickups.js';
 import { updateItems } from './items.js';
 import { MAX_ALIVE } from '../data/waves.js';
 
-export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 } } = {}) {
-  const heroStats = computeStats(HERO, {});
+// shop: the save's shop levels (id → level); secondChance is the only one that changes the rules here.
+export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop = {} } = {}) {
+  const heroStats = computeStats(HERO, {}, shop);
   return {
     seed,
+    shop,
+    secondChance: shop.secondChance > 0, // one revive per run (damagePlayer in player.js)
     mode: 'normal', // 'bossrush' after setupBossRush (src/game/bossrush.js)
     rng: createRng(seed),
     time: 0,

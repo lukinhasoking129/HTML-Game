@@ -124,7 +124,7 @@ export function grantCard(world, card) {
   } else if (card.kind === 'newPassive' || card.kind === 'passiveUp') {
     inv.passives[card.id] = card.to;
   }
-  world.heroStats = computeStats(HERO, inv.passives);
+  world.heroStats = computeStats(HERO, inv.passives, world.shop);
 }
 
 // Applies a chosen card and closes one pending level-up.

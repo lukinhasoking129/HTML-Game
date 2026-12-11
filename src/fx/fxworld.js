@@ -103,6 +103,7 @@ export function fxEvents(fx, events, world, { numbers = true } = {}) {
       case 'playerHurt':
         addTrauma(fx, TRAUMA_ADD);
         break;
+      case 'revive': // Second Chance reuses the level-up burst
       case 'levelup':
         fx.bursts.push({ x: world.player.x, y: world.player.y, t: 0 });
         break;

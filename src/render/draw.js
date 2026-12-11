@@ -428,7 +428,8 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   actors.sort((a, b) => a.y - b.y);
 
   const heroPoseNow = heroPose(p.animT, p.moving);
-  const blinking = heroBlinking(t);
+  // The hero also blinks while invulnerable after a Second Chance (2 s, a flip every 0.1 s).
+  const blinking = heroBlinking(t) || (p.invulnT > 0 && Math.floor(p.invulnT / 0.1) % 2 === 0);
 
   for (const a of actors) {
     if (a !== p) {

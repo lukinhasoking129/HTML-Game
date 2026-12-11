@@ -41,6 +41,6 @@ export function setupBossRush(world) {
   }
 
   // Same steps as grantCard: recompute the stats from the passives, then fill the life to the new max.
-  world.heroStats = computeStats(HERO, inventory.passives);
+  world.heroStats = computeStats(HERO, inventory.passives, world.shop);
   world.player.hp = world.heroStats.maxHp;
 }

@@ -18,6 +18,7 @@ const ID_OF = new Map([
   ['kill', 'death'],
   ['gem', 'gem'],
   ['levelup', 'levelup'],
+  ['revive', 'levelup'],
   ['playerHurt', 'hurt'],
   ['chest', 'chest'],
   ['shot', 'spit'],

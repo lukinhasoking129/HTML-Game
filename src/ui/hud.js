@@ -1,9 +1,8 @@
 // In-run HUD: XP bar, level, timer, kills, hero HP, weapon and passive slots, Ichor counter and chest toast. Pointer events pass through it.
 import { xpToNext } from '../data/balance.js';
-import { WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/passives.js';
 import { make, formatTime } from './dom.js';
-import { hudSlots, cardIconSrc } from './labels.js';
+import { hudSlots, cardIconSrc, weaponName, weaponIconSrc, EVOLVED_LEVEL } from './labels.js';
 
 const TOAST_MS = 2500;
 const AWAKEN_MS = 2500;
@@ -125,12 +124,15 @@ export function toast(lines) {
 }
 
 // One slot: the item icon at 32 px with its level in the corner; an empty slot is a dim frame.
+// A weapon at the evolution level gets the gold frame and the evolved name and icon.
 function slotEl(slot) {
-  const el = make('div', slot ? 'ag-slot' : 'ag-slot empty');
-  if (!slot) return el;
+  if (!slot) return make('div', 'ag-slot empty');
+  const weapon = slot.kind === 'weapon';
+  const evolved = weapon && slot.level >= EVOLVED_LEVEL;
+  const el = make('div', evolved ? 'ag-slot ag-slot--evolved' : 'ag-slot');
   const img = make('img');
-  const name = slot.kind === 'weapon' ? WEAPONS[slot.id].name : PASSIVES[slot.id].name;
-  img.src = cardIconSrc(slot);
+  const name = weapon ? weaponName(slot.id, slot.level) : PASSIVES[slot.id].name;
+  img.src = weapon ? weaponIconSrc(slot.id, slot.level) : cardIconSrc(slot);
   img.alt = name;
   img.width = 32;
   img.height = 32;

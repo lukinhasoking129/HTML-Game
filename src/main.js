@@ -250,6 +250,7 @@ function show(next, { focusId = null, bossRush = false } = {}) {
         extra,
         ichorGained,
         damage: world.stats.damageByWeapon,
+        weaponLevels: { ...world.inventory.weapons },
       },
       newRecords,
       onRetry: () => startRun({ bossRush: runBossRush }),

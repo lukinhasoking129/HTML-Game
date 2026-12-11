@@ -3,7 +3,7 @@ import { ITEMS } from '../data/items.js';
 import { WEAPONS } from '../data/weapons.js';
 
 const HUD_SLOTS_PER_KIND = 4;
-const EVOLVED_LEVEL = 6;
+export const EVOLVED_LEVEL = 6;
 
 // Name and icon of a weapon at a level; level 6 is the evolution.
 export function weaponName(id, level) {

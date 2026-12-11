@@ -13,6 +13,7 @@ let shownAt = 0;
 function tagFor(card) {
   if (card.kind === 'newWeapon' || card.kind === 'newPassive') return 'NEW';
   if (card.kind === 'weaponUp' || card.kind === 'passiveUp') return `LV ${card.from} → ${card.to}`;
+  if (card.kind === 'evolution') return 'Evolution';
   return null;
 }
 
@@ -21,7 +22,8 @@ export function mount(root, { cards, onPick }) {
   shownAt = performance.now();
   const settled = () => performance.now() - shownAt >= SETTLE_MS;
   const buttons = cards.map((card, i) => {
-    const b = button('ag-btn ag-card', undefined, () => { if (settled()) onPick(card); });
+    const cls = card.kind === 'evolution' ? 'ag-btn ag-card ag-card--evolution' : 'ag-btn ag-card';
+    const b = button(cls, undefined, () => { if (settled()) onPick(card); });
     b.append(make('span', 'ag-card-key', String(i + 1)));
     const tag = tagFor(card);
     if (tag) b.append(make('span', 'ag-tag', tag));
@@ -32,6 +34,7 @@ export function mount(root, { cards, onPick }) {
     icon.height = 64;
     icon.draggable = false;
     b.append(icon, make('span', 'ag-card-name', card.name), make('span', 'ag-card-text', card.text));
+    if (card.hint) b.append(make('span', 'ag-card-hint', card.hint));
     return b;
   });
 

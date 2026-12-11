@@ -12,6 +12,7 @@
   --ag-deep: #0a1b2c;
   --ag-boss: #b83a9e; /* the Matriarch's highlight magenta */
   --ag-boss-base: #872a74;
+  --ag-gold: #e9c46a; /* evolved weapons and their cards */
 }
 
 html,
@@ -291,6 +292,28 @@ body {
   line-height: 1.4;
 }
 
+/* Synergy hint: the last line of a card, in the glow colour. */
+.ag-card-hint {
+  font-family: var(--ag-text);
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ag-glow);
+}
+
+/* Evolution card: gold frame and tag, gold name. */
+.ag-card--evolution {
+  border: 2px solid var(--ag-gold);
+  box-shadow: 0 0 18px rgba(233, 196, 106, 0.45);
+}
+
+.ag-card--evolution .ag-tag {
+  background: var(--ag-gold);
+}
+
+.ag-card--evolution .ag-card-name {
+  color: var(--ag-gold);
+}
+
 /* Level-up cards slide up one after another. "backwards" (not "both") so the end state
    does not hold transform and block the hover lift on .ag-btn. */
 @keyframes ag-card-in {
@@ -420,6 +443,11 @@ body {
   border-style: dashed;
   border-color: rgba(7, 128, 149, 0.35);
   background: transparent;
+}
+
+/* A weapon at the evolution level: gold frame. */
+.ag-slot.ag-slot--evolved {
+  border-color: var(--ag-gold);
 }
 
 .ag-slot img {

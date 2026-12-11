@@ -1,6 +1,7 @@
 // Game over and victory screen: the run's numbers, the Ichor it banked, damage per weapon, then Retry (focused) or Title.
 import { make, button, formatTime } from './dom.js';
 import { WEAPONS } from '../data/weapons.js';
+import { weaponName, weaponIconSrc } from './labels.js';
 
 let layer = null;
 
@@ -16,20 +17,22 @@ function row(label, value, record = false) {
 }
 
 // Weapons that hit something, biggest damage first, with their share of the total.
-function damageBox(damage) {
+// weaponLevels (weaponId → level) picks the evolved name and icon at level 6; without it the base ones show.
+function damageBox(damage, weaponLevels) {
   const entries = Object.entries(damage ?? {}).filter(([, dealt]) => dealt > 0).sort((a, b) => b[1] - a[1]);
   if (entries.length === 0) return null;
   const total = entries.reduce((sum, [, dealt]) => sum + dealt, 0);
   const box = make('div', 'ag-damage');
   box.append(make('div', 'ag-dmg-title', 'Damage'));
   for (const [id, dealt] of entries) {
+    const level = weaponLevels?.[id];
     const icon = make('img', 'ag-dmg-icon');
-    icon.src = `assets/icons/${id}.svg`;
+    icon.src = weaponIconSrc(id, level);
     icon.alt = '';
     const line = make('div', 'ag-dmg-row');
     line.append(
       icon,
-      make('span', null, WEAPONS[id]?.name ?? id),
+      make('span', null, WEAPONS[id] ? weaponName(id, level) : id),
       make('span', 'ag-dmg-num', Math.round(dealt).toLocaleString('en-US')),
       make('span', 'ag-dmg-pct', `${Math.round((dealt / total) * 100)}%`),
     );
@@ -64,7 +67,7 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, newRecor
   );
   if (newRecords.includes('won')) layer.append(make('p', 'ag-first-win', 'First victory!'));
   layer.append(panel);
-  const damage = damageBox(stats.damage);
+  const damage = damageBox(stats.damage, stats.weaponLevels);
   if (damage) layer.append(damage);
   const stack = make('div', 'ag-stack');
   stack.append(retry, button('ag-btn', 'Title', onTitle));

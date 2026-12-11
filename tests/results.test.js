@@ -5,7 +5,7 @@ import { spawnBoss } from '../src/game/boss.js';
 import { bankRun } from '../src/game/results.js';
 import { BOSS } from '../src/data/boss.js';
 
-// Same shape as the save version 2 (memoria/plano.md, T1), built by hand so this test does not wait for save.js.
+// Same shape as a version 2 save (src/core/save.js), built by hand to keep the test self-contained.
 function freshSave() {
   return {
     version: 2,

@@ -53,7 +53,26 @@ export function weaponDiff(a, b) {
   return parts.join(' · ');
 }
 
-// Draws `count` distinct cards. Weighted: upgrades weigh 2, new items weigh 1.
+// Weapons at level 5 whose partner passive is owned: the ids that can evolve now.
+export function evolutionsReady(world) {
+  const inv = world.inventory;
+  return WEAPON_ORDER.filter((id) => {
+    const evo = WEAPONS[id].evolution;
+    return (inv.weapons[id] ?? 0) === MAX_LEVEL && (inv.passives[evo.passive] ?? 0) >= 1;
+  });
+}
+
+// Synergy line on a card: the passive a weapon evolves with, or the weapon a passive evolves with (when owned).
+function synergyHint(inv, kind, id) {
+  if (kind === 'newWeapon' || kind === 'weaponUp') {
+    return `Evolves with ${PASSIVES[WEAPONS[id].evolution.passive].name}`;
+  }
+  const pair = WEAPON_ORDER.find((w) => WEAPONS[w].evolution.passive === id);
+  if (pair && (inv.weapons[pair] ?? 0) >= 1) return `Evolves ${WEAPONS[pair].name}`;
+  return undefined;
+}
+
+// Draws `count` distinct cards. An evolution ready goes first. Weighted: upgrades weigh 2, new items weigh 1.
 export function rollCards(world, count = 3) {
   const inv = world.inventory;
   const cands = [];
@@ -61,9 +80,12 @@ export function rollCards(world, count = 3) {
   for (const id of WEAPON_ORDER) {
     const w = WEAPONS[id];
     const lv = inv.weapons[id] ?? 0;
-    if (lv >= 1 && lv < w.levels.length) {
+    if (lv >= 1 && lv < MAX_LEVEL) {
       cands.push([
-        { kind: 'weaponUp', id, from: lv, to: lv + 1, name: w.name, text: weaponDiff(w.levels[lv - 1], w.levels[lv]) },
+        {
+          kind: 'weaponUp', id, from: lv, to: lv + 1, name: w.name, text: weaponDiff(w.levels[lv - 1], w.levels[lv]),
+          hint: synergyHint(inv, 'weaponUp', id),
+        },
         2,
       ]);
     }
@@ -72,7 +94,13 @@ export function rollCards(world, count = 3) {
   if (ownedWeapons < HERO.weaponSlots) {
     for (const id of WEAPON_ORDER) {
       if ((inv.weapons[id] ?? 0) === 0) {
-        cands.push([{ kind: 'newWeapon', id, from: 0, to: 1, name: WEAPONS[id].name, text: WEAPONS[id].blurb }, 1]);
+        cands.push([
+          {
+            kind: 'newWeapon', id, from: 0, to: 1, name: WEAPONS[id].name, text: WEAPONS[id].blurb,
+            hint: synergyHint(inv, 'newWeapon', id),
+          },
+          1,
+        ]);
       }
     }
   }
@@ -81,7 +109,10 @@ export function rollCards(world, count = 3) {
     const p = PASSIVES[id];
     const lv = inv.passives[id] ?? 0;
     if (lv >= 1 && lv < p.maxLevel) {
-      cands.push([{ kind: 'passiveUp', id, from: lv, to: lv + 1, name: p.name, text: p.blurb }, 2]);
+      cands.push([
+        { kind: 'passiveUp', id, from: lv, to: lv + 1, name: p.name, text: p.blurb, hint: synergyHint(inv, 'passiveUp', id) },
+        2,
+      ]);
     }
   }
   const ownedPassives = Object.values(inv.passives).filter((l) => l > 0).length;
@@ -89,12 +120,21 @@ export function rollCards(world, count = 3) {
     for (const id of Object.keys(PASSIVES)) {
       const p = PASSIVES[id];
       if ((inv.passives[id] ?? 0) === 0) {
-        cands.push([{ kind: 'newPassive', id, from: 0, to: 1, name: p.name, text: p.blurb }, 1]);
+        cands.push([
+          { kind: 'newPassive', id, from: 0, to: 1, name: p.name, text: p.blurb, hint: synergyHint(inv, 'newPassive', id) },
+          1,
+        ]);
       }
     }
   }
 
   const picked = [];
+  const ready = evolutionsReady(world);
+  if (ready.length > 0) {
+    const id = ready.length > 1 ? world.rng.pick(ready) : ready[0];
+    const evo = WEAPONS[id].evolution;
+    picked.push({ kind: 'evolution', id, from: MAX_LEVEL, to: MAX_LEVEL + 1, name: evo.name, text: evo.blurb });
+  }
   while (picked.length < count && cands.length > 0) {
     const card = world.rng.weighted(cands);
     cands.splice(cands.findIndex(([c]) => c === card), 1);
@@ -119,7 +159,7 @@ export function grantCard(world, card) {
     world.player.hp = Math.min(world.heroStats.maxHp, world.player.hp + HEAL_AMOUNT);
   } else if (card.kind === 'ichor') {
     world.ichor += ICHOR_AMOUNT;
-  } else if (card.kind === 'newWeapon' || card.kind === 'weaponUp') {
+  } else if (card.kind === 'newWeapon' || card.kind === 'weaponUp' || card.kind === 'evolution') {
     inv.weapons[card.id] = card.to;
   } else if (card.kind === 'newPassive' || card.kind === 'passiveUp') {
     inv.passives[card.id] = card.to;

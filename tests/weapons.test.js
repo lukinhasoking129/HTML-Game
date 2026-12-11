@@ -9,7 +9,7 @@ test('WEAPON_ORDER lists the six weapons so far', () => {
 
 test('Claw Swipe levels 1 to 5 match the sheet', () => {
   const lv = WEAPONS.clawSwipe.levels;
-  assert.equal(lv.length, 5);
+  assert.equal(lv.length, 6); // levels 1 to 5, then the evolution at level 6
   assert.deepEqual(lv[0], { cooldown: 1.0, damage: 12, range: 70, arcDeg: 120, knockback: 160, backSwing: false });
   assert.deepEqual(lv[1], { cooldown: 1.0, damage: 16, range: 70, arcDeg: 120, knockback: 160, backSwing: false });
   assert.deepEqual(lv[2], { cooldown: 1.0, damage: 16, range: 70, arcDeg: 120, knockback: 160, backSwing: true });
@@ -19,7 +19,7 @@ test('Claw Swipe levels 1 to 5 match the sheet', () => {
 
 test('Gaze Beam levels 1 to 5 match the sheet', () => {
   const lv = WEAPONS.gazeBeam.levels;
-  assert.equal(lv.length, 5);
+  assert.equal(lv.length, 6); // levels 1 to 5, then the evolution at level 6
   assert.deepEqual(lv[0], { cooldown: 1.4, damage: 15, length: 300, width: 10, beams: 1 });
   assert.deepEqual(lv[1], { cooldown: 1.4, damage: 15, length: 300, width: 10, beams: 2 });
   assert.deepEqual(lv[2], { cooldown: 1.4, damage: 21, length: 300, width: 10, beams: 2 });
@@ -30,7 +30,7 @@ test('Gaze Beam levels 1 to 5 match the sheet', () => {
 test('Bone Orbit levels 1 to 5 match the sheet', () => {
   const base = { radius: 80, degPerSec: 180, hitCooldown: 0.5, shardRadius: 10, knockback: 40 };
   const lv = WEAPONS.boneOrbit.levels;
-  assert.equal(lv.length, 5);
+  assert.equal(lv.length, 6); // levels 1 to 5, then the evolution at level 6
   assert.deepEqual(lv[0], { ...base, shards: 2, damage: 8, active: 3, off: 3 });
   assert.deepEqual(lv[1], { ...base, shards: 3, damage: 8, active: 3, off: 3 });
   assert.deepEqual(lv[2], { ...base, shards: 3, damage: 8, active: 4, off: 3 });
@@ -41,7 +41,7 @@ test('Bone Orbit levels 1 to 5 match the sheet', () => {
 test('Tentacle Lash levels 1 to 5 match the sheet', () => {
   const base = { width: 30, knockback: 60 };
   const lv = WEAPONS.tentacleLash.levels;
-  assert.equal(lv.length, 5);
+  assert.equal(lv.length, 6); // levels 1 to 5, then the evolution at level 6
   assert.deepEqual(lv[0], { ...base, cooldown: 1.3, damage: 14, length: 160, vertical: false });
   assert.deepEqual(lv[1], { ...base, cooldown: 1.3, damage: 18, length: 160, vertical: false });
   assert.deepEqual(lv[2], { ...base, cooldown: 1.3, damage: 18, length: 224, vertical: false });
@@ -52,7 +52,7 @@ test('Tentacle Lash levels 1 to 5 match the sheet', () => {
 test('Blood Nova levels 1 to 5 match the sheet', () => {
   const base = { knockback: 320, growTime: 0.35 };
   const lv = WEAPONS.bloodNova.levels;
-  assert.equal(lv.length, 5);
+  assert.equal(lv.length, 6); // levels 1 to 5, then the evolution at level 6
   assert.deepEqual(lv[0], { ...base, cooldown: 3, damage: 20, radius: 140, rings: 1 });
   assert.deepEqual(lv[1], { ...base, cooldown: 3, damage: 20, radius: 168, rings: 1 });
   assert.deepEqual(lv[2], { ...base, cooldown: 3, damage: 30, radius: 168, rings: 1 });
@@ -63,7 +63,7 @@ test('Blood Nova levels 1 to 5 match the sheet', () => {
 test('Vein Pools levels 1 to 5 match the sheet', () => {
   const base = { cooldown: 2.5, tick: 0.5 };
   const lv = WEAPONS.veinPools.levels;
-  assert.equal(lv.length, 5);
+  assert.equal(lv.length, 6); // levels 1 to 5, then the evolution at level 6
   assert.deepEqual(lv[0], { ...base, damage: 6, radius: 45, duration: 3, pools: 1 });
   assert.deepEqual(lv[1], { ...base, damage: 6, radius: 45, duration: 3, pools: 2 });
   assert.deepEqual(lv[2], { ...base, damage: 6, radius: 58.5, duration: 3, pools: 2 });

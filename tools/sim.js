@@ -3,7 +3,7 @@ import { createWorld, stepWorld } from '../src/game/world.js';
 import { rollCards, applyCard } from '../src/game/levelup.js';
 import { setupBossRush } from '../src/game/bossrush.js';
 
-const CARD_ORDER = ['newWeapon', 'weaponUp', 'passiveUp', 'newPassive', 'heal', 'ichor'];
+const CARD_ORDER = ['evolution', 'newWeapon', 'weaponUp', 'passiveUp', 'newPassive', 'heal', 'ichor'];
 const RADIUS = 200; // circle bot's orbit, around the start point
 const PULL_SCALE = 50; // radial correction reaches full strength 50 units off the orbit
 const KITE_THREAT_RANGE = 250; // kite bot reacts to enemies this close

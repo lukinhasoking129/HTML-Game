@@ -22,7 +22,7 @@ export function updateWeapons(world, dt) {
   for (const id of WEAPON_ORDER) {
     const level = world.inventory.weapons[id] ?? 0;
     if (level < 1) continue;
-    const lv = WEAPONS[id].levels[Math.min(level, 5) - 1];
+    const lv = WEAPONS[id].levels[Math.min(level, 6) - 1];
     if (TICK[id]) {
       TICK[id](world, lv, mods, dt);
       continue;

@@ -1,4 +1,5 @@
 // Weapon stats per level. Each level holds the full, already-computed values.
+// Level 6 (the sixth entry) is the evolution: the same slot with its own stats and a new effect.
 export const WEAPONS = {
   clawSwipe: {
     id: 'clawSwipe',
@@ -10,7 +11,14 @@ export const WEAPONS = {
       { cooldown: 1.0, damage: 16, range: 70, arcDeg: 120, knockback: 160, backSwing: true },
       { cooldown: 0.85, damage: 16, range: 70, arcDeg: 120, knockback: 160, backSwing: true },
       { cooldown: 0.85, damage: 22, range: 91, arcDeg: 120, knockback: 160, backSwing: true },
+      { cooldown: 0.75, damage: 30, range: 100, arcDeg: 360, knockback: 160, backSwing: false },
     ],
+    evolution: {
+      id: 'rendingTalons',
+      name: 'Rending Talons',
+      blurb: 'Three curved claws sweep a full circle around you.',
+      passive: 'sharpBone',
+    },
   },
   gazeBeam: {
     id: 'gazeBeam',
@@ -22,7 +30,14 @@ export const WEAPONS = {
       { cooldown: 1.4, damage: 21, length: 300, width: 10, beams: 2 },
       { cooldown: 1.4, damage: 21, length: 300, width: 15, beams: 2 },
       { cooldown: 1.12, damage: 21, length: 300, width: 15, beams: 3 },
+      { cooldown: 1.0, damage: 26, length: 420, width: 18, beams: 5 },
     ],
+    evolution: {
+      id: 'thousandGaze',
+      name: 'Thousand Gaze',
+      blurb: 'Five piercing beams strike the nearest foes.',
+      passive: 'manyEyes',
+    },
   },
   boneOrbit: {
     id: 'boneOrbit',
@@ -34,7 +49,17 @@ export const WEAPONS = {
       { shards: 3, radius: 80, degPerSec: 180, damage: 8, hitCooldown: 0.5, shardRadius: 10, knockback: 40, active: 4, off: 3 },
       { shards: 4, radius: 80, degPerSec: 180, damage: 12, hitCooldown: 0.5, shardRadius: 10, knockback: 40, active: 4, off: 3 },
       { shards: 4, radius: 80, degPerSec: 180, damage: 12, hitCooldown: 0.5, shardRadius: 10, knockback: 40, active: 4, off: 0 },
+      {
+        shards: 6, radius: 80, degPerSec: 180, damage: 16, hitCooldown: 0.5, shardRadius: 10, knockback: 40,
+        active: 4, off: 0, blockShots: true,
+      },
     ],
+    evolution: {
+      id: 'ossuaryWard',
+      name: 'Ossuary Ward',
+      blurb: 'Six bone shards orbit you, and a shard that touches an enemy shot clears it.',
+      passive: 'thickHide',
+    },
   },
   tentacleLash: {
     id: 'tentacleLash',
@@ -46,7 +71,14 @@ export const WEAPONS = {
       { cooldown: 1.3, damage: 18, length: 224, width: 30, knockback: 60, vertical: false },
       { cooldown: 1.3, damage: 18, length: 224, width: 30, knockback: 60, vertical: true },
       { cooldown: 0.975, damage: 24, length: 224, width: 30, knockback: 60, vertical: true },
+      { cooldown: 0.8, damage: 28, length: 224, width: 30, knockback: 60, vertical: true, diagonals: true },
     ],
+    evolution: {
+      id: 'writhingMass',
+      name: 'Writhing Mass',
+      blurb: 'Eight lashes: the four straight ones and four diagonal ones.',
+      passive: 'quickTendrils',
+    },
   },
   bloodNova: {
     id: 'bloodNova',
@@ -58,7 +90,14 @@ export const WEAPONS = {
       { cooldown: 3, damage: 30, radius: 168, knockback: 320, rings: 1, growTime: 0.35 },
       { cooldown: 2.4, damage: 30, radius: 168, knockback: 320, rings: 1, growTime: 0.35 },
       { cooldown: 2.4, damage: 30, radius: 168, knockback: 320, rings: 2, growTime: 0.35 },
+      { cooldown: 2.2, damage: 40, radius: 168, knockback: 320, rings: 2, growTime: 0.35, healPerHit: 1, healCap: 10 },
     ],
+    evolution: {
+      id: 'crimsonTide',
+      name: 'Crimson Tide',
+      blurb: 'Two blood rings. Each foe a ring hits heals you a little.',
+      passive: 'hunger',
+    },
   },
   veinPools: {
     id: 'veinPools',
@@ -70,7 +109,14 @@ export const WEAPONS = {
       { cooldown: 2.5, damage: 6, radius: 58.5, duration: 3, tick: 0.5, pools: 2 },
       { cooldown: 2.5, damage: 6, radius: 58.5, duration: 4, tick: 0.5, pools: 2 },
       { cooldown: 2.5, damage: 10, radius: 58.5, duration: 4, tick: 0.5, pools: 3 },
+      { cooldown: 2.5, damage: 14, radius: 70, duration: 4, tick: 0.5, pools: 4, pull: 60 },
     ],
+    evolution: {
+      id: 'abyssalMaw',
+      name: 'Abyssal Maw',
+      blurb: 'Four pools open under foes and pull them toward their centre.',
+      passive: 'abyssalPull',
+    },
   },
 };
 

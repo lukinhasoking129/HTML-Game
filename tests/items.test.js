@@ -83,15 +83,15 @@ test('chest keeps the level-up queue and state as they were', () => {
   assert.equal(world.state, 'levelup');
 });
 
-test('chest with everything at level 5 gives heal or ichor, never above level 5', () => {
+test('chest with everything at level 5 gives an evolution, and no level goes above 6', () => {
   const world = createWorld({ seed: 1 });
   world.inventory.weapons = { clawSwipe: 5, gazeBeam: 5, boneOrbit: 5, tentacleLash: 5 };
   world.inventory.passives = { thickHide: 5, quickTendrils: 5, abyssalPull: 5, sharpBone: 5, manyEyes: 5, hunger: 5 };
   spawnItem(world, 'chest', 0, 0);
   updateItems(world, DT);
   const chest = world.events.find((e) => e.type === 'chest');
-  assert.ok(['heal', 'ichor'].includes(chest.card.kind), chest.card.kind);
-  assert.ok(Object.values(world.inventory.weapons).every((lv) => lv <= 5));
+  assert.equal(chest.card.kind, 'evolution');
+  assert.ok(Object.values(world.inventory.weapons).every((lv) => lv <= 6));
   assert.ok(Object.values(world.inventory.passives).every((lv) => lv <= 5));
 });
 

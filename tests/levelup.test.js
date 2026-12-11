@@ -82,12 +82,12 @@ test('with 4 passives owned, no newPassive is offered', () => {
   }
 });
 
-test('with all weapons and passives at level 5, only heal and ichor are offered', () => {
+test('with all weapons and passives at level 5, an evolution comes first, then only heal and ichor', () => {
   const world = createWorld({ seed: 1 });
   world.inventory.weapons = { clawSwipe: 5, gazeBeam: 5, boneOrbit: 5, tentacleLash: 5 };
   world.inventory.passives = { thickHide: 5, quickTendrils: 5, abyssalPull: 5, sharpBone: 5, manyEyes: 5, hunger: 5 };
   const cards = rollCards(world);
-  assert.deepEqual(cards.map((c) => c.kind), ['heal', 'ichor']);
+  assert.deepEqual(cards.map((c) => c.kind), ['evolution', 'heal', 'ichor']);
 });
 
 test('computeStats: quickTendrils 2 gives speed 174, thickHide 3 gives armor 3', () => {

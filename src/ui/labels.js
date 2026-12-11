@@ -1,7 +1,18 @@
 // Text and icon lookups for the UI: chest toast, HUD slot row, card icons. Pure logic: no DOM.
 import { ITEMS } from '../data/items.js';
+import { WEAPONS } from '../data/weapons.js';
 
 const HUD_SLOTS_PER_KIND = 4;
+const EVOLVED_LEVEL = 6;
+
+// Name and icon of a weapon at a level; level 6 is the evolution.
+export function weaponName(id, level) {
+  return level >= EVOLVED_LEVEL ? WEAPONS[id].evolution.name : WEAPONS[id].name;
+}
+
+export function weaponIconSrc(id, level) {
+  return level >= EVOLVED_LEVEL ? `assets/icons/${WEAPONS[id].evolution.id}.svg` : `assets/icons/${id}.svg`;
+}
 
 // Two lines: the item the chest granted, then the ichor it added.
 export function chestToastText(card) {
@@ -21,9 +32,10 @@ export function hudSlots(inventory) {
   return [...pad(weapons), ...pad(passives)];
 }
 
-// Heal and ichor cards have no icon of their own; they use the pickup art.
+// Heal and ichor cards have no icon of their own; they use the pickup art. An evolution card uses the evolved icon.
 export function cardIconSrc(card) {
   if (card.kind === 'heal') return 'assets/item-heal.svg';
   if (card.kind === 'ichor') return 'assets/item-ichor.svg';
+  if (card.kind === 'evolution') return weaponIconSrc(card.id, card.to);
   return `assets/icons/${card.id}.svg`;
 }

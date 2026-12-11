@@ -1,6 +1,7 @@
 // Entry point: sizes the canvas, loads the sprites, runs the loop and switches the screens.
 import { computeZoom, createCamera, followCamera } from './core/camera.js';
 import { createKeyboard } from './core/input.js';
+import { readPad, pollPad, createRepeat, repeatFire } from './core/gamepad.js';
 import { startLoop } from './core/loop.js';
 import { createWorld, stepWorld } from './game/world.js';
 import { createTimeFx, hitstop, slowmo, tickTime, isSlow } from './fx/timefx.js';
@@ -23,6 +24,8 @@ import { make, setUiSound, formatTime } from './ui/dom.js';
 import { setupBossRush } from './game/bossrush.js';
 import * as title from './ui/title.js';
 import * as hud from './ui/hud.js';
+import { joystick } from './ui/joystick.js';
+import { moveFocus } from './ui/focusnav.js';
 import { chestToastText } from './ui/labels.js';
 import * as cards from './ui/cards.js';
 import * as pause from './ui/pause.js';
@@ -121,6 +124,14 @@ resize();
 
 const keyboard = createKeyboard();
 const cam = createCamera();
+// The input used last: How to play shows the controls for it. A synthetic Escape from the pad is not a key press.
+let lastDevice = 'keyboard';
+window.addEventListener('keydown', (e) => { if (e.isTrusted) lastDevice = 'keyboard'; });
+window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') lastDevice = 'touch'; });
+joystick.mount(document.body, canvas); // reacts to touch only; the run reads its push
+const padRepeat = { up: createRepeat(), down: createRepeat(), left: createRepeat(), right: createRepeat() };
+const MENU_STEPS = [['up', 'prev'], ['down', 'next'], ['left', 'prev'], ['right', 'next']];
+let padPrev = { a: false, b: false, start: false }; // last frame's buttons, so a press fires once
 try {
   sprites = await loadSprites(SPRITE_NAMES);
 } catch (err) {
@@ -147,9 +158,10 @@ function show(next, { focusId = null, bossRush = false } = {}) {
   credits.unmount();
   howto.unmount();
   const wantHud = next === 'settings' ? settingsFrom === 'paused' : HUD_MODES.has(next);
-  if (wantHud && !hudOn) hud.mount(ui);
+  if (wantHud && !hudOn) hud.mount(ui, { onPause: pauseIfRunning });
   if (!wantHud && hudOn) hud.unmount();
   hudOn = wantHud;
+  hud.setPauseEnabled(next === 'run');
   mode = next;
   if (next === 'gameover') music?.stop();
   music?.duck(next !== 'run');
@@ -191,7 +203,7 @@ function show(next, { focusId = null, bossRush = false } = {}) {
   if (next === 'credits') credits.mount(ui, { onBack: () => show('title') });
   if (next === 'howto') {
     howto.mount(ui, {
-      device: 'keyboard',
+      device: lastDevice,
       onDone: () => {
         const save = readSave();
         save.seenHowTo = true;
@@ -328,6 +340,31 @@ function pauseIfRunning() {
   if (mode === 'run') show('paused');
 }
 
+// A pad counts as in use when a button or a stick (past the dead zone) is active.
+function padActive(raw) {
+  if (!raw) return false;
+  return Array.from(raw.buttons ?? []).some((b) => b.pressed) || Array.from(raw.axes ?? []).some((v) => Math.abs(v) > 0.2);
+}
+
+// Keyboard, pad and joystick add up; the length is capped at 1 so a diagonal is not faster.
+function moveVector(...sources) {
+  let x = 0;
+  let y = 0;
+  for (const v of sources) {
+    x += v.x;
+    y += v.y;
+  }
+  const len = Math.hypot(x, y);
+  return len > 1 ? { x: x / len, y: y / len } : { x, y };
+}
+
+// B on a screen that handles Escape itself. Both events go through the document, and the key is cleared at once
+// so the loop does not read it a second time.
+function pressEscape() {
+  for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { code: 'Escape', bubbles: true }));
+  keyboard.consume('Escape');
+}
+
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseIfRunning();
 });
@@ -359,10 +396,30 @@ startLoop({
   update(dt) {
     snapshotPrev(world, cam);
     const t0 = performance.now();
+    const raw = pollPad();
+    const pad = readPad(raw);
+    if (padActive(raw)) lastDevice = 'gamepad';
+    const aPress = pad.a && !padPrev.a;
+    const bPress = pad.b && !padPrev.b;
+    const startPress = pad.start && !padPrev.start;
+    padPrev = { a: pad.a, b: pad.b, start: pad.start };
+    // Repeat state advances every step, so a direction held across a screen change does not fire late.
+    const menuSteps = MENU_STEPS.filter(([name]) => repeatFire(padRepeat[name], pad[name], dt));
     // Drain both keys every step so a press made on another screen cannot pause the run later.
     const esc = keyboard.consume('Escape');
     const p = keyboard.consume('KeyP');
-    if ((esc || p) && (mode === 'run' || mode === 'paused')) show(mode === 'run' ? 'paused' : 'run');
+    if ((esc || p || startPress) && (mode === 'run' || mode === 'paused')) show(mode === 'run' ? 'paused' : 'run');
+    if (mode !== 'run') {
+      if (menuSteps.length > 0) moveFocus(ui, menuSteps[0][1]); // one step per frame, so a diagonal moves once
+      if (aPress) {
+        const el = document.activeElement;
+        if (el?.tagName === 'BUTTON' && ui.contains(el)) el.click();
+      }
+      if (bPress) {
+        if (mode === 'paused') show('run');
+        else if (mode === 'settings' || mode === 'upgrades' || mode === 'credits') pressEscape();
+      }
+    }
     if (keyboard.consume('KeyM')) {
       settings.muted = !settings.muted;
       try {
@@ -378,7 +435,7 @@ startLoop({
       if (!motionQuery.matches) updateTitleCrowd(world, dt); // still with reduced motion
     } else if (mode === 'run') {
       const k = tickTime(tf, dt);
-      if (k > 0) stepWorld(world, dt * k, keyboard.vector(), { ignoreLevelUp: isSlow(tf) });
+      if (k > 0) stepWorld(world, dt * k, moveVector(keyboard.vector(), pad, joystick.vector()), { ignoreLevelUp: isSlow(tf) });
       updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
       if (world.victoryT > 0 && !victorySlow) {
         slowmo(tf, 1.5); // the Matriarch's death: slow-mo lasts the victory delay, then the victory screen

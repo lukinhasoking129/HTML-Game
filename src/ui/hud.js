@@ -14,13 +14,15 @@ let last = {}; // last text/width written per key, so unchanged values skip the 
 let toastTimer = 0;
 let awakenTimer = 0;
 let wasSpawned = false; // to catch the moment world.bossSpawned turns true
+let pauseBtn = null; // shown only on touch screens (CSS); null when the HUD has no pause button
 
 // Share of the boss bar that is filled: hp over maxHp, 0 to 1.
 export function bossFill(hp, maxHp) {
   return maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
 }
 
-export function mount(root) {
+// onPause: called when the pause button is tapped; the button exists but only shows on coarse pointers.
+export function mount(root, { onPause } = {}) {
   unmount();
   const hud = make('div', 'ag-hud');
   const xpTrack = make('div', 'ag-xp');
@@ -69,6 +71,13 @@ export function mount(root) {
   hp.append(els.hpText, hpTrack);
   // The boss bar sits before the toast so the .ag-boss.on ~ .ag-toast rule can move the toast down.
   hud.append(xpTrack, els.lv, els.timer, els.kills, els.ichor, hp, els.slots, boss, els.toast, els.awaken);
+  if (onPause) {
+    pauseBtn = make('button', 'ag-pause-btn', 'II');
+    pauseBtn.type = 'button';
+    pauseBtn.setAttribute('aria-label', 'Pause');
+    pauseBtn.addEventListener('click', onPause);
+    hud.append(pauseBtn);
+  }
   root.append(hud);
   hudRoot = hud;
   last = {};
@@ -82,9 +91,15 @@ export function unmount() {
   awakenTimer = 0;
   hudRoot?.remove();
   hudRoot = null;
+  pauseBtn = null;
   els = null;
   last = {};
   wasSpawned = false;
+}
+
+// The pause button is live only during a run: on a menu it would take focus from the screen's own buttons.
+export function setPauseEnabled(on) {
+  if (pauseBtn) pauseBtn.disabled = !on;
 }
 
 // Shows the entrance line for 2.5 s; CSS does the fade (and the slide, unless reduced motion).

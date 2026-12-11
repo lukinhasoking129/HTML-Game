@@ -21,6 +21,7 @@ export function spawnBoss(world) {
   e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false };
   world.boss = e;
   world.bossSpawned = true;
+  world.bossBornAt = world.time; // the Boss Rush fight timer starts here (results.js)
   world.events.push({ type: 'bossIntro' });
   return e;
 }

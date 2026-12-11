@@ -1,0 +1,162 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorld } from '../src/game/world.js';
+import { spawnBoss } from '../src/game/boss.js';
+import { bankRun } from '../src/game/results.js';
+import { BOSS } from '../src/data/boss.js';
+
+// Same shape as the save version 2 (memoria/plano.md, T1), built by hand so this test does not wait for save.js.
+function freshSave() {
+  return {
+    version: 2,
+    settings: {},
+    ichor: 0,
+    shop: { vitality: 0, swiftness: 0, power: 0, magnetism: 0, recovery: 0, secondChance: 0 },
+    records: { normal: { bestTime: 0, bestKills: 0, won: false }, bossRush: { bestFight: null } },
+    seenHowTo: false,
+  };
+}
+
+// A normal run that ended at `time` with `kills` and `ichor`.
+function normalRun({ time = 100, kills = 10, ichor = 30 } = {}) {
+  const world = createWorld({ seed: 1 });
+  world.time = time;
+  world.stats.kills = kills;
+  world.ichor = ichor;
+  return world;
+}
+
+// A Boss Rush run: the Matriarch is born at `born` and dies at `died` (undefined = still alive).
+function bossRushRun({ born = 480, died, ichor = 101 } = {}) {
+  const world = createWorld({ seed: 1 });
+  world.mode = 'bossrush';
+  world.time = died ?? born + 60;
+  world.bossBornAt = born;
+  if (died !== undefined) world.bossDiedAt = died;
+  world.ichor = ichor;
+  return world;
+}
+
+test('spawnBoss records when the Matriarch was placed (the Boss Rush fight starts there)', () => {
+  const world = createWorld({ seed: 3 });
+  world.time = 512.5;
+  spawnBoss(world);
+  assert.equal(world.bossBornAt, 512.5);
+});
+
+test('a normal death banks all the Ichor and sets the first records', () => {
+  const save = freshSave();
+  const world = normalRun({ time: 100, kills: 10, ichor: 30 });
+  const out = bankRun(save, world);
+  assert.equal(out.ichorGained, 30);
+  assert.equal(save.ichor, 30);
+  assert.equal(save.records.normal.bestTime, 100);
+  assert.equal(save.records.normal.bestKills, 10);
+  assert.equal(save.records.normal.won, false);
+  assert.deepEqual(out.newRecords.sort(), ['bestKills', 'bestTime']);
+});
+
+test('a normal victory counts 8:00 as the time, sets won and says First victory', () => {
+  const save = freshSave();
+  const world = normalRun({ time: 500, kills: 900, ichor: 200 });
+  world.bossDiedAt = 500;
+  const out = bankRun(save, world);
+  assert.equal(save.records.normal.bestTime, BOSS.at);
+  assert.equal(save.records.normal.bestTime, 480);
+  assert.equal(save.records.normal.won, true);
+  assert.ok(out.newRecords.includes('won'));
+});
+
+test('records only go up: a slower or lower run does not lower them or show a new record', () => {
+  const save = freshSave();
+  save.records.normal = { bestTime: 600, bestKills: 500, won: true };
+  const out = bankRun(save, normalRun({ time: 300, kills: 20, ichor: 5 }));
+  assert.equal(save.records.normal.bestTime, 600);
+  assert.equal(save.records.normal.bestKills, 500);
+  assert.equal(save.records.normal.won, true);
+  assert.deepEqual(out.newRecords, []);
+  assert.equal(out.ichorGained, 5);
+});
+
+test('a second victory does not show First victory again', () => {
+  const save = freshSave();
+  const first = normalRun({ time: 500, ichor: 0 });
+  first.bossDiedAt = 500;
+  bankRun(save, first);
+  const second = normalRun({ time: 490, ichor: 0 });
+  second.bossDiedAt = 490;
+  const out = bankRun(save, second);
+  assert.ok(!out.newRecords.includes('won'));
+});
+
+test('Boss Rush banks half the Ichor, rounded down, and no normal records', () => {
+  const save = freshSave();
+  const world = bossRushRun({ ichor: 101 });
+  const out = bankRun(save, world);
+  assert.equal(out.ichorGained, 50);
+  assert.equal(save.ichor, 50);
+  assert.deepEqual(save.records.normal, { bestTime: 0, bestKills: 0, won: false });
+  assert.equal(save.records.bossRush.bestFight, null);
+});
+
+test('Boss Rush death (no kill) banks half the Ichor and no fight record', () => {
+  const save = freshSave();
+  const out = bankRun(save, bossRushRun({ ichor: 40 }));
+  assert.equal(out.ichorGained, 20);
+  assert.equal(save.records.bossRush.bestFight, null);
+  assert.deepEqual(out.newRecords, []);
+});
+
+test('Boss Rush victory sets bestFight to the fight time, and a faster one replaces it', () => {
+  const save = freshSave();
+  const out1 = bankRun(save, bossRushRun({ born: 480, died: 530 }));
+  assert.equal(save.records.bossRush.bestFight, 50);
+  assert.ok(out1.newRecords.includes('bestFight'));
+
+  const out2 = bankRun(save, bossRushRun({ born: 480, died: 560 }));
+  assert.equal(save.records.bossRush.bestFight, 50);
+  assert.ok(!out2.newRecords.includes('bestFight'));
+
+  const out3 = bankRun(save, bossRushRun({ born: 480, died: 520 }));
+  assert.equal(save.records.bossRush.bestFight, 40);
+  assert.ok(out3.newRecords.includes('bestFight'));
+});
+
+test('Quit from the pause banks the Ichor but no record, even with a big run', () => {
+  const save = freshSave();
+  const world = normalRun({ time: 400, kills: 999, ichor: 70 });
+  const out = bankRun(save, world, { quit: true });
+  assert.equal(out.ichorGained, 70);
+  assert.equal(save.ichor, 70);
+  assert.equal(save.records.normal.bestTime, 0);
+  assert.equal(save.records.normal.bestKills, 0);
+  assert.deepEqual(out.newRecords, []);
+});
+
+test('a quit Boss Rush run still banks half the Ichor and no fight record', () => {
+  const save = freshSave();
+  const out = bankRun(save, bossRushRun({ ichor: 9 }), { quit: true });
+  assert.equal(out.ichorGained, 4);
+  assert.equal(save.records.bossRush.bestFight, null);
+});
+
+test('the run banks once: a second call (Retry, or Quit after death) gives nothing', () => {
+  const save = freshSave();
+  const world = normalRun({ time: 100, kills: 10, ichor: 30 });
+  bankRun(save, world);
+  assert.equal(world.banked, true);
+  const again = bankRun(save, world);
+  assert.deepEqual(again, { ichorGained: 0, newRecords: [] });
+  assert.equal(save.ichor, 30);
+  assert.equal(save.records.normal.bestKills, 10);
+});
+
+test('a quit followed by the death screen does not bank twice', () => {
+  const save = freshSave();
+  const world = normalRun({ time: 100, kills: 10, ichor: 30 });
+  bankRun(save, world, { quit: true });
+  const out = bankRun(save, world);
+  assert.deepEqual(out, { ichorGained: 0, newRecords: [] });
+  assert.equal(save.ichor, 30);
+  assert.equal(save.records.normal.bestTime, 0);
+});

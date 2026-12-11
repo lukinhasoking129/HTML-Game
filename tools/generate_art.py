@@ -4,7 +4,7 @@
 import math, random, sys
 from pathlib import Path
 
-# usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the phase-2 pieces,
+# usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the spitter, pickups and bone shard,
 #        the 12 weapon/passive icons in icons/, the boss and the title logo (default: assets/)
 ARGS = sys.argv[1:]
 OUT = Path(ARGS[0] if ARGS else Path(__file__).resolve().parent.parent / 'assets')
@@ -342,7 +342,7 @@ def brute(k, d, T=PURPLE, seed=37):
     return A
 
 
-# ---------------------------------------------------------------- XP crystals (spec 6.3)
+# ---------------------------------------------------------------- XP crystals
 # Crystal shard: lumpy polygon with sharp corners, black cut outline (1 px minimum in the game, even past 2.7%:
 # tiny piece) and 3 flat facets WITHOUT a black line between them (black would swallow the piece): light on the
 # sides facing the light (top-left), dark on the sides facing bottom-right, base on the rest.
@@ -653,7 +653,7 @@ def watcher(k, d, T=HERO, seed=83, eye='open', pose=0):
     return A
 
 
-# ---------------------------------------------------------------- phase 2: spitter, spit, pickups, bone shard, vein pool
+# ---------------------------------------------------------------- spitter, spit, pickups, bone shard, vein pool
 BILE = dict(light='#537814', base='#3a5410', shadow='#263212')   # spitter: bile green, hue ~83 (L 105 / 74 / 45)
 VENOM = '#9cc22a'   # the bile itself (L 175): veins of the sac, the loaded spout and the spit
 MEAT = dict(light='#f4a898', base='#e0786a', shadow=VEIN)        # heal: light coral flesh (L 183 / 141 / 80)
@@ -824,7 +824,7 @@ def vein_pool(k, d, seed=71):
     return A
 
 
-# ---------------------------------------------------------------- phase 2: the 12 weapon and passive icons (UI tiles)
+# ---------------------------------------------------------------- the 12 weapon and passive icons (UI tiles)
 # A UI tile, not a world piece: viewBox 0 0 64 64 = 64 px on the level-up card, 32 px in the HUD. Each icon is drawn in a
 # 128 x 128 design box (k = 0.5). Outline 2 units = 1 px at the HUD's 32 px (the 1 px minimum; ~4% of the drawing).
 # Frame like the UI buttons (black border + trim, flat void inside): weapons square with a teal trim, passives with cut
@@ -1032,7 +1032,7 @@ ICONS = [('clawSwipe', icon_claw), ('gazeBeam', icon_beam), ('boneOrbit', icon_o
          ('abyssalPull', icon_pull), ('sharpBone', icon_sharp), ('manyEyes', icon_eyes), ('hunger', icon_hunger)]
 
 
-# ---------------------------------------------------------------- phase 4: The Matriarch (final boss, 3.5 x the hero)
+# ---------------------------------------------------------------- The Matriarch (final boss, 3.5 x the hero)
 MAGENTA = dict(light='#b83a9e', base='#872a74', shadow='#561d52')   # matriarch: magenta, hue ~310 (L 92 / 67 / 45)
 MOTHER_VEIN = '#e070c0'   # her veins, glowing under the skin from the eye to the tentacles (L 142)
 
@@ -1082,7 +1082,7 @@ def matriarch(k, d, T=MAGENTA, seed=89):
     return A
 
 
-# ---------------------------------------------------------------- phase 5: the title logo
+# ---------------------------------------------------------------- the title logo
 # Each letter in a 100-tall box (y down): (width, outer polygon, black counters). Faceted capitals of straight cuts;
 # the black outline is the merged silhouette of all letters (one die-cut sticker), like the pieces' cut outline.
 LOGO_GLYPHS = {
@@ -1160,10 +1160,10 @@ if __name__ == '__main__':
     generate(flyer, 60, 'enemy-flyer.svg')
     generate(brute, 180, 'enemy-brute.svg')
     floor()
-    generate(gem_small, 27, 'gem-small.svg')    # XP crystals: 0.27 / 0.33 / 0.42 of the hero (1.5x the original spec)
+    generate(gem_small, 27, 'gem-small.svg')    # XP crystals: 0.27 / 0.33 / 0.42 of the hero (1.5x the first size)
     generate(gem_medium, 33, 'gem-medium.svg')
     generate(gem_large, 42, 'gem-large.svg')
-    # phase 2 (heights = factor x 100; tiny pickups keep the 1 px outline minimum, like the crystals)
+    # Sizes are factor x 100; tiny pickups keep the 1 px outline minimum, like the crystals
     generate(spitter, 70, 'enemy-spitter.svg')
     generate(spit, 15, 'spit.svg')
     generate(heal, 30, 'item-heal.svg')
@@ -1175,8 +1175,8 @@ if __name__ == '__main__':
     generate(vein_pool, 70 * (1 + 2 * MARGIN) / ((x1 - x0) / (y1 - y0) + 2 * MARGIN), 'vein-pool.svg')
     for i, (name, draw) in enumerate(ICONS):   # the 6 weapons first, then the 6 passives
         icon(draw, name, 211 + 2 * i, passive=i >= 6)
-    # phase 4: the final boss, 3.5 x the hero; outline 2.7% of the drawing (viewBox / 1.08), like the hero
+    # The final boss, 3.5 x the hero; outline 2.7% of the drawing (viewBox / 1.08), like the hero
     generate(matriarch, 350, 'enemy-matriarch.svg', OUTLINE_PCT * 350 / (1 + 2 * MARGIN))
-    # phase 5: the title logo, a UI piece out of the one scale: viewBox 300 tall (~530 wide, drawn ~400-700 px wide);
+    # The title logo, a UI piece out of the one scale: viewBox 300 tall (~530 wide, drawn ~400-700 px wide);
     # outline 2.7% of the drawing, like the hero
     generate(logo, 300, 'logo.svg', OUTLINE_PCT * 300 / (1 + 2 * MARGIN))

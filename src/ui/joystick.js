@@ -74,11 +74,19 @@ export const joystick = {
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
+    // A lost focus or a hidden tab can end the touch without a pointerup: drop the push so it does not stick.
+    const onHidden = () => {
+      if (document.hidden) hide();
+    };
+    window.addEventListener('blur', hide);
+    document.addEventListener('visibilitychange', onHidden);
     cleanup = () => {
       target.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('blur', hide);
+      document.removeEventListener('visibilitychange', onHidden);
       target.style.touchAction = oldTouchAction;
     };
   },

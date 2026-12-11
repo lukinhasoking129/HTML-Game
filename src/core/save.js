@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   showFps: false,
 });
 
-// Maximum level per shop item (spec 5.14). Kept here so a save can't go above the table.
+// Maximum level per shop item. Kept here so a save can't go above the table.
 export const SHOP_MAX = Object.freeze({
   vitality: 5,
   swiftness: 5,

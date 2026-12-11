@@ -67,6 +67,18 @@ test('a normal victory counts 8:00 as the time, sets won and says First victory'
   assert.ok(out.newRecords.includes('won'));
 });
 
+test('a death after the Matriarch appears records 8:00 at most, and a later victory does not lose to it', () => {
+  const save = freshSave();
+  const died = normalRun({ time: 570, kills: 5, ichor: 0 });
+  bankRun(save, died);
+  assert.equal(save.records.normal.bestTime, 480);
+  const won = normalRun({ time: 500, kills: 5, ichor: 0 });
+  won.bossDiedAt = 500;
+  const out = bankRun(save, won);
+  assert.equal(save.records.normal.bestTime, 480);
+  assert.ok(!out.newRecords.includes('bestTime'));
+});
+
 test('records only go up: a slower or lower run does not lower them or show a new record', () => {
   const save = freshSave();
   save.records.normal = { bestTime: 600, bestKills: 500, won: true };

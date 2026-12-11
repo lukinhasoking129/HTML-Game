@@ -27,11 +27,13 @@ export function mount(root, { save, onBuy, onRefund, onBack, focusId }) {
     const price = maxed ? 0 : costOf(id, level + 1);
 
     const pips = make('span', 'ag-pips', '●'.repeat(level) + '○'.repeat(item.maxLevel - level));
+    pips.setAttribute('role', 'img');
     pips.setAttribute('aria-label', `Level ${level} of ${item.maxLevel}`);
     const info = make('div', 'ag-shop-info');
     info.append(make('span', 'ag-shop-name', item.name), pips, make('span', 'ag-shop-blurb', item.blurb));
 
     const buy = button('ag-btn ag-btn-small', maxed ? 'Max' : `Buy · ${price}`, () => onBuy(id));
+    buy.setAttribute('aria-label', maxed ? `${item.name} maxed` : `Buy ${item.name} level ${level + 1}, ${price} Ichor`);
     buy.disabled = maxed || save.ichor < price;
     buys[id] = buy;
 

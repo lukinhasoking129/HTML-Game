@@ -145,6 +145,13 @@ body {
   letter-spacing: 0.05em;
 }
 
+.ag-load-error {
+  margin: 0;
+  opacity: 0.7;
+  font-size: 14px;
+  letter-spacing: 0.05em;
+}
+
 .ag-stack {
   display: flex;
   flex-direction: column;

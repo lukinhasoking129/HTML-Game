@@ -154,6 +154,13 @@ test('upgrades: level pips show the level and the aria-label says it', () => {
   assert.equal(pips.attrs['aria-label'], 'Level 2 of 5');
 });
 
+test('upgrades: Buy and pips have spoken labels: next level and price, or maxed', () => {
+  const { root } = mountUpgrades(shopSave({ ichor: 100, shop: { ...shopSave().shop, vitality: 1, secondChance: 1 } }));
+  assert.equal(buyFor(root, 'Vitality').attrs['aria-label'], 'Buy Vitality level 2, 100 Ichor');
+  assert.equal(buyFor(root, 'Second Chance').attrs['aria-label'], 'Second Chance maxed');
+  assert.equal(find(root, hasClass('ag-pips')).attrs.role, 'img');
+});
+
 test('upgrades: Buy shows the next level price and is on when Ichor covers it', () => {
   const { root } = mountUpgrades(shopSave({ ichor: 100 }));
   assert.equal(buyFor(root, 'Vitality')._text, 'Buy · 50');
@@ -267,7 +274,7 @@ test('howto: the move line changes with the device', () => {
   const cases = [
     ['keyboard', 'WASD / Arrows to move.'],
     ['gamepad', 'Left stick to move.'],
-    ['touch', 'Touch and drag to move.'],
+    ['touch', 'Drag on the left side to move.'],
   ];
   for (const [device, line] of cases) {
     const root = new FakeEl('div');

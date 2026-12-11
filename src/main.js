@@ -7,7 +7,7 @@ import { createWorld, stepWorld } from './game/world.js';
 import { createTimeFx, hitstop, slowmo, tickTime, isSlow } from './fx/timefx.js';
 import { createFx, fxEvents, updateFx } from './fx/fxworld.js';
 import { loadSettings, saveSettings } from './core/settings.js';
-import { loadSave, writeSave } from './core/save.js';
+import { SAVE_KEY, defaultSave, loadSave, writeSave } from './core/save.js';
 import { spawnEnemy } from './game/enemies.js';
 import { bankRun } from './game/results.js';
 import { buy, refundAll } from './game/shop.js';
@@ -90,20 +90,27 @@ setUiSound((id) => audio.play(id));
 if (debugOn) window.__audio = audio;
 
 // Progress is read again before every change, so an older copy never overwrites newer settings.
+// memSave is the last save this session; it is read back when the storage is blocked or a write failed.
+let memSave = null;
+let lastWriteOk = true;
+
 function readSave() {
   try {
-    return loadSave(window.localStorage);
+    window.localStorage.getItem(SAVE_KEY); // throws when storage is blocked; loadSave would hide that
+    if (lastWriteOk) return loadSave(window.localStorage);
   } catch {
-    return loadSave({ getItem() { return null; } }); // storage blocked: defaults
+    // storage blocked: the session copy below
   }
+  return memSave ? structuredClone(memSave) : defaultSave();
 }
 
 // Storage blocked: progress lasts for this session only.
 function persist(save) {
+  memSave = structuredClone(save);
   try {
-    writeSave(window.localStorage, save);
+    lastWriteOk = writeSave(window.localStorage, save);
   } catch {
-    // The game keeps running without saving.
+    lastWriteOk = false;
   }
 }
 
@@ -135,7 +142,7 @@ let padPrev = { a: false, b: false, start: false }; // last frame's buttons, so 
 try {
   sprites = await loadSprites(SPRITE_NAMES);
 } catch (err) {
-  ui.append(make('p', 'ag-hint', 'Could not load the game files. Serve the folder over HTTP (see README).'));
+  ui.append(make('p', 'ag-load-error', 'Could not load the game files. Serve the folder over HTTP (see README).'));
   throw err; // stops here: no screens, no loop
 }
 cache = createSpriteCache(sprites, dpr);
@@ -149,6 +156,11 @@ const HUD_MODES = new Set(['run', 'paused', 'levelup']);
 
 // bossRush and focusId are only read by the How to play screen and the Upgrades screen.
 function show(next, { focusId = null, bossRush = false } = {}) {
+  // A direction still held from the last screen waits for a release, so it does not move focus on the new one.
+  for (const r of Object.values(padRepeat)) {
+    r.wasHeld = true;
+    r.next = Infinity;
+  }
   title.unmount();
   cards.unmount();
   pause.unmount();
@@ -312,7 +324,7 @@ function beginRun({ bossRush = false } = {}) {
 // Quit from the pause keeps the Ichor but is not a result, so it sets no records.
 function quitRun() {
   const save = readSave();
-  bankRun(save, world, { quit: true });
+  bankRun(save, world, { quit: world.bossDiedAt == null }); // after the Matriarch fell, leaving still counts as a win
   persist(save);
   toTitle();
 }
@@ -343,7 +355,7 @@ function pauseIfRunning() {
 // A pad counts as in use when a button or a stick (past the dead zone) is active.
 function padActive(raw) {
   if (!raw) return false;
-  return Array.from(raw.buttons ?? []).some((b) => b.pressed) || Array.from(raw.axes ?? []).some((v) => Math.abs(v) > 0.2);
+  return Array.from(raw.buttons ?? []).some((b) => b.pressed) || [0, 1].some((i) => Math.abs(raw.axes?.[i] ?? 0) > 0.2);
 }
 
 // Keyboard, pad and joystick add up; the length is capped at 1 so a diagonal is not faster.
@@ -403,7 +415,7 @@ startLoop({
     const bPress = pad.b && !padPrev.b;
     const startPress = pad.start && !padPrev.start;
     padPrev = { a: pad.a, b: pad.b, start: pad.start };
-    // Repeat state advances every step, so a direction held across a screen change does not fire late.
+    // Repeat state advances every step; show() blocks a direction held across a screen change until it is released.
     const menuSteps = MENU_STEPS.filter(([name]) => repeatFire(padRepeat[name], pad[name], dt));
     // Drain both keys every step so a press made on another screen cannot pause the run later.
     const esc = keyboard.consume('Escape');
@@ -479,7 +491,7 @@ startLoop({
     for (const ev of world.events) {
       if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
       // No hit-stop after the card pick: the micro-pause would run on the card screen.
-      // Hit-stop only on elite kills: on every hurt or brute kill it fired often enough to read as lag (playtest, 10/12).
+      // Hit-stop only on elite kills: on every hurt or brute kill it fired often enough to read as lag.
       if (world.state === 'playing' && ev.type === 'kill' && ev.elite) hitstop(tf);
     }
     fxEvents(fx, world.events, world, { numbers: settings.damageNumbers });

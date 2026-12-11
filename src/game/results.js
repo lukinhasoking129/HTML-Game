@@ -24,7 +24,7 @@ export function bankRun(save, world, { quit = false } = {}) {
   }
 
   const best = save.records.normal;
-  const time = won ? BOSS.at : world.time; // a victory counts as the full 8:00
+  const time = won ? BOSS.at : Math.min(world.time, BOSS.at); // a victory counts as the full 8:00, a later death at 8:00 at most
   if (time > best.bestTime) {
     best.bestTime = time;
     newRecords.push('bestTime');

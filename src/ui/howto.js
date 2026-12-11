@@ -6,7 +6,7 @@ let layer = null;
 const MOVE = {
   keyboard: 'WASD / Arrows to move.',
   gamepad: 'Left stick to move.',
-  touch: 'Touch and drag to move.',
+  touch: 'Drag on the left side to move.',
 };
 
 export function mount(root, { device = 'keyboard', onDone }) {

@@ -1,4 +1,4 @@
-// Upgrade shop (spec 5.14): permanent hero bonuses bought with Ichor. Pure data.
+// Upgrade shop: permanent hero bonuses bought with Ichor. Pure data.
 // per[stat] is added for each level: maxHp is flat, speed/pickupRadius/damageMul/regen follow the passives' rules.
 export const SHOP = {
   vitality: { id: 'vitality', name: 'Vitality', blurb: '+10 max HP.', maxLevel: 5, cost: 50, per: { maxHp: 10 } },

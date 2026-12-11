@@ -2,7 +2,7 @@
 // height is the drawn height in world units; radius is her hit size (the body around the eye, not the tentacles).
 // attacks: seconds and world units. Phases 2 and 3 divide every time by speedUp.
 export const BOSS = {
-  at: 480, hp: 6000, speed: 40, damage: 25, radius: 65, height: 224, victoryDelay: 1.5,
+  at: 480, hp: 1800, speed: 40, damage: 25, radius: 65, height: 224, victoryDelay: 1.5,
   attacks: {
     pause: 1.2, // between attacks; she walks only during it
     eye: { x: 8, y: -14 }, // sweep origin, relative to her centre; x mirrors with facing

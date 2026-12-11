@@ -1,6 +1,7 @@
 // Headless balance run: plays a bot through createWorld/stepWorld and reports the numbers. Pure logic, no DOM.
 import { createWorld, stepWorld } from '../src/game/world.js';
 import { rollCards, applyCard } from '../src/game/levelup.js';
+import { setupBossRush } from '../src/game/bossrush.js';
 
 const CARD_ORDER = ['newWeapon', 'weaponUp', 'passiveUp', 'newPassive', 'heal', 'ichor'];
 const RADIUS = 200; // circle bot's orbit, around the start point
@@ -166,5 +167,43 @@ export function runSim({ seed, bot, minutes = 8, mortal = false, dt = 1 / 60 }) 
     diedAt,
     kills: world.stats.kills,
     damageByWeapon: { ...world.stats.damageByWeapon },
+  };
+}
+
+// Boss Rush run from 7:30 until the Matriarch dies (state 'won'), the hero dies or the clock passes 450 + limit.
+// fight is birth to her death; if she is still alive at the end (dead or timeout), birth to the end of the run.
+export function runBossRush({ seed, bot, mortal = false, dt = 1 / 60, limit = 600 }) {
+  if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
+  const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 } });
+  world.invincible = !mortal;
+  setupBossRush(world);
+  const owned = (table) => Object.fromEntries(Object.entries(table).filter(([, lv]) => lv > 0));
+  const build = { weapons: owned(world.inventory.weapons), passives: owned(world.inventory.passives) };
+  const move = BOTS[bot]({ x: world.player.x, y: world.player.y });
+  const end = world.time + limit;
+  let boss = null;
+  let bossSpawnAt = null;
+  let deathAt = null;
+
+  while (world.time <= end && world.state !== 'won' && world.state !== 'dead') {
+    stepWorld(world, dt, move(world));
+    for (const ev of world.events) if (ev.type === 'bossDeath' && deathAt === null) deathAt = world.time;
+    world.events.length = 0;
+    if (boss === null && world.boss) {
+      boss = world.boss;
+      bossSpawnAt = world.time;
+    }
+    resolveLevelUps(world);
+  }
+
+  const result = world.state === 'won' ? 'won' : world.state === 'dead' ? 'dead' : 'timeout';
+  return {
+    result,
+    fight: bossSpawnAt === null ? null : (deathAt ?? world.time) - bossSpawnAt,
+    bossSpawnAt,
+    hpLeft: boss?.hp ?? null,
+    kills: world.stats.kills,
+    damageByWeapon: { ...world.stats.damageByWeapon },
+    build,
   };
 }

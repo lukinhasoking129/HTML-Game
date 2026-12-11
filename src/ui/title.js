@@ -24,8 +24,13 @@ export function mount(root, {
   const credits = button('ag-btn ag-btn-small', 'Credits', onCredits);
 
   const top = make('div', 'ag-title-top');
+  const logo = make('img', 'ag-logo');
+  logo.src = 'assets/logo.svg';
+  logo.alt = 'Abyss Gazer';
+  const heading = make('h1', 'ag-logo-h1');
+  heading.append(logo);
   top.append(
-    make('h1', 'ag-h1', 'Abyss Gazer'),
+    heading,
     make('p', 'ag-tagline', 'Survive the abyss. Stare back.'),
   );
   const bottom = make('div', 'ag-title-bottom');

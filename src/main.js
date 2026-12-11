@@ -6,7 +6,11 @@ import { createWorld, stepWorld } from './game/world.js';
 import { createTimeFx, hitstop, slowmo, tickTime, isSlow } from './fx/timefx.js';
 import { createFx, fxEvents, updateFx } from './fx/fxworld.js';
 import { loadSettings, saveSettings } from './core/settings.js';
+import { loadSave, writeSave } from './core/save.js';
 import { spawnEnemy } from './game/enemies.js';
+import { bankRun } from './game/results.js';
+import { buy, refundAll } from './game/shop.js';
+import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { drawFrame } from './render/draw.js';
@@ -24,6 +28,9 @@ import * as cards from './ui/cards.js';
 import * as pause from './ui/pause.js';
 import * as settingsScreen from './ui/settings.js';
 import * as gameover from './ui/gameover.js';
+import * as upgrades from './ui/upgrades.js';
+import * as credits from './ui/credits.js';
+import * as howto from './ui/howto.js';
 import * as debug from './ui/debug.js';
 
 const SPRITE_NAMES = [
@@ -59,7 +66,6 @@ let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
 let slowStarted = false; // level-up slow motion already started for the current level-up
 let victorySlow = false; // the Matriarch's slow motion already started for this run
 let runBossRush = false; // the current run is a Boss Rush; Retry keeps the mode
-let bossBornAt = null; // world time when the Matriarch was placed (the Boss Rush fight timer starts here)
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
 // Options are read each frame, so the settings screen can change them live.
@@ -79,6 +85,24 @@ fpsEl.hidden = !settings.showFps;
 document.body.append(fpsEl);
 setUiSound((id) => audio.play(id));
 if (debugOn) window.__audio = audio;
+
+// Progress is read again before every change, so an older copy never overwrites newer settings.
+function readSave() {
+  try {
+    return loadSave(window.localStorage);
+  } catch {
+    return loadSave({ getItem() { return null; } }); // storage blocked: defaults
+  }
+}
+
+// Storage blocked: progress lasts for this session only.
+function persist(save) {
+  try {
+    writeSave(window.localStorage, save);
+  } catch {
+    // The game keeps running without saving.
+  }
+}
 
 // Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
 function resize() {
@@ -112,12 +136,16 @@ let hudOn = false;
 let settingsFrom = 'title';
 const HUD_MODES = new Set(['run', 'paused', 'levelup']);
 
-function show(next) {
+// bossRush and focusId are only read by the How to play screen and the Upgrades screen.
+function show(next, { focusId = null, bossRush = false } = {}) {
   title.unmount();
   cards.unmount();
   pause.unmount();
   gameover.unmount();
   settingsScreen.unmount();
+  upgrades.unmount();
+  credits.unmount();
+  howto.unmount();
   const wantHud = next === 'settings' ? settingsFrom === 'paused' : HUD_MODES.has(next);
   if (wantHud && !hudOn) hud.mount(ui);
   if (!wantHud && hudOn) hud.unmount();
@@ -127,11 +155,49 @@ function show(next) {
   music?.duck(next !== 'run');
 
   if (next === 'title') {
+    const save = readSave();
+    const normal = save.records.normal;
     title.mount(ui, {
-      onPlay: () => startRun(),
-      onBossRush: () => startRun({ bossRush: true }),
+      onPlay: () => beginRun(),
+      onBossRush: () => beginRun({ bossRush: true }),
+      onUpgrades: () => show('upgrades'),
       onSettings: openSettings,
+      onCredits: () => show('credits'),
       focusBossRush: bossRushFocus,
+      best: normal.bestTime > 0 ? { time: normal.bestTime, kills: normal.bestKills } : null,
+      bossRushBest: save.records.bossRush.bestFight,
+      ichor: save.ichor,
+    });
+  }
+  if (next === 'upgrades') {
+    upgrades.mount(ui, {
+      save: readSave(),
+      onBuy: (id) => {
+        const save = readSave();
+        buy(save, id);
+        persist(save);
+        show('upgrades', { focusId: id });
+      },
+      onRefund: () => {
+        const save = readSave();
+        refundAll(save);
+        persist(save);
+        show('upgrades');
+      },
+      onBack: () => show('title'),
+      focusId,
+    });
+  }
+  if (next === 'credits') credits.mount(ui, { onBack: () => show('title') });
+  if (next === 'howto') {
+    howto.mount(ui, {
+      device: 'keyboard',
+      onDone: () => {
+        const save = readSave();
+        save.seenHowTo = true;
+        persist(save);
+        startRun({ bossRush });
+      },
     });
   }
   if (next === 'settings') {
@@ -139,17 +205,29 @@ function show(next) {
   }
   if (next === 'levelup') cards.mount(ui, { cards: rollCards(world, 3), onPick: pick });
   if (next === 'paused') {
-    pause.mount(ui, { onResume: () => show('run'), onSettings: openSettings, onQuit: toTitle });
+    pause.mount(ui, { onResume: () => show('run'), onSettings: openSettings, onQuit: quitRun });
   }
   if (next === 'gameover') {
     // Boss Rush: the fight runs from the Matriarch's birth (or from 7:30 if she never came) to the end.
-    const fightStart = bossBornAt ?? world.bossRushStart;
+    const fightStart = world.bossBornAt ?? world.bossRushStart;
     const fightEnd = world.bossDiedAt ?? world.time; // the same end the simulator uses
     const extra = runBossRush
       ? [['Mode', 'Boss Rush'], ['Fight', formatTime(fightEnd - fightStart)]]
       : [];
+    // bankRun counts a run once, so a second visit to this screen adds nothing.
+    const save = readSave();
+    const { ichorGained, newRecords } = bankRun(save, world);
+    persist(save);
     gameover.mount(ui, {
-      stats: { time: world.time, level: world.level, kills: world.stats.kills, extra },
+      stats: {
+        time: world.time,
+        level: world.level,
+        kills: world.stats.kills,
+        extra,
+        ichorGained,
+        damage: world.stats.damageByWeapon,
+      },
+      newRecords,
       onRetry: () => startRun({ bossRush: runBossRush }),
       onTitle: toTitle,
       victory: world.state === 'won',
@@ -160,6 +238,7 @@ function show(next) {
 // Back to the title with a fresh idle world, so the old run does not stay frozen behind it.
 function toTitle() {
   world = createWorld({ seed: fixedSeed ?? 1, view: world.view });
+  spawnTitleCrowd(world); // the background enemies live in this title world only
   fx = createFx(); // effects freeze outside runs, so old ones would sit under the title
   cam.x = world.player.x;
   cam.y = world.player.y;
@@ -185,8 +264,11 @@ function stress(w) {
 // bossRush starts the run at 7:30 with the seeded level-20 build (see src/game/bossrush.js).
 function startRun({ bossRush = false } = {}) {
   runBossRush = bossRush;
-  bossBornAt = null;
-  world = createWorld({ seed: fixedSeed ?? ((Date.now() % 2147483647) || 1), view: world.view });
+  world = createWorld({
+    seed: fixedSeed ?? ((Date.now() % 2147483647) || 1),
+    view: world.view,
+    shop: readSave().shop,
+  });
   if (bossRush) setupBossRush(world);
   pendingChestToast = null;
   tf = createTimeFx();
@@ -207,6 +289,20 @@ function startRun({ bossRush = false } = {}) {
 function openSettings() {
   settingsFrom = mode;
   show('settings');
+}
+
+// The first run of a player goes through How to play; later runs start at once.
+function beginRun({ bossRush = false } = {}) {
+  if (readSave().seenHowTo) startRun({ bossRush });
+  else show('howto', { bossRush });
+}
+
+// Quit from the pause keeps the Ichor but is not a result, so it sets no records.
+function quitRun() {
+  const save = readSave();
+  bankRun(save, world, { quit: true });
+  persist(save);
+  toTitle();
 }
 
 // Settings screen changes: apply now and save; blocked storage keeps them for this session only.
@@ -237,6 +333,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('blur', pauseIfRunning);
 
+spawnTitleCrowd(world);
 show('title');
 if (debugOn) debug.mount(ui);
 
@@ -278,10 +375,10 @@ startLoop({
 
     if (mode === 'title') {
       world.player.animT += dt; // the hero breathes behind the title
+      if (!motionQuery.matches) updateTitleCrowd(world, dt); // still with reduced motion
     } else if (mode === 'run') {
       const k = tickTime(tf, dt);
       if (k > 0) stepWorld(world, dt * k, keyboard.vector(), { ignoreLevelUp: isSlow(tf) });
-      if (bossBornAt === null && world.boss) bossBornAt = world.time;
       updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
       if (world.victoryT > 0 && !victorySlow) {
         slowmo(tf, 1.5); // the Matriarch's death: slow-mo lasts the victory delay, then the victory screen

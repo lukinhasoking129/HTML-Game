@@ -16,7 +16,7 @@ export function fireTentacleLash(world, lv, mods) {
   let near = null;
   let best = Infinity;
   for (const e of world.enemies.items) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || e.buried) continue; // a buried Matriarch is not a target
     const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
     if (d2 < best) {
       best = d2;

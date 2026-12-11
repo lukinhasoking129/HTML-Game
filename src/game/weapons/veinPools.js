@@ -12,7 +12,7 @@ export function fireVeinPools(world, lv, mods) {
   const rect = visibleRect({ x: p.x, y: p.y }, world.view.w, world.view.h, world.view.zoom);
   candidates.length = 0;
   for (const e of world.enemies.items) {
-    if (e.hp > 0 && e.x >= rect.x0 && e.x <= rect.x1 && e.y >= rect.y0 && e.y <= rect.y1) candidates.push(e);
+    if (e.hp > 0 && !e.buried && e.x >= rect.x0 && e.x <= rect.x1 && e.y >= rect.y0 && e.y <= rect.y1) candidates.push(e);
   }
   if (candidates.length === 0) return false;
 

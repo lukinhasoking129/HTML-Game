@@ -126,7 +126,7 @@ test('Blood Nova level 5 (no healPerHit): hits do not heal the hero', () => {
   assert.equal(world.player.hp, world.heroStats.maxHp - 20);
 });
 
-test('Abyssal Maw: a crawler inside the pool walks to its centre at 60 u/s; an elite and the Matriarca stay put', () => {
+test('Abyssal Maw: a crawler inside the pool walks to its centre at 60 u/s; an elite and the Matriarch stay put', () => {
   const world = createWorld();
   place(world, 100, 0); // the only foe on screen, so the pool opens under it
   rebuildGrid(world);

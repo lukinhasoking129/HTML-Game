@@ -26,6 +26,8 @@ const ID_OF = new Map([
   ['bossIntro', 'bossIntro'],
   ['bossPhase', 'bossIntro'],
   ['bossDeath', 'death'],
+  ['bossBurrow', 'slam'], // she sinks: the slam's warning sound
+  ['bossEmerge', 'slam'], // she comes up under the disc: the impact
 ]);
 
 // bossAttack names its sound by attack; 'brood' stays silent on purpose.

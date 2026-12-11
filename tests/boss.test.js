@@ -48,7 +48,8 @@ test('The Matriarch comes once at 8:00, above the hero and out of view, with exa
   const rect = visibleRect({ x: world.player.x, y: world.player.y }, world.view.w, world.view.h, world.view.zoom);
   assert.ok(bossAtIntro.y < rect.y0, `boss y ${bossAtIntro.y} is above the view top ${rect.y0}`);
   assert.ok(bossAtIntro.y <= rect.y0 - SPAWN_MARGIN + 1, 'boss sits at least the spawn margin above the view');
-  assert.ok(bossAtIntro.y + BOSS.height / 2 <= rect.y0 - SPAWN_MARGIN + 1, 'the whole sprite is above the view, not just its top');
+  // The intro is read after her first step, which already walks her BOSS.speed * DT toward the hero.
+  assert.ok(bossAtIntro.y + BOSS.height / 2 <= rect.y0 - SPAWN_MARGIN + BOSS.speed * DT + 1, 'the whole sprite is above the view, not just its top');
 
   // No second Matriarch later on.
   run(world, 10);

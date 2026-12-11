@@ -3,6 +3,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { heroPose, enemyPose } from './pose.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE } from '../fx/fxworld.js';
+import { offscreenArrow } from './indicator.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
@@ -267,7 +268,7 @@ function drawVignette(ctx, world, t, cw, ch) {
   ctx.fillRect(0, 0, cw, ch);
 }
 
-// The Matriarca's effects. They keep their own fades, so the generic alpha of step 7 skips them.
+// The Matriarch's effects. They keep their own fades, so the generic alpha of step 7 skips them.
 const BOSS_WARN = '#b0213a'; // the game's danger red (hp bar, vignette)
 const TAU = 2 * Math.PI;
 
@@ -376,6 +377,33 @@ function drawSlamRing(ctx, fx, toX, toY, zd) {
   ctx.stroke();
 }
 
+// Arrow on the screen edge toward the Matriarch; while she is buried it points at her disc. Pulses slowly unless reducedMotion.
+// The arrow is in CSS px from offscreenArrow; the canvas is device px, so it is scaled by dpr.
+function drawBossArrow(ctx, world, cam, view, t, reducedMotion) {
+  const b = world.boss;
+  if (!b) return;
+  const a = offscreenArrow(b.ai.stage === 'burrowWarn' ? b.ai : b, cam, view);
+  if (!a) return;
+  const dpr = view.dpr || 1;
+  const len = 28 * dpr * (reducedMotion ? 1 : 1 + 0.08 * Math.sin(TAU * t));
+  ctx.save();
+  ctx.translate(a.x * dpr, a.y * dpr);
+  ctx.rotate(a.angle);
+  ctx.beginPath();
+  ctx.moveTo(len / 2, 0);
+  ctx.lineTo(-len / 2, -len * 0.45);
+  ctx.lineTo(-len * 0.2, 0);
+  ctx.lineTo(-len / 2, len * 0.45);
+  ctx.closePath();
+  ctx.fillStyle = BOSS_WARN;
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3 * dpr;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
 // opts: shake, numbers and reducedMotion. The shake moves a local camera copy only, never cam.
 export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
@@ -423,7 +451,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 4. Hero and enemies, back to front by y.
   actors.length = 0;
-  for (const e of world.enemies.items) actors.push(e);
+  for (const e of world.enemies.items) if (!e.buried) actors.push(e);
   actors.push(p);
   actors.sort((a, b) => a.y - b.y);
 
@@ -528,4 +556,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 9. Vignette over the whole screen (only with effects).
   if (fx) drawVignette(ctx, world, t, cw, ch);
+
+  // 10. Matriarch arrow, over the world and under the DOM HUD.
+  drawBossArrow(ctx, world, cam, view, t, reducedMotion);
 }

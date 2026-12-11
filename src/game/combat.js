@@ -57,7 +57,7 @@ export function updateContact(world, dt) {
   const p = world.player;
   for (const e of world.enemies.items) {
     e.contactCd = Math.max(0, e.contactCd - dt);
-    if (e.contactCd > 0) continue;
+    if (e.contactCd > 0 || e.buried) continue;
     if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius) {
       damagePlayer(world, e.damage);
       e.contactCd = CONTACT_COOLDOWN;

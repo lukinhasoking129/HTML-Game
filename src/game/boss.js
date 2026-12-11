@@ -1,6 +1,7 @@
-// The Matriarch: spawn, her walk and her attacks (sweep, brood, slam). Their values live in BOSS.attacks.
+// The Matriarch: spawn, her walk and her attacks (sweep, brood, slam, burrow). Their values live in BOSS.attacks.
 import { visibleRect } from '../core/camera.js';
 import { BOSS } from '../data/boss.js';
+import { CONTACT_COOLDOWN } from '../data/balance.js';
 import { SPAWN_MARGIN } from '../data/waves.js';
 import { spawnEnemy } from './enemies.js';
 import { damagePlayer } from './player.js';
@@ -16,9 +17,11 @@ export function spawnBoss(world) {
   e.hp = BOSS.hp; // no hpScale: her hp is fixed
   e.maxHp = BOSS.hp;
   e.boss = true;
+  e.buried = false; // pooled objects are reused
   // ai: phase; n = attacks started (picks the cycle slot); stage with its time left t and length dur;
-  // x, y, angle, dir and hit are the lock of the attack in progress.
-  e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false };
+  // x, y, angle, dir and hit are the lock of the attack in progress; clock is seconds since birth or the last burrow;
+  // burrowDue is set when a pause starts and decides whether that pause ends in a burrow.
+  e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false, clock: 0, burrowDue: false };
   world.boss = e;
   world.bossSpawned = true;
   world.bossBornAt = world.time; // the Boss Rush fight timer starts here (results.js)
@@ -49,6 +52,7 @@ export function updateBoss(world, dt) {
     world.events.push({ type: 'bossPhase', phase });
   }
 
+  ai.clock += dt;
   ai.t -= dt;
   if (ai.stage === 'sweep') hitCheck(world, ai);
   while (ai.t <= 0) nextStage(world, b, ai);
@@ -63,10 +67,21 @@ function nextStage(world, b, ai) {
     ai.stage = stage;
     ai.dur = scale(seconds);
     ai.t += ai.dur; // the overshoot of the last step carries over, so the timing does not drift
+    // A pause decides here whether the next thing she does is a burrow (checked at the pause's start, used at its end).
+    if (stage === 'pause') ai.burrowDue = ai.clock >= A.burrow.every && Math.hypot(p.x - b.x, p.y - b.y) > A.burrow.range;
     return ai.dur;
   };
   switch (ai.stage) {
     case 'pause': {
+      if (ai.burrowDue) {
+        // The burrow takes the place of the next attack; the cycle index does not move.
+        ai.burrowDue = false;
+        ai.clock = 0;
+        b.buried = true;
+        world.events.push({ type: 'bossBurrow', x: b.x, y: b.y });
+        start('burrowSink', A.burrow.sink);
+        break;
+      }
       const cycle = A.cycles[ai.phase - 1];
       ai.attack = cycle[ai.n % cycle.length];
       ai.n++;
@@ -110,6 +125,22 @@ function nextStage(world, b, ai) {
       break;
     case 'slamRing':
       start('pause', A.pause);
+      break;
+    case 'burrowSink':
+      // The disc goes where the hero stands now; it stays there, whatever the hero does next.
+      ai.x = p.x;
+      ai.y = p.y;
+      world.effects.push({ type: 'slamWarn', x: ai.x, y: ai.y, r: A.burrow.r, t: 0, life: start('burrowWarn', A.burrow.warn) });
+      break;
+    case 'burrowWarn':
+      // Same rule as the slam: only a hero still inside the disc takes the blow, and only when it ends.
+      if (Math.hypot(p.x - ai.x, p.y - ai.y) < A.burrow.r + p.radius) damagePlayer(world, A.burrow.damage);
+      b.x = ai.x;
+      b.y = ai.y;
+      b.buried = false;
+      b.contactCd = CONTACT_COOLDOWN; // she comes up on the hero's spot: no contact hit on that step
+      world.events.push({ type: 'bossEmerge', x: b.x, y: b.y });
+      world.effects.push({ type: 'slamRing', x: ai.x, y: ai.y, rMax: A.slam.rMax, width: A.slam.width, t: 0, life: start('slamRing', A.slam.time) });
       break;
   }
 }

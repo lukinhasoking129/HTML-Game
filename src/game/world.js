@@ -69,7 +69,7 @@ export function stepWorld(world, dt, move, { ignoreLevelUp = false } = {}) {
   }
   if (!world.bossSpawned && world.time >= BOSS.at) spawnBoss(world);
   world.grid.clear();
-  for (const e of world.enemies.items) world.grid.insert(e);
+  for (const e of world.enemies.items) if (!e.buried) world.grid.insert(e); // buried foes are not in the grid, so grid hits skip them
   updateEnemies(world, dt);
   if (world.boss) updateBoss(world, dt);
   updateShots(world, dt);

@@ -2,7 +2,7 @@
 // height is the drawn height in world units; radius is her hit size (the body around the eye, not the tentacles).
 // attacks: seconds and world units. Phases 2 and 3 divide every time by speedUp.
 export const BOSS = {
-  at: 480, hp: 1700, speed: 40, damage: 25, radius: 65, height: 224, victoryDelay: 1.5,
+  at: 480, hp: 1700, speed: 90, damage: 25, radius: 65, height: 224, victoryDelay: 1.5,
   attacks: {
     pause: 1.2, // between attacks; she walks only during it
     eye: { x: 8, y: -14 }, // sweep origin, relative to her centre; x mirrors with facing
@@ -17,5 +17,7 @@ export const BOSS = {
     brood: { prep: 0.4, count: 12, gap: 50, birthCd: 0.5 }, // crawlers on a ring: her radius + gap; no hit for birthCd after spawn
     // The warning disc (r) is the area that hurts, and the blow lands when it ends. The ring (rMax) is only visual.
     slam: { warn: 1.1, time: 0.35, r: 100, rMax: 130, width: 28, damage: 25 },
+    // She sinks (buried: no hits, no contact), then the disc lands on the hero's spot; range and every are the trigger.
+    burrow: { range: 600, every: 6, sink: 0.5, warn: 1.1, r: 100, damage: 25 },
   },
 };

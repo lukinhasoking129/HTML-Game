@@ -1,8 +1,11 @@
-// The Matriarch: spawn above the hero and her walk. Her attacks are added here in T2.
+// The Matriarch: spawn, her walk and her attacks (sweep, brood, slam). Their values live in BOSS.attacks.
 import { visibleRect } from '../core/camera.js';
 import { BOSS } from '../data/boss.js';
 import { SPAWN_MARGIN } from '../data/waves.js';
 import { spawnEnemy } from './enemies.js';
+import { damagePlayer } from './player.js';
+
+const A = BOSS.attacks;
 
 // Spawns her once, above the hero and out of view. Returns null when the pool is full, so the caller retries.
 export function spawnBoss(world) {
@@ -13,24 +16,123 @@ export function spawnBoss(world) {
   e.hp = BOSS.hp; // no hpScale: her hp is fixed
   e.maxHp = BOSS.hp;
   e.boss = true;
+  // ai: phase; n = attacks started (picks the cycle slot); stage with its time left t and length dur;
+  // x, y, angle, dir and hit are the lock of the attack in progress.
+  e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false };
   world.boss = e;
   world.bossSpawned = true;
   world.events.push({ type: 'bossIntro' });
   return e;
 }
 
-// Walks straight at the hero at BOSS.speed. She is never moved back, however far the hero goes.
+// Walks straight at the hero at BOSS.speed, only in the pause. She is never moved back, however far the hero goes.
+// Attacks hold her still from the warning to the end, so the warning points at where the blow lands.
 export function updateBoss(world, dt) {
   const b = world.boss;
   const p = world.player;
+  const ai = b.ai;
   const dx = p.x - b.x;
   const dy = p.y - b.y;
   const dist = Math.hypot(dx, dy);
   if (dx !== 0) b.facing = dx > 0 ? 1 : -1;
-  if (dist > 1e-6) {
+  if (ai.stage === 'pause' && dist > 1e-6) {
     const step = Math.min(dist, BOSS.speed * dt);
     b.x += (dx / dist) * step;
     b.y += (dy / dist) * step;
   }
   b.flash = Math.max(0, b.flash - dt);
+
+  const phase = 1 + A.phaseAt.filter((f) => b.hp <= b.maxHp * f).length;
+  if (phase > ai.phase) {
+    ai.phase = phase;
+    world.events.push({ type: 'bossPhase', phase });
+  }
+
+  ai.t -= dt;
+  if (ai.stage === 'sweep' || ai.stage === 'slamRing') hitCheck(world, ai);
+  while (ai.t <= 0) nextStage(world, b, ai);
+}
+
+// Ends the stage in progress and starts the next one: pause, then the attack's stages, then pause again.
+function nextStage(world, b, ai) {
+  const p = world.player;
+  const scale = (s) => (ai.phase > 1 ? s / A.speedUp : s);
+  // Starts a stage and returns its length, which is also the effect's life.
+  const start = (stage, seconds) => {
+    ai.stage = stage;
+    ai.dur = scale(seconds);
+    ai.t += ai.dur; // the overshoot of the last step carries over, so the timing does not drift
+    return ai.dur;
+  };
+  switch (ai.stage) {
+    case 'pause': {
+      const cycle = A.cycles[ai.phase - 1];
+      ai.attack = cycle[ai.n % cycle.length];
+      ai.n++;
+      ai.hit = false;
+      world.events.push({ type: 'bossAttack', attack: ai.attack, x: b.x, y: b.y });
+      if (ai.attack === 'sweep') {
+        ai.x = b.x + A.eye.x * b.facing;
+        ai.y = b.y + A.eye.y;
+        ai.angle = Math.atan2(p.y - ai.y, p.x - ai.x);
+        ai.dir = world.rng.pick([-1, 1]);
+        world.effects.push({ type: 'sweepWarn', x: ai.x, y: ai.y, angle: ai.angle, len: A.sweep.len, t: 0, life: start('sweepWarn', A.sweep.warn) });
+      } else if (ai.attack === 'brood') {
+        start('broodPrep', A.brood.prep);
+      } else {
+        ai.x = p.x;
+        ai.y = p.y;
+        world.effects.push({ type: 'slamWarn', x: ai.x, y: ai.y, r: A.slam.r, t: 0, life: start('slamWarn', A.slam.warn) });
+      }
+      break;
+    }
+    case 'sweepWarn':
+      world.effects.push({ type: 'sweep', x: ai.x, y: ai.y, angle0: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweep', A.sweep.time) });
+      break;
+    case 'sweep':
+      start('pause', A.pause);
+      break;
+    case 'broodPrep': {
+      const ring = BOSS.radius + A.brood.gap;
+      for (let i = 0; i < A.brood.count; i++) {
+        const a = (2 * Math.PI * i) / A.brood.count;
+        spawnEnemy(world, 'crawler', b.x + Math.cos(a) * ring, b.y + Math.sin(a) * ring);
+      }
+      start('pause', A.pause);
+      break;
+    }
+    case 'slamWarn':
+      world.effects.push({ type: 'slamRing', x: ai.x, y: ai.y, rMax: A.slam.rMax, width: A.slam.width, t: 0, life: start('slamRing', A.slam.time) });
+      break;
+    case 'slamRing':
+      start('pause', A.pause);
+      break;
+  }
+}
+
+// Sweep and slam hit the hero at most once each. The check runs at the current point of the blow.
+function hitCheck(world, ai) {
+  if (ai.hit) return;
+  const p = world.player;
+  const f = Math.min(1, Math.max(0, (ai.dur - ai.t) / ai.dur));
+  if (ai.stage === 'sweep') {
+    const ang = ai.angle + ai.dir * A.sweep.turn * f;
+    const tipX = ai.x + A.sweep.len * Math.cos(ang);
+    const tipY = ai.y + A.sweep.len * Math.sin(ang);
+    if (distToSegment(p.x, p.y, ai.x, ai.y, tipX, tipY) > A.sweep.reach + p.radius) return;
+    ai.hit = true;
+    damagePlayer(world, A.sweep.damage);
+  } else {
+    const r = A.slam.rMax * f;
+    if (Math.abs(Math.hypot(p.x - ai.x, p.y - ai.y) - r) > A.slam.reach + p.radius) return;
+    ai.hit = true;
+    damagePlayer(world, A.slam.damage);
+  }
+}
+
+function distToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(ax + t * dx - px, ay + t * dy - py);
 }

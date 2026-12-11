@@ -1,33 +1,74 @@
-// Game over and victory screen: the run's numbers, then Retry (focused) or Title.
+// Game over and victory screen: the run's numbers, the Ichor it banked, damage per weapon, then Retry (focused) or Title.
 import { make, button, formatTime } from './dom.js';
+import { WEAPONS } from '../data/weapons.js';
 
 let layer = null;
 
-function row(label, value) {
+// Which record each row can beat (the Fight row is the Boss Rush fight time).
+const RECORD_OF = { Time: 'bestTime', Kills: 'bestKills', Fight: 'bestFight' };
+
+function row(label, value, record = false) {
   const r = make('div', 'ag-row');
-  r.append(make('span', null, label), make('span', null, value));
+  const name = make('span', null, label);
+  if (record) name.append(make('span', 'ag-record', 'New record!'));
+  r.append(name, make('span', null, value));
   return r;
 }
 
+// Weapons that hit something, biggest damage first, with their share of the total.
+function damageBox(damage) {
+  const entries = Object.entries(damage ?? {}).filter(([, dealt]) => dealt > 0).sort((a, b) => b[1] - a[1]);
+  if (entries.length === 0) return null;
+  const total = entries.reduce((sum, [, dealt]) => sum + dealt, 0);
+  const box = make('div', 'ag-damage');
+  box.append(make('div', 'ag-dmg-title', 'Damage'));
+  for (const [id, dealt] of entries) {
+    const icon = make('img', 'ag-dmg-icon');
+    icon.src = `assets/icons/${id}.svg`;
+    icon.alt = '';
+    const line = make('div', 'ag-dmg-row');
+    line.append(
+      icon,
+      make('span', null, WEAPONS[id]?.name ?? id),
+      make('span', 'ag-dmg-num', Math.round(dealt).toLocaleString('en-US')),
+      make('span', 'ag-dmg-pct', `${Math.round((dealt / total) * 100)}%`),
+    );
+    box.append(line);
+  }
+  return box;
+}
+
 // stats.extra: [label, value] pairs after Kills (Boss Rush adds its mode and fight time here).
-export function mount(root, { stats, onRetry, onTitle, victory = false }) {
+// stats.ichorGained (Ichor banked this run) and stats.damage (weaponId → damage) come from bankRun and world.stats.
+// newRecords: the keys bankRun reports as new ('bestTime', 'bestKills', 'bestFight', 'won').
+export function mount(root, { stats, onRetry, onTitle, victory = false, newRecords = [] }) {
   unmount();
   const retry = button('ag-btn', 'Retry', onRetry);
+  const beats = (label) => newRecords.includes(RECORD_OF[label]);
+
+  const panel = make('div', 'ag-panel');
+  const standard = [
+    ['Time', formatTime(stats.time)],
+    ['Level', String(stats.level)],
+    ['Kills', String(stats.kills)],
+    ...(stats.extra ?? []),
+  ];
+  panel.append(...standard.map(([label, value]) => row(label, value, beats(label))));
+  if (stats.ichorGained !== undefined) panel.append(row('Ichor', `+${stats.ichorGained}`));
+
   layer = make('div', 'ag-layer');
   layer.append(
     victory
       ? make('h1', 'ag-h1 ag-win', 'The Abyss Blinks')
       : make('h1', 'ag-h1 ag-lose', 'Consumed'),
-    make('div', 'ag-panel'),
-    make('div', 'ag-stack'),
   );
-  layer.children[1].append(
-    row('Time', formatTime(stats.time)),
-    row('Level', String(stats.level)),
-    row('Kills', String(stats.kills)),
-    ...(stats.extra ?? []).map(([label, value]) => row(label, value)),
-  );
-  layer.lastChild.append(retry, button('ag-btn', 'Title', onTitle));
+  if (newRecords.includes('won')) layer.append(make('p', 'ag-first-win', 'First victory!'));
+  layer.append(panel);
+  const damage = damageBox(stats.damage);
+  if (damage) layer.append(damage);
+  const stack = make('div', 'ag-stack');
+  stack.append(retry, button('ag-btn', 'Title', onTitle));
+  layer.append(stack);
   root.append(layer);
   retry.focus();
 }

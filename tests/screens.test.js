@@ -1,0 +1,428 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+// Minimal DOM stand-in for the screens: createElement, append, remove, focus, listeners, attributes and textContent.
+class FakeEl {
+  constructor(tag) {
+    this.tagName = tag;
+    this.children = [];
+    this.className = '';
+    this.parent = null;
+    this.focused = false;
+    this.listeners = {};
+    this.attrs = {};
+    this._text = '';
+  }
+  get textContent() {
+    return this._text;
+  }
+  set textContent(v) {
+    this._text = String(v);
+  }
+  get lastChild() {
+    return this.children[this.children.length - 1] ?? null;
+  }
+  append(...nodes) {
+    for (const n of nodes) {
+      n.parent = this;
+      this.children.push(n);
+    }
+  }
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+    this.parent = null;
+  }
+  focus() {
+    this.focused = true;
+  }
+  addEventListener(type, fn) {
+    (this.listeners[type] ??= []).push(fn);
+  }
+  setAttribute(name, value) {
+    this.attrs[name] = String(value);
+  }
+  matches() {
+    return false;
+  }
+  click() {
+    for (const fn of this.listeners.click ?? []) fn({});
+  }
+}
+
+// Document-level keydown listeners (Esc handling in upgrades and credits).
+const docListeners = {};
+globalThis.document = {
+  createElement: (tag) => new FakeEl(tag),
+  addEventListener: (type, fn) => (docListeners[type] ??= []).push(fn),
+  removeEventListener: (type, fn) => {
+    docListeners[type] = (docListeners[type] ?? []).filter((f) => f !== fn);
+  },
+};
+const pressEsc = () => {
+  for (const fn of [...(docListeners.keydown ?? [])]) fn({ code: 'Escape', preventDefault() {}, stopPropagation() {} });
+};
+const keydownCount = () => (docListeners.keydown ?? []).length;
+
+// The real shop table (src/data/shop.js), the same one upgrades.js imports.
+const { SHOP, SHOP_ORDER } = await import('../src/data/shop.js');
+const upgrades = await import('../src/ui/upgrades.js');
+const credits = await import('../src/ui/credits.js');
+const howto = await import('../src/ui/howto.js');
+const gameover = await import('../src/ui/gameover.js');
+const title = await import('../src/ui/title.js');
+
+function classes(el) {
+  return el.className.split(' ').filter(Boolean);
+}
+
+// Every element below `el` (depth first, including el) that satisfies pred.
+function findAll(el, pred, out = []) {
+  if (pred(el)) out.push(el);
+  for (const c of el.children) findAll(c, pred, out);
+  return out;
+}
+
+function find(el, pred) {
+  return findAll(el, pred)[0] ?? null;
+}
+
+function hasClass(name) {
+  return (el) => classes(el).includes(name);
+}
+
+// All text under el, in order, joined by spaces.
+function textOf(el) {
+  return [el._text, ...el.children.map(textOf)].filter(Boolean).join(' ');
+}
+
+function buttons(root) {
+  return findAll(root, (el) => el.tagName === 'button');
+}
+
+beforeEach(() => {
+  upgrades.unmount();
+  credits.unmount();
+  howto.unmount();
+  gameover.unmount();
+  title.unmount();
+  for (const k of Object.keys(docListeners)) docListeners[k] = [];
+});
+
+// ---------- Upgrades ----------
+
+function shopSave(over = {}) {
+  return {
+    ichor: 100,
+    shop: { vitality: 0, swiftness: 0, power: 0, magnetism: 0, recovery: 0, secondChance: 0 },
+    ...over,
+  };
+}
+
+function mountUpgrades(save, extra = {}) {
+  const root = new FakeEl('div');
+  const calls = { buy: [], refund: 0, back: 0 };
+  upgrades.mount(root, {
+    save,
+    onBuy: (id) => calls.buy.push(id),
+    onRefund: () => (calls.refund += 1),
+    onBack: () => (calls.back += 1),
+    ...extra,
+  });
+  return { root, calls };
+}
+
+// Buy button of the row named `name`.
+function buyFor(root, name) {
+  const row = findAll(root, hasClass('ag-shop-row')).find((r) => textOf(r).startsWith(name));
+  return row.children[1];
+}
+
+test('upgrades: six rows in shop order, each with its effect text', () => {
+  const { root } = mountUpgrades(shopSave());
+  const rows = findAll(root, hasClass('ag-shop-row'));
+  assert.equal(rows.length, SHOP_ORDER.length);
+  rows.forEach((r, i) => {
+    assert.ok(textOf(r).startsWith(SHOP[SHOP_ORDER[i]].name));
+    assert.ok(textOf(r).includes(SHOP[SHOP_ORDER[i]].blurb));
+  });
+});
+
+test('upgrades: level pips show the level and the aria-label says it', () => {
+  const { root } = mountUpgrades(shopSave({ shop: { ...shopSave().shop, vitality: 2 } }));
+  const pips = find(root, hasClass('ag-pips'));
+  assert.equal(pips._text, '●●○○○');
+  assert.equal(pips.attrs['aria-label'], 'Level 2 of 5');
+});
+
+test('upgrades: Buy shows the next level price and is on when Ichor covers it', () => {
+  const { root } = mountUpgrades(shopSave({ ichor: 100 }));
+  assert.equal(buyFor(root, 'Vitality')._text, 'Buy · 50');
+  assert.equal(buyFor(root, 'Swiftness').disabled, false); // 60 <= 100
+  assert.equal(buyFor(root, 'Power').disabled, false); // 80 <= 100
+  assert.equal(buyFor(root, 'Second Chance').disabled, true); // 500 > 100
+});
+
+test('upgrades: Buy is off when Ichor is short, on when it is exactly enough', () => {
+  const { root } = mountUpgrades(shopSave({ ichor: 45 }));
+  assert.equal(buyFor(root, 'Magnetism').disabled, false); // 40 <= 45
+  assert.equal(buyFor(root, 'Vitality').disabled, true); // 50 > 45
+});
+
+test('upgrades: a maxed upgrade says Max and is off', () => {
+  const { root } = mountUpgrades(shopSave({ ichor: 9999, shop: { ...shopSave().shop, secondChance: 1 } }));
+  const b = buyFor(root, 'Second Chance');
+  assert.equal(b._text, 'Max');
+  assert.equal(b.disabled, true);
+});
+
+test('upgrades: the price of the next level grows with the level (cost × level)', () => {
+  const { root } = mountUpgrades(shopSave({ ichor: 999, shop: { ...shopSave().shop, vitality: 2 } }));
+  assert.equal(buyFor(root, 'Vitality')._text, 'Buy · 150'); // 50 × 3
+});
+
+test('upgrades: a Buy click sends that upgrade id', () => {
+  const { root, calls } = mountUpgrades(shopSave());
+  buyFor(root, 'Power').click();
+  assert.deepEqual(calls.buy, ['power']);
+});
+
+test('upgrades: Ichor line shows the amount', () => {
+  const { root } = mountUpgrades(shopSave({ ichor: 1234 }));
+  assert.ok(textOf(root).includes('Ichor: 1234'));
+});
+
+test('upgrades: focus goes to focusId, or to the first Buy that works', () => {
+  const a = mountUpgrades(shopSave(), { focusId: 'power' });
+  assert.equal(buyFor(a.root, 'Power').focused, true);
+  upgrades.unmount();
+  const b = mountUpgrades(shopSave({ ichor: 10 }));
+  // Nothing affordable at 10 Ichor, so Refund is off and Back gets the focus.
+  const back = find(b.root, (el) => el.tagName === 'button' && el._text === 'Back');
+  assert.equal(back.focused, true);
+});
+
+test('upgrades: Refund all is off when nothing was spent', () => {
+  const { root } = mountUpgrades(shopSave());
+  const refund = find(root, (el) => el._text === 'Refund all');
+  assert.equal(refund.disabled, true);
+});
+
+test('upgrades: Refund all needs a second tap, which shows the total', () => {
+  // vitality level 2 costs 50 + 100 = 150; magnetism level 1 costs 40. Total spent: 190.
+  const save = shopSave({ shop: { ...shopSave().shop, vitality: 2, magnetism: 1 } });
+  const { root, calls } = mountUpgrades(save);
+  const refund = find(root, (el) => el._text === 'Refund all');
+  refund.click();
+  assert.equal(refund._text, 'Sure? Refund 190');
+  assert.equal(calls.refund, 0);
+  refund.click();
+  assert.equal(calls.refund, 1);
+});
+
+test('upgrades: Back and Esc both call onBack; unmount removes the Esc listener', () => {
+  const { root, calls } = mountUpgrades(shopSave());
+  find(root, (el) => el._text === 'Back').click();
+  assert.equal(calls.back, 1);
+  pressEsc();
+  assert.equal(calls.back, 2);
+  upgrades.unmount();
+  assert.equal(keydownCount(), 0);
+});
+
+// ---------- Credits ----------
+
+test('credits: the three lines and a link to the source in a new tab', () => {
+  const root = new FakeEl('div');
+  credits.mount(root, { onBack() {} });
+  const text = textOf(root);
+  assert.ok(text.includes('Made by lukinhasoking129'));
+  assert.ok(text.includes('Art: generated by a Python script from the hero design'));
+  assert.ok(text.includes('No libraries, no build step'));
+  const link = find(root, (el) => el.tagName === 'a');
+  assert.equal(link.href, 'https://github.com/lukinhasoking129/HTML-Game');
+  assert.equal(link.target, '_blank');
+  assert.equal(link.rel, 'noopener noreferrer');
+});
+
+test('credits: Back has focus, and Back or Esc call onBack', () => {
+  const root = new FakeEl('div');
+  let back = 0;
+  credits.mount(root, { onBack: () => (back += 1) });
+  const b = find(root, (el) => el._text === 'Back');
+  assert.equal(b.focused, true);
+  b.click();
+  pressEsc();
+  assert.equal(back, 2);
+  credits.unmount();
+  assert.equal(keydownCount(), 0);
+});
+
+// ---------- How to play ----------
+
+function howtoLines(root) {
+  return findAll(root, hasClass('ag-howto-line')).map((el) => el._text);
+}
+
+test('howto: the move line changes with the device', () => {
+  const cases = [
+    ['keyboard', 'WASD / Arrows to move.'],
+    ['gamepad', 'Left stick to move.'],
+    ['touch', 'Touch and drag to move.'],
+  ];
+  for (const [device, line] of cases) {
+    const root = new FakeEl('div');
+    howto.mount(root, { device, onDone() {} });
+    assert.equal(howtoLines(root)[0], line);
+    assert.equal(howtoLines(root).length, 3);
+    howto.unmount();
+  }
+});
+
+test('howto: an unknown device falls back to the keyboard line', () => {
+  const root = new FakeEl('div');
+  howto.mount(root, { device: 'joystick-of-the-future', onDone() {} });
+  assert.equal(howtoLines(root)[0], 'WASD / Arrows to move.');
+});
+
+test('howto: Got it has focus and starts the run', () => {
+  const root = new FakeEl('div');
+  let done = 0;
+  howto.mount(root, { device: 'keyboard', onDone: () => (done += 1) });
+  const got = find(root, (el) => el._text === 'Got it');
+  assert.equal(got.focused, true);
+  got.click();
+  assert.equal(done, 1);
+});
+
+// ---------- Game over ----------
+
+const STATS = { time: 83.4, level: 7, kills: 412 };
+
+function gameoverRows(root) {
+  return findAll(root, hasClass('ag-row')).map((r) => [r.children[0], r.children[1]]);
+}
+
+test('gameover: Ichor row appears only when ichorGained is given', () => {
+  const with_ = new FakeEl('div');
+  gameover.mount(with_, { stats: { ...STATS, ichorGained: 12 }, onRetry() {}, onTitle() {} });
+  const lastRow = gameoverRows(with_).at(-1);
+  assert.equal(lastRow[0]._text, 'Ichor');
+  assert.equal(lastRow[1]._text, '+12');
+
+  const without = new FakeEl('div');
+  gameover.mount(without, { stats: STATS, onRetry() {}, onTitle() {} });
+  assert.equal(gameoverRows(without).length, 3);
+});
+
+test('gameover: damage table is sorted, shows icon, name, total and share', () => {
+  const root = new FakeEl('div');
+  gameover.mount(root, {
+    stats: { ...STATS, damage: { gazeBeam: 100, clawSwipe: 300, boneOrbit: 0 } },
+    onRetry() {},
+    onTitle() {},
+  });
+  const lines = findAll(root, hasClass('ag-dmg-row'));
+  assert.equal(lines.length, 2); // boneOrbit did 0, so it is left out
+  const [first, second] = lines;
+  assert.equal(first.children[0].src, 'assets/icons/clawSwipe.svg');
+  assert.equal(first.children[1]._text, 'Claw Swipe');
+  assert.equal(first.children[2]._text, '300');
+  assert.equal(first.children[3]._text, '75%');
+  assert.equal(second.children[1]._text, 'Gaze Beam');
+  assert.equal(second.children[3]._text, '25%');
+});
+
+test('gameover: no damage data (or all zero) means no damage table', () => {
+  const a = new FakeEl('div');
+  gameover.mount(a, { stats: STATS, onRetry() {}, onTitle() {} });
+  assert.equal(find(a, hasClass('ag-damage')), null);
+  const b = new FakeEl('div');
+  gameover.mount(b, { stats: { ...STATS, damage: { clawSwipe: 0 } }, onRetry() {}, onTitle() {} });
+  assert.equal(find(b, hasClass('ag-damage')), null);
+});
+
+test('gameover: New record badge goes on the row that beat its record', () => {
+  const root = new FakeEl('div');
+  gameover.mount(root, {
+    stats: { ...STATS, extra: [['Mode', 'Boss Rush'], ['Fight', '1:12']] },
+    onRetry() {},
+    onTitle() {},
+    newRecords: ['bestTime', 'bestFight'],
+  });
+  const badges = findAll(root, hasClass('ag-record'));
+  assert.equal(badges.length, 2);
+  const labels = findAll(root, hasClass('ag-row')).filter((r) => find(r.children[0], hasClass('ag-record')))
+    .map((r) => r.children[0]._text.split(' ')[0]);
+  assert.deepEqual(labels, ['Time', 'Fight']);
+});
+
+test('gameover: "First victory!" appears only when newRecords has "won"', () => {
+  const yes = new FakeEl('div');
+  gameover.mount(yes, { stats: STATS, onRetry() {}, onTitle() {}, victory: true, newRecords: ['won'] });
+  assert.ok(find(yes, (el) => el._text === 'First victory!'));
+  const no = new FakeEl('div');
+  gameover.mount(no, { stats: STATS, onRetry() {}, onTitle() {}, victory: true });
+  assert.equal(find(no, (el) => el._text === 'First victory!'), null);
+});
+
+// ---------- Title ----------
+
+function titleButtons(root) {
+  return buttons(root).map((b) => b._text);
+}
+
+test('title: buttons in order Play, Boss Rush, Upgrades, Settings, Credits', () => {
+  const root = new FakeEl('div');
+  title.mount(root, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {} });
+  assert.deepEqual(titleButtons(root), ['Play', 'Boss Rush', 'Upgrades', 'Settings', 'Credits']);
+});
+
+test('title: each button calls its own callback', () => {
+  const root = new FakeEl('div');
+  const hit = [];
+  title.mount(root, {
+    onPlay: () => hit.push('play'),
+    onBossRush: () => hit.push('boss'),
+    onUpgrades: () => hit.push('upgrades'),
+    onSettings: () => hit.push('settings'),
+    onCredits: () => hit.push('credits'),
+  });
+  for (const b of buttons(root)) b.click();
+  assert.deepEqual(hit, ['play', 'boss', 'upgrades', 'settings', 'credits']);
+});
+
+test('title: best line is formatted and hidden when there is no record', () => {
+  const with_ = new FakeEl('div');
+  title.mount(with_, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, best: { time: 462, kills: 1234 } });
+  assert.ok(textOf(with_).includes('Best: 7:42 · 1,234 kills'));
+
+  const without = new FakeEl('div');
+  title.mount(without, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, best: null });
+  assert.ok(!textOf(without).includes('Best:'));
+});
+
+test('title: Boss Rush best line shows only when there is one', () => {
+  const with_ = new FakeEl('div');
+  title.mount(with_, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, bossRushBest: 72 });
+  assert.ok(textOf(with_).includes('Boss Rush best: 1:12'));
+
+  const without = new FakeEl('div');
+  title.mount(without, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, bossRushBest: null });
+  assert.ok(!textOf(without).includes('Boss Rush best'));
+});
+
+test('title: Ichor corner shows the amount when given', () => {
+  const root = new FakeEl('div');
+  title.mount(root, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, ichor: 1200 });
+  assert.ok(find(root, (el) => el._text === 'Ichor 1,200'));
+});
+
+test('title: Play has the focus, or Boss Rush with focusBossRush', () => {
+  const a = new FakeEl('div');
+  title.mount(a, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {} });
+  assert.equal(find(a, (el) => el._text === 'Play').focused, true);
+  title.unmount();
+  const b = new FakeEl('div');
+  title.mount(b, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, focusBossRush: true });
+  assert.equal(find(b, (el) => el._text === 'Boss Rush').focused, true);
+});

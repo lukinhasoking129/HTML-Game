@@ -1,8 +1,9 @@
 // Debug panel, shown only with ?debug=1: FPS, live counts and five cheat buttons. Mounted once; it stays up in every mode.
 import { xpToNext } from '../data/balance.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
-import { SPAWNABLE } from '../data/waves.js';
+import { SPAWNABLE, SPECIAL_WAVES } from '../data/waves.js';
 import { BOSS } from '../data/boss.js';
+import { ELITE } from '../data/enemies.js';
 import { addXp } from '../game/levelup.js';
 import { spawnEnemy } from '../game/enemies.js';
 import { make, button } from './dom.js';
@@ -36,7 +37,7 @@ export function mount(root) {
     els.seed,
     els.invincible,
     button('ag-debug-btn', '+1 min', act((w) => { w.time += 60; })),
-    button('ag-debug-btn', 'Boss', act((w) => { w.time = BOSS.at - 1; })),
+    button('ag-debug-btn', 'Boss', act(jumpToBoss)),
     button('ag-debug-btn', 'Level up', act((w) => { addXp(w, xpToNext(w.level) - w.xp); })),
     button('ag-debug-btn', 'Elite', act((w) => { spawnEnemy(w, w.rng.pick(SPAWNABLE), w.player.x + 200, w.player.y, { elite: true }); })),
     // Debug only: may go past the 4 weapon slots.
@@ -44,6 +45,15 @@ export function mount(root) {
   );
   root.append(panel);
   last = {};
+}
+
+// The Boss button: the clock jumps to 7:59 the way the Boss Rush start does, so the waves and the elite that fell before are skipped.
+export function jumpToBoss(w) {
+  const t = BOSS.at - 1;
+  w.time = t;
+  const first = SPECIAL_WAVES.findIndex((wave) => wave.at >= t);
+  w.waveIndex = first < 0 ? SPECIAL_WAVES.length : first;
+  w.nextEliteAt = (Math.floor(t / ELITE.every) + 1) * ELITE.every;
 }
 
 export function unmount() {

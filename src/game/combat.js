@@ -10,7 +10,10 @@ import { rollDrops, spawnItem } from './items.js';
 // kx/ky is the raw push; the enemy's knockbackResist scales it here.
 export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   if (enemy.hp <= 0) return 0; // already dead, still listed in the grid until the next step
-  const dealt = Math.min(amount, enemy.hp);
+  // The hero's death in this same step beats hers: the Matriarch keeps 1 hp.
+  const floor = enemy.boss && world.state === 'dead' ? 1 : 0;
+  const dealt = Math.min(amount, enemy.hp - floor);
+  if (dealt <= 0) return 0;
   enemy.hp -= dealt;
   enemy.flash = 0.08;
   const k = 1 - ENEMIES[enemy.type].knockbackResist;
@@ -34,11 +37,15 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   return dealt;
 }
 
-// The Matriarch dies: no drops, and everything left dies with her without gems or kills.
+const BOSS_FX = new Set(['sweepWarn', 'sweep', 'slamWarn', 'slamRing']);
+
+// The Matriarch dies: no drops, her attack effects stop, and everything left dies with her without gems or kills.
 function killBoss(world, boss) {
   world.events.push({ type: 'bossDeath', x: boss.x, y: boss.y });
   world.boss = null;
+  world.bossDiedAt = world.time; // the Boss Rush fight timer ends here
   world.victoryT = BOSS.victoryDelay;
+  for (let i = world.effects.length - 1; i >= 0; i--) if (BOSS_FX.has(world.effects[i].type)) world.effects.splice(i, 1);
   for (const e of world.enemies.items.slice()) {
     e.hp = 0; // a weapon still holding this enemy gets 0 back from applyDamage
     world.enemies.release(e);

@@ -14,7 +14,8 @@ export const BOSS = {
       ['sweep', 'brood', 'slam', 'slam', 'sweep'],
     ],
     sweep: { warn: 1, time: 1.2, len: 700, width: 34, turn: Math.PI / 2, damage: 20, reach: 17 },
-    brood: { prep: 0.4, count: 12, gap: 50 }, // crawlers on a ring: her radius + gap
-    slam: { warn: 0.8, time: 0.6, r: 130, rMax: 300, width: 28, damage: 25, reach: 14 },
+    brood: { prep: 0.4, count: 12, gap: 50, birthCd: 0.5 }, // crawlers on a ring: her radius + gap; no hit for birthCd after spawn
+    // The warning disc (r) is the area that hurts, and the blow lands when it ends. The ring (rMax) is only visual.
+    slam: { warn: 1.1, time: 0.35, r: 100, rMax: 130, width: 28, damage: 25 },
   },
 };

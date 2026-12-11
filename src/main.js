@@ -144,8 +144,9 @@ function show(next) {
   if (next === 'gameover') {
     // Boss Rush: the fight runs from the Matriarch's birth (or from 7:30 if she never came) to the end.
     const fightStart = bossBornAt ?? world.bossRushStart;
+    const fightEnd = world.bossDiedAt ?? world.time; // the same end the simulator uses
     const extra = runBossRush
-      ? [['Mode', 'Boss Rush'], ['Fight', formatTime(world.time - fightStart)]]
+      ? [['Mode', 'Boss Rush'], ['Fight', formatTime(fightEnd - fightStart)]]
       : [];
     gameover.mount(ui, {
       stats: { time: world.time, level: world.level, kills: world.stats.kills, extra },

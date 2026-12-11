@@ -11,7 +11,7 @@ const A = BOSS.attacks;
 export function spawnBoss(world) {
   const p = world.player;
   const rect = visibleRect({ x: p.x, y: p.y }, world.view.w, world.view.h, world.view.zoom);
-  const e = spawnEnemy(world, 'matriarch', p.x, rect.y0 - SPAWN_MARGIN);
+  const e = spawnEnemy(world, 'matriarch', p.x, rect.y0 - SPAWN_MARGIN - BOSS.height / 2); // whole sprite above the view
   if (e === null) return null;
   e.hp = BOSS.hp; // no hpScale: her hp is fixed
   e.maxHp = BOSS.hp;
@@ -49,7 +49,7 @@ export function updateBoss(world, dt) {
   }
 
   ai.t -= dt;
-  if (ai.stage === 'sweep' || ai.stage === 'slamRing') hitCheck(world, ai);
+  if (ai.stage === 'sweep') hitCheck(world, ai);
   while (ai.t <= 0) nextStage(world, b, ai);
 }
 
@@ -76,7 +76,7 @@ function nextStage(world, b, ai) {
         ai.y = b.y + A.eye.y;
         ai.angle = Math.atan2(p.y - ai.y, p.x - ai.x);
         ai.dir = world.rng.pick([-1, 1]);
-        world.effects.push({ type: 'sweepWarn', x: ai.x, y: ai.y, angle: ai.angle, len: A.sweep.len, t: 0, life: start('sweepWarn', A.sweep.warn) });
+        world.effects.push({ type: 'sweepWarn', x: ai.x, y: ai.y, angle: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweepWarn', A.sweep.warn) });
       } else if (ai.attack === 'brood') {
         start('broodPrep', A.brood.prep);
       } else {
@@ -96,12 +96,15 @@ function nextStage(world, b, ai) {
       const ring = BOSS.radius + A.brood.gap;
       for (let i = 0; i < A.brood.count; i++) {
         const a = (2 * Math.PI * i) / A.brood.count;
-        spawnEnemy(world, 'crawler', b.x + Math.cos(a) * ring, b.y + Math.sin(a) * ring);
+        const c = spawnEnemy(world, 'crawler', b.x + Math.cos(a) * ring, b.y + Math.sin(a) * ring);
+        if (c) c.contactCd = A.brood.birthCd;
       }
       start('pause', A.pause);
       break;
     }
     case 'slamWarn':
+      // The blow lands when the warning ends: only a hero still inside the warned disc takes it.
+      if (Math.hypot(p.x - ai.x, p.y - ai.y) < A.slam.r + p.radius) damagePlayer(world, A.slam.damage);
       world.effects.push({ type: 'slamRing', x: ai.x, y: ai.y, rMax: A.slam.rMax, width: A.slam.width, t: 0, life: start('slamRing', A.slam.time) });
       break;
     case 'slamRing':
@@ -110,24 +113,17 @@ function nextStage(world, b, ai) {
   }
 }
 
-// Sweep and slam hit the hero at most once each. The check runs at the current point of the blow.
+// The sweep hits the hero at most once, where the beam is at the current point of the turn.
 function hitCheck(world, ai) {
   if (ai.hit) return;
   const p = world.player;
   const f = Math.min(1, Math.max(0, (ai.dur - ai.t) / ai.dur));
-  if (ai.stage === 'sweep') {
-    const ang = ai.angle + ai.dir * A.sweep.turn * f;
-    const tipX = ai.x + A.sweep.len * Math.cos(ang);
-    const tipY = ai.y + A.sweep.len * Math.sin(ang);
-    if (distToSegment(p.x, p.y, ai.x, ai.y, tipX, tipY) > A.sweep.reach + p.radius) return;
-    ai.hit = true;
-    damagePlayer(world, A.sweep.damage);
-  } else {
-    const r = A.slam.rMax * f;
-    if (Math.abs(Math.hypot(p.x - ai.x, p.y - ai.y) - r) > A.slam.reach + p.radius) return;
-    ai.hit = true;
-    damagePlayer(world, A.slam.damage);
-  }
+  const ang = ai.angle + ai.dir * A.sweep.turn * f;
+  const tipX = ai.x + A.sweep.len * Math.cos(ang);
+  const tipY = ai.y + A.sweep.len * Math.sin(ang);
+  if (distToSegment(p.x, p.y, ai.x, ai.y, tipX, tipY) > A.sweep.reach + p.radius) return;
+  ai.hit = true;
+  damagePlayer(world, A.sweep.damage);
 }
 
 function distToSegment(px, py, ax, ay, bx, by) {

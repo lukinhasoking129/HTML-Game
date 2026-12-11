@@ -183,11 +183,9 @@ export function runBossRush({ seed, bot, mortal = false, dt = 1 / 60, limit = 60
   const end = world.time + limit;
   let boss = null;
   let bossSpawnAt = null;
-  let deathAt = null;
 
   while (world.time <= end && world.state !== 'won' && world.state !== 'dead') {
     stepWorld(world, dt, move(world));
-    for (const ev of world.events) if (ev.type === 'bossDeath' && deathAt === null) deathAt = world.time;
     world.events.length = 0;
     if (boss === null && world.boss) {
       boss = world.boss;
@@ -199,7 +197,7 @@ export function runBossRush({ seed, bot, mortal = false, dt = 1 / 60, limit = 60
   const result = world.state === 'won' ? 'won' : world.state === 'dead' ? 'dead' : 'timeout';
   return {
     result,
-    fight: bossSpawnAt === null ? null : (deathAt ?? world.time) - bossSpawnAt,
+    fight: bossSpawnAt === null ? null : (world.bossDiedAt ?? world.time) - bossSpawnAt, // bossDiedAt: set in killBoss
     bossSpawnAt,
     hpLeft: boss?.hp ?? null,
     kills: world.stats.kills,

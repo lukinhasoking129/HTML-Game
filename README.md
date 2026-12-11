@@ -103,11 +103,11 @@ With the invincible `circle` bot, her health (1800) is tuned so the fight lasts 
 
 | Seed | Build | Fight |
 | --- | --- | --- |
-| 1 | Claw Swipe, Blood Nova, Gaze Beam; Sharp Bone, Hunger | 77.5 s |
-| 2 | Claw Swipe, Blood Nova, Bone Orbit; Quick Tendrils, Sharp Bone | 126.2 s |
-| 3 | Claw Swipe, Blood Nova, Gaze Beam; Abyssal Pull, Thick Hide | 83.6 s |
-| 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 98.5 s |
-| 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 72.5 s |
+| 1 | Claw Swipe, Blood Nova, Gaze Beam; Sharp Bone, Hunger | 79.6 s |
+| 2 | Claw Swipe, Blood Nova, Bone Orbit; Quick Tendrils, Sharp Bone | 147.8 s |
+| 3 | Claw Swipe, Blood Nova, Gaze Beam; Abyssal Pull, Thick Hide | 95.0 s |
+| 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 99.0 s |
+| 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 73.5 s |
 
 ## Debug switches
 

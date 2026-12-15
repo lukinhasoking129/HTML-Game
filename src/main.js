@@ -54,8 +54,8 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const ui = document.getElementById('ui');
 
-// Debug timing: frames and update+render milliseconds in the current 1 s window.
-const perf = { frames: 0, work: 0, since: performance.now(), fps: 0, ms: 0 };
+// Debug timing: frames and update/draw milliseconds in the current 1 s window.
+const perf = { frames: 0, updateWork: 0, drawWork: 0, since: performance.now(), fps: 0, ms: 0, update: 0, draw: 0 };
 
 let world = createWorld({
   seed: fixedSeed ?? 1,
@@ -274,10 +274,11 @@ function toTitle() {
 }
 
 // Stress: no spawner, the hero cannot die, and the pool is filled around the hero with Spitters and elites too.
+// Keeps MAX_ALIVE foes alive: called at the start and after every step, so kills do not empty the stress run.
 function stress(w) {
   w.spawning = false;
   w.invincible = true;
-  for (let i = 0; i < MAX_ALIVE; i++) {
+  for (let i = w.enemies.items.length; i < MAX_ALIVE; i++) {
     const a = w.rng.range(0, 2 * Math.PI);
     const d = w.rng.range(200, 900);
     const k = i % 10;
@@ -384,7 +385,8 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('blur', pauseIfRunning);
 
 spawnTitleCrowd(world);
-show('title');
+if (stressOn) startRun(); // a stress run measures the game, so it skips the menus
+else show('title');
 if (debugOn) debug.mount(ui);
 
 // Browsers block sound until a gesture, so the audio context is made on the first one.
@@ -449,6 +451,7 @@ startLoop({
     } else if (mode === 'run') {
       const k = tickTime(tf, dt);
       if (k > 0) stepWorld(world, dt * k, moveVector(keyboard.vector(), pad, joystick.vector()), { ignoreLevelUp: isSlow(tf) });
+      if (stressOn && k > 0) stress(world);
       updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
       if (world.victoryT > 0 && !victorySlow) {
         slowmo(tf, 1.5); // the Matriarch's death: slow-mo lasts the victory delay, then the victory screen
@@ -473,7 +476,7 @@ startLoop({
         }
       }
     }
-    perf.work += performance.now() - t0;
+    perf.updateWork += performance.now() - t0;
   },
   render(alpha) {
     const t0 = performance.now();
@@ -502,18 +505,21 @@ startLoop({
       pendingChestToast = null;
     }
     if (hudOn) hud.update(world);
-    perf.work += performance.now() - t0;
+    perf.drawWork += performance.now() - t0;
     perf.frames++;
 
     const now = performance.now();
     if (now - perf.since >= 1000) {
       perf.fps = Math.round((perf.frames * 1000) / (now - perf.since));
-      perf.ms = perf.work / perf.frames;
+      perf.update = perf.updateWork / perf.frames;
+      perf.draw = perf.drawWork / perf.frames;
+      perf.ms = perf.update + perf.draw;
       perf.frames = 0;
-      perf.work = 0;
+      perf.updateWork = 0;
+      perf.drawWork = 0;
       perf.since = now;
       fpsEl.textContent = `${perf.fps} FPS`;
-      if (debugOn) window.__debugStats = { fps: perf.fps, ms: perf.ms };
+      if (debugOn) window.__debugStats = { fps: perf.fps, ms: perf.ms, update: perf.update, draw: perf.draw };
     }
     if (debugOn) {
       debug.update({

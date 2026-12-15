@@ -1,17 +1,16 @@
 // Screenshot of a running game: starts headless Edge, plays about 200 s of game time through the
 // game's own modules with a four-weapon kit, and saves a PNG. Usage: node tools/screenshot.mjs <url> <out.png> [dpr]
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { sleep, connect, findPageTarget, killProcessTree } from './cdp.mjs';
 
 const PORT = 9334;
 const WIDTH = 1280;
 const HEIGHT = 720;
 const GLOBAL_TIMEOUT_MS = 60_000;
 const EDGE_DEFAULT = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Runs inside the page (serialized with toString): plays a run with the game's loop frozen,
 // then draws one frame by hand so the picture is exactly the chosen moment.
@@ -127,67 +126,10 @@ function startEdge(session, dpr) {
   session.edge.on('error', (err) => { session.spawnError = err; });
 }
 
-async function pageTarget(session) {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    if (session.spawnError) {
-      throw new Error(`could not start Edge (set EDGE_PATH if it is elsewhere): ${session.spawnError.message}`);
-    }
-    try {
-      const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-      const page = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-      if (page) return page.webSocketDebuggerUrl;
-    } catch {
-      // Edge is not listening yet
-    }
-    await sleep(200);
-  }
-  throw new Error(`no page target on port ${PORT} within 10 s`);
-}
-
-// Minimal CDP client: commands by id, and one-shot waits for events.
-function connect(wsUrl) {
-  const ws = new WebSocket(wsUrl);
-  const pending = new Map();
-  const waiters = new Map();
-  let nextId = 1;
-  ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.id !== undefined) {
-      const call = pending.get(msg.id);
-      if (!call) return;
-      pending.delete(msg.id);
-      if (msg.error) call.reject(new Error(`${call.method}: ${msg.error.message}`));
-      else call.resolve(msg.result);
-    } else if (msg.method && waiters.has(msg.method)) {
-      waiters.get(msg.method)();
-      waiters.delete(msg.method);
-    }
-  };
-  ws.onclose = () => {
-    for (const call of pending.values()) call.reject(new Error('DevTools socket closed'));
-    pending.clear();
-  };
-  const open = new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = () => reject(new Error('could not open the DevTools socket'));
-  });
-  return {
-    open,
-    send(method, params = {}) {
-      return new Promise((resolve, reject) => {
-        const id = nextId++;
-        pending.set(id, { resolve, reject, method });
-        ws.send(JSON.stringify({ id, method, params }));
-      });
-    },
-    once(event) {
-      return new Promise((resolve) => waiters.set(event, resolve));
-    },
-    close() {
-      ws.close();
-    },
-  };
+function pageTarget(session) {
+  return findPageTarget(PORT, 10_000, () => (session.spawnError
+    ? new Error(`could not start Edge (set EDGE_PATH if it is elsewhere): ${session.spawnError.message}`)
+    : null));
 }
 
 async function capture(url, outPath, session, dpr) {
@@ -221,13 +163,7 @@ async function capture(url, outPath, session, dpr) {
 
 function cleanup(session) {
   try { session.cdp?.close(); } catch { /* socket already gone */ }
-  if (session.edge?.pid) {
-    if (process.platform === 'win32') {
-      spawnSync('taskkill', ['/PID', String(session.edge.pid), '/T', '/F'], { stdio: 'ignore' });
-    } else {
-      session.edge.kill('SIGKILL');
-    }
-  }
+  if (session.edge?.pid) killProcessTree(session.edge.pid);
   try { fs.rmSync(session.userDataDir, { recursive: true, force: true }); } catch { /* Edge may still hold files */ }
 }
 

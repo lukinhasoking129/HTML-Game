@@ -3,6 +3,8 @@
 import { puppetPose, PUPPET_PERIOD } from './puppetpose.js';
 
 export const FRAMES = 10; // frames in one walk cycle; each one is baked once
+const FRAME_SIDE = 0.15; // extra frame width on each side, as a fraction of the sprite width
+const FRAME_TOP = 0.1; // extra frame height on top, as a fraction of the sprite height
 
 const frac = (x) => x - Math.floor(x);
 
@@ -63,7 +65,7 @@ function whiten(c) {
 }
 
 function copyOf(c) {
-  const d = canvasOf(c.width, c.height);
+  const d = Object.assign(canvasOf(c.width, c.height), { spriteW: c.spriteW, spriteH: c.spriteH, padX: c.padX, padTop: c.padTop });
   d.getContext('2d').drawImage(c, 0, 0);
   return d;
 }
@@ -109,11 +111,15 @@ export function createPuppetCache(rigs, dpr) {
   };
 
   // The whole puppet at one walk frame. Sprite units map to px like drawImage(img, 0, 0, w, h) does.
+  // Swinging legs reach past the sprite's box, so the frame gets room on both sides and on top.
+  // The margins are even left and right and none at the bottom, so drawImage(-w / 2, -h) still lands on the feet.
   const bakeFrame = (rig, i, hPx, wPx) => {
-    const c = canvasOf(wPx, hPx);
+    const mx = Math.ceil(wPx * FRAME_SIDE);
+    const mt = Math.ceil(hPx * FRAME_TOP);
+    const c = canvasOf(wPx + 2 * mx, hPx + mt);
     const ctx = c.getContext('2d');
     const [vx, vy, vw, vh] = rig.viewBox;
-    ctx.setTransform(wPx / vw, 0, 0, hPx / vh, (-vx * wPx) / vw, (-vy * hPx) / vh);
+    ctx.setTransform(wPx / vw, 0, 0, hPx / vh, (-vx * wPx) / vw + mx, (-vy * hPx) / vh + mt);
     const pose = puppetPose(rig.type, (i / FRAMES) * PUPPET_PERIOD[rig.type], 0,
       { moving: true, windup: false, hurtT: 0, reducedMotion: false });
     ctx.save();
@@ -126,6 +132,7 @@ export function createPuppetCache(rigs, dpr) {
       ctx.restore();
     }
     ctx.restore();
+    Object.assign(c, { spriteW: wPx, spriteH: hPx, padX: mx, padTop: mt });
     return c;
   };
 

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { puppetPose, PUPPET_PERIOD, HURT_TIME } from '../src/render/puppetpose.js';
 import { frameIndex, FRAMES } from '../src/render/puppet.js';
+import { createWorld } from '../src/game/world.js';
+import { spawnEnemy } from '../src/game/enemies.js';
+import { drawFrame } from '../src/render/draw.js';
 
 const DEG = Math.PI / 180;
 const TYPES = ['crawler', 'flyer', 'brute', 'spitter'];
@@ -100,4 +103,49 @@ test('frameIndex gives frame i at the time the baked frame i is posed for', () =
   for (let i = 0; i < FRAMES; i++) {
     assert.equal(frameIndex((i / FRAMES) * period, 0, period, FRAMES), i);
   }
+});
+
+test('a crawler with a rig is drawn from its walk frame, and a hit turns the frame', () => {
+  globalThis.DOMMatrix ??= class {};
+  const info = JSON.parse(readFileSync(rigFile, 'utf8'));
+  const rig = { type: 'crawler', viewBox: info.viewBox, root: info.parts.find((p) => p.parent === null) };
+  const frames = [];
+  const fakeCanvas = { width: 52, height: 66, spriteW: 40, spriteH: 60, padX: 6, padTop: 6 }; // a frame with margins
+  const puppets = {
+    rigs: new Map([['crawler', rig]]),
+    cache: { frame: (r, i) => (frames.push(i), fakeCanvas), part: () => fakeCanvas },
+  };
+  const cache = { worldSize: () => ({ w: 40, h: 60 }), get: () => fakeCanvas };
+  const log = [];
+  const ctx = new Proxy({
+    canvas: { width: 800, height: 600 },
+    setTransform: (...a) => log.push(['setTransform', ...a]),
+    translate: (...a) => log.push(['translate', ...a]),
+    rotate: (...a) => log.push(['rotate', ...a]),
+    drawImage: (...a) => log.push(['drawImage', ...a]),
+    createPattern: () => ({ setTransform() {} }),
+  }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  const world = createWorld({ seed: 1 });
+  const e = spawnEnemy(world, 'crawler', world.player.x + 100, world.player.y);
+  const view = { zoom: 1, dpr: 1, w: 800, h: 600 };
+  const draw = (reducedMotion) => drawFrame(ctx, world, { x: world.player.x, y: world.player.y }, view, cache, 0.4, null,
+    { shake: false, puppets, reducedMotion });
+
+  draw(true);
+  assert.deepEqual(frames, [0], 'reduced motion always draws walk frame 0');
+
+  frames.length = 0;
+  log.length = 0;
+  draw(false);
+  assert.equal(frames.length, 1);
+  assert.ok(frames[0] >= 0 && frames[0] < FRAMES);
+  assert.ok(!log.some((x) => x[0] === 'rotate' && Math.abs(x[1] + 3 * DEG) < 1e-9), 'no hit, no body turn');
+  const feet = log.find((x) => x[0] === 'setTransform' && x[5] === 500); // the foe is 100 px right of the centre
+  assert.equal(feet[6], 300 + 30, 'the feet sit half a sprite (not half a frame) below the centre');
+  assert.ok(log.some((x) => x[0] === 'drawImage' && x[2] === -26 && x[3] === -66), 'the frame is drawn from its bottom centre');
+
+  e.hurtT = HURT_TIME;
+  log.length = 0;
+  draw(false);
+  assert.ok(log.some((x) => x[0] === 'rotate' && Math.abs(x[1] + 3 * DEG) < 1e-9), 'a hit turns the body by 3 degrees');
 });

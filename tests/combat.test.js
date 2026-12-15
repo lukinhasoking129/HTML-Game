@@ -4,9 +4,10 @@ import { createWorld } from '../src/game/world.js';
 import { spawnEnemy } from '../src/game/enemies.js';
 import { updateWeapons } from '../src/game/weapons/index.js';
 import { applyDamage, updateContact } from '../src/game/combat.js';
+import { HURT_TIME } from '../src/render/puppetpose.js';
 import { fireGazeBeam } from '../src/game/weapons/gazeBeam.js';
 import { WEAPONS } from '../src/data/weapons.js';
-import { ENEMIES } from '../src/data/enemies.js';
+import { ENEMIES, ELITE } from '../src/data/enemies.js';
 import { HERO } from '../src/data/balance.js';
 
 const DT = 1 / 60;
@@ -112,4 +113,16 @@ test('beam ignores enemies killed earlier in the same step', () => {
   assert.ok(Math.abs(got - aimed) < 1e-9, `beam angle ${got}, expected ${aimed}: not at the live enemy`);
   assert.equal(live.hp, 0);
   assert.equal(world.stats.damageByWeapon.gazeBeam, 10);
+});
+
+test('a hit marks the enemy as hit for HURT_TIME, and the kill event carries its facing and scale', () => {
+  const world = createWorld({ seed: 1 });
+  const e = spawnEnemy(world, 'crawler', 40, 0, { elite: true });
+  e.facing = -1;
+  applyDamage(world, e, 1, 'clawSwipe');
+  assert.equal(e.hurtT, HURT_TIME);
+  applyDamage(world, e, 1e9, 'clawSwipe');
+  const kill = world.events.find((ev) => ev.type === 'kill');
+  assert.equal(kill.facing, -1);
+  assert.equal(kill.scale, ELITE.scale);
 });

@@ -16,6 +16,7 @@ export const DECAL_LIFE = 4;
 export const BURST_LIFE = 0.4;
 export const EXPLOSION_LIFE = 1.5; // her death: bursts for this long
 export const EXPLOSION_STEP = 0.1; // seconds between bursts
+export const DEBRIS_LIFE = 1; // seconds a loose puppet piece stays visible
 
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
@@ -27,9 +28,12 @@ const BIG_NUMBER = 50;
 const EXPLOSION_BURST = 10; // particles per burst
 const PHASE_BURST = 16; // particles when she changes phase
 const BURROW_BURST = 16; // particles where she sinks
+const DEBRIS_CAP = 150; // loose pieces alive at once; the oldest go first
+const DEBRIS_GRAVITY = 500; // units per second squared
+const DEBRIS_POP = 120; // initial upward speed of a piece
 
 export function createFx(seed = 7) {
-  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], trauma: 0 };
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], trauma: 0 };
 }
 
 // Pushes onto a capped list; when full, the oldest item is dropped to make room.
@@ -67,9 +71,30 @@ function spawnBossParticle(fx, at, chip) {
   spawnParticle(fx, at.x, at.y, color, chip);
 }
 
-function onKill(fx, e) {
+// One loose piece of a puppet that died: it flies out of the centre in a random direction, spins, falls and fades.
+function spawnDebris(fx, e, id) {
+  const rng = fx.rng;
+  const angle = rng.range(0, Math.PI * 2);
+  const speed = rng.range(80, 160);
+  pushCapped(fx.debris, DEBRIS_CAP, {
+    type: e.enemyType,
+    id,
+    x: e.x,
+    y: e.y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed - DEBRIS_POP,
+    rot: 0,
+    spin: rng.range(-8, 8),
+    facing: e.facing ?? 1,
+    scale: e.scale ?? 1,
+    t: 0,
+  });
+}
+
+function onKill(fx, e, pieces) {
   const palette = FX_COLORS[e.enemyType] ?? FX_COLORS.crawler;
   const rng = fx.rng;
+  for (const id of pieces[e.enemyType] ?? []) spawnDebris(fx, e, id);
   const dust = rng.int(8, 14);
   for (let i = 0; i < dust; i++) spawnParticle(fx, e.x, e.y, rng.pick(palette), false);
   const chips = rng.int(2, 4);
@@ -85,7 +110,8 @@ function onKill(fx, e) {
 }
 
 // Turns this frame's world events into effects. Ignores events it does not draw (gem, chest, shot, ...).
-export function fxEvents(fx, events, world, { numbers = true } = {}) {
+// pieces: piece ids per enemy type that is drawn as a puppet; a kill of those types leaves them behind as loose pieces.
+export function fxEvents(fx, events, world, { numbers = true, pieces = {} } = {}) {
   for (const e of events) {
     switch (e.type) {
       case 'hit':
@@ -99,7 +125,7 @@ export function fxEvents(fx, events, world, { numbers = true } = {}) {
         });
         break;
       case 'kill':
-        onKill(fx, e);
+        onKill(fx, e, pieces);
         break;
       case 'playerHurt':
         addTrauma(fx, TRAUMA_ADD);
@@ -167,6 +193,13 @@ export function updateFx(fx, gameDt, realDt) {
   age(fx.numbers, gameDt, NUMBER_LIFE);
   age(fx.decals, gameDt, DECAL_LIFE);
   age(fx.bursts, gameDt, BURST_LIFE);
+  for (const d of fx.debris) {
+    d.vy += DEBRIS_GRAVITY * gameDt;
+    d.x += d.vx * gameDt;
+    d.y += d.vy * gameDt;
+    d.rot += d.spin * gameDt;
+  }
+  age(fx.debris, gameDt, DEBRIS_LIFE);
   fx.trauma = Math.max(0, fx.trauma - TRAUMA_DECAY * realDt);
 }
 

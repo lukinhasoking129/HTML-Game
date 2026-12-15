@@ -164,3 +164,30 @@ test('a burrow leaves magenta dust where she sinks', () => {
     assert.equal(p.chip, false);
   }
 });
+
+test('a kill of a puppet type leaves one loose piece per part, gone after about 1 s', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [kill('crawler')], fakeWorld, { pieces: { crawler: ['spikes', 'shell', 'head'] } });
+  assert.deepEqual(fx.debris.map((d) => d.id), ['spikes', 'shell', 'head']);
+  updateFx(fx, 0.5, 0.5);
+  assert.equal(fx.debris.length, 3);
+  updateFx(fx, 0.6, 0.6);
+  assert.equal(fx.debris.length, 0);
+});
+
+test('a kill of a type without pieces leaves no loose pieces', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [kill('flyer')], fakeWorld, { pieces: { crawler: ['shell'] } });
+  assert.equal(fx.debris.length, 0);
+});
+
+test('loose pieces are capped at 150 and the oldest go first', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+  const fx = createFx(1);
+  const events = Array.from({ length: 40 }, (_, i) => ({ type: 'kill', x: i, y: 0, enemyType: 'crawler', elite: false }));
+  for (const ev of events) fxEvents(fx, [ev], fakeWorld, { pieces: { crawler: ids } });
+  assert.equal(fx.debris.length, 150);
+  // 360 pieces were made; the last 150 come from kills 23 (part of it) to 39.
+  assert.equal(Math.min(...fx.debris.map((d) => d.x)), 23);
+  assert.equal(Math.max(...fx.debris.map((d) => d.x)), 39);
+});

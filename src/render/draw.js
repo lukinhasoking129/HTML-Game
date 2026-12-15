@@ -3,7 +3,9 @@ import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
-import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE } from '../fx/fxworld.js';
+import { puppetPose, PUPPET_PERIOD } from './puppetpose.js';
+import { frameIndex, FRAMES } from './puppet.js';
+import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { drawClawSwipe } from './clawfx.js';
 
@@ -47,9 +49,9 @@ function drawPools(ctx, world, cache, zoom, toX, toY) {
 }
 
 // Elite aura behind the sprite: ring at 0.62 of the sprite's larger side, pulsing at 2 Hz, with a faint disc inside.
-function drawAura(ctx, e, c, x, y, zd, t) {
+function drawAura(ctx, e, size, x, y, zd, t) {
   const pulse = Math.sin(2 * Math.PI * 2 * t);
-  const r = 0.62 * Math.max(c.width, c.height) * (1 + 0.06 * pulse);
+  const r = 0.62 * size * (1 + 0.06 * pulse);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0); // the previous foe leaves its own matrix set
   ctx.beginPath();
@@ -67,17 +69,47 @@ function drawAura(ctx, e, c, x, y, zd, t) {
   ctx.restore();
 }
 
+// A puppet is drawn as its baked walk frame at the feet, like a sprite. A hit turns the whole frame around the root
+// pivot and moves it; the head shake of the pose is not baked in, so only the body moves.
+function drawPuppet(ctx, e, rig, c, x, y, t, reducedMotion) {
+  // The baked frame has margins (padX each side, padTop above) around the sprite box; the feet stay at its bottom centre.
+  ctx.setTransform(e.facing, 0, 0, 1, x, y + c.spriteH / 2);
+  if (!(e.hurtT > 0)) {
+    ctx.drawImage(c, -c.width / 2, -c.height);
+    return;
+  }
+  const body = puppetPose(e.type, t, e.phase, { moving: true, hurtT: e.hurtT, windup: false, reducedMotion }).body;
+  const [vx, vy, vw, vh] = rig.viewBox;
+  const k = c.spriteH / vh; // device px per viewBox unit
+  const px = c.padX + (rig.root.pivot[0] - vx) * (c.spriteW / vw); // the root pivot, in the frame's px
+  const py = c.padTop + (rig.root.pivot[1] - vy) * k;
+  ctx.translate(-c.width / 2 + px + body.dx * k, -c.height + py + body.dy * k);
+  ctx.rotate(body.rot);
+  ctx.translate(-px, -py);
+  ctx.drawImage(c, 0, 0);
+}
+
 // Foe sprite at its size (elites are bigger), mirrored by facing, with a per-type motion pose.
 // Spitters blink white during their windup. The pivot is the feet, like the hero's.
-function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch) {
+// A type with a puppet rig (puppets.rigs) is drawn as its walk frame instead, and its own pose is in the frame.
+function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion) {
   const name = ENEMIES[e.type].sprite;
   const blinkOn = e.windup && Math.floor(t / 0.05) % 2 === 0;
-  const c = cache.get(name, cache.worldSize(name).h * e.scale, zoom, e.flash > 0 || blinkOn);
+  const white = e.flash > 0 || blinkOn;
+  const rig = puppets?.rigs.get(e.type);
+  const worldH = cache.worldSize(name).h * e.scale;
+  const c = rig
+    ? puppets.cache.frame(rig, reducedMotion ? 0 : frameIndex(t, e.phase, PUPPET_PERIOD[e.type], FRAMES), worldH, zoom, white)
+    : cache.get(name, worldH, zoom, white);
   const x = Math.round(toX(e.x));
   const y = Math.round(toY(e.y));
   // Reach from the centre: the feet pivot is half a sprite below it, the rotated sprite stays inside its diagonal, and the aura circle is centred on it.
   if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2 + 8 + 4 * zd, cw, ch)) return;
-  if (e.elite) drawAura(ctx, e, c, x, y, zd, t);
+  if (e.elite) drawAura(ctx, e, rig ? Math.max(c.spriteW, c.spriteH) : Math.max(c.width, c.height), x, y, zd, t);
+  if (rig) {
+    drawPuppet(ctx, e, rig, c, x, y, t, reducedMotion);
+    return;
+  }
   const pose = enemyPose(e.type, t, e.phase, enemyPoseOut);
   // One matrix for translate x rotate x scale (facing mirrors the x axis): the sprite is drawn at its feet.
   const cs = Math.cos(pose.rot * e.facing);
@@ -86,6 +118,24 @@ function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch) {
   const ky = pose.sy;
   ctx.setTransform(cs * kx, sn * kx, -sn * ky, cs * ky, x + pose.ox * zd, y + c.height / 2 + pose.oy * zd);
   ctx.drawImage(c, -c.width / 2, -c.height);
+}
+
+// Loose pieces of puppets that died: each one at its own place, turned, at the sprite's size and facing, fading out.
+function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
+  for (const d of fx.debris) {
+    const rig = puppets.rigs.get(d.type);
+    if (!rig) continue;
+    const c = puppets.cache.part(rig, d.id, cache.worldSize(ENEMIES[d.type].sprite).h * d.scale, zoom);
+    const x = Math.round(toX(d.x));
+    const y = Math.round(toY(d.y));
+    if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2, cw, ch)) continue;
+    const cs = Math.cos(d.rot * d.facing);
+    const sn = Math.sin(d.rot * d.facing);
+    ctx.globalAlpha = Math.max(0, 1 - d.t / DEBRIS_LIFE);
+    ctx.setTransform(cs * d.facing, sn * d.facing, -sn, cs, x, y + c.height / 2);
+    ctx.drawImage(c, -c.width / 2, -c.height);
+  }
+  ctx.globalAlpha = 1;
 }
 
 const LASH_SEGS = 12; // points per edge of a tentacle
@@ -422,9 +472,10 @@ function drawBossArrow(ctx, world, cam, view, t, reducedMotion, coarse = false) 
 }
 
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
-// opts: shake, numbers and reducedMotion. The shake moves a local camera copy only, never cam.
+// opts: shake, numbers, reducedMotion and puppets ({ cache, rigs }; the enemy types drawn as paper puppets). The shake moves a local camera copy only, never cam.
 export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
   const { shake = true, numbers = true, reducedMotion = false } = opts;
+  const puppets = opts.puppets ?? null;
   const zd = view.zoom * (view.dpr || 1); // device pixels per world unit
   const zoom = view.zoom;
   const cw = ctx.canvas.width;
@@ -485,7 +536,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   for (const a of actors) {
     if (a !== p) {
-      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch);
+      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion);
       continue;
     }
 
@@ -505,6 +556,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.restore();
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); // enemies leave their own matrix set; the shots below draw in screen space
+  if (fx && puppets) drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch);
 
   // 5. Enemy shots.
   for (const s of world.shots.items) {

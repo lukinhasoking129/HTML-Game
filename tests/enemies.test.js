@@ -74,3 +74,14 @@ test('a pooled object reused by spawnEnemy is not buried', () => {
   assert.equal(again, e, 'the pool hands back the same object');
   assert.equal(again.buried, false);
 });
+
+test('hurtT starts at 0 on spawn and counts down to 0', () => {
+  const world = createWorld();
+  const e = spawnEnemy(world, 'crawler', 300, 0);
+  assert.equal(e.hurtT, 0);
+  e.hurtT = 0.15;
+  updateEnemies(world, 0.1);
+  assert.ok(Math.abs(e.hurtT - 0.05) < 1e-12, `hurtT ${e.hurtT}`);
+  updateEnemies(world, 0.1);
+  assert.equal(e.hurtT, 0);
+});

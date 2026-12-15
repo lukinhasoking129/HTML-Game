@@ -36,6 +36,7 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.buried = false; // ...and a former burrowing one must not stay under the ground
   e.xp = elite ? def.xp * ELITE.xp : def.xp;
   e.flash = 0;
+  e.hurtT = 0; // seconds left of the puppet's hit pose
   e.contactCd = 0;
   e.orbitHitAt = -Infinity;
   e.facing = 1;
@@ -56,6 +57,7 @@ export function updateEnemies(world, dt) {
 
   for (const e of world.enemies.items) {
     const def = ENEMIES[e.type];
+    e.hurtT = Math.max(0, e.hurtT - dt);
     if (def.move === 'boss') continue; // walked by updateBoss; never repositioned
 
     // Direction to the hero; zero when on top of it, so no NaN.

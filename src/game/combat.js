@@ -5,6 +5,7 @@ import { BOSS } from '../data/boss.js';
 import { damagePlayer } from './player.js';
 import { dropXp } from './pickups.js';
 import { rollDrops, spawnItem } from './items.js';
+import { HURT_TIME } from '../render/puppetpose.js';
 
 // Deals up to `amount` damage to `enemy` (never more than its remaining hp) and pushes it.
 // kx/ky is the raw push; the enemy's knockbackResist scales it here.
@@ -17,6 +18,7 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   if (dealt <= 0) return 0;
   enemy.hp -= dealt;
   enemy.flash = 0.08;
+  enemy.hurtT = HURT_TIME; // the puppet's hit pose; the sprite ignores it
   const k = 1 - ENEMIES[enemy.type].knockbackResist;
   enemy.kx += kx * k;
   enemy.ky += ky * k;
@@ -32,7 +34,9 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
     dropXp(world, enemy.x, enemy.y, enemy.xp);
     rollDrops(world, enemy.x, enemy.y);
     if (enemy.elite) spawnItem(world, 'chest', enemy.x, enemy.y);
-    world.events.push({ type: 'kill', x: enemy.x, y: enemy.y, enemyType: enemy.type, elite: enemy.elite });
+    world.events.push({
+      type: 'kill', x: enemy.x, y: enemy.y, enemyType: enemy.type, elite: enemy.elite, facing: enemy.facing, scale: enemy.scale,
+    });
     world.enemies.release(enemy);
   }
   return dealt;

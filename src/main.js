@@ -14,6 +14,7 @@ import { buy, refundAll } from './game/shop.js';
 import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
+import { loadRig, createPuppetCache } from './render/puppet.js';
 import { drawFrame } from './render/draw.js';
 import { snapshotPrev, lerpIn, lerpOut } from './render/interp.js';
 import { MAX_ALIVE } from './data/waves.js';
@@ -42,6 +43,7 @@ const SPRITE_NAMES = [
   'floor', 'gem-small', 'gem-medium', 'gem-large',
   'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
 ];
+const RIG_NAMES = ['enemy-crawler']; // paper puppets: the enemy types listed here are drawn from their parts, not their sprite
 // URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed (N >= 0), ?stress=1 starts stress runs,
 // ?mode=bossrush puts the focus on the Boss Rush button of the title and skips the opening screen (it does not start the run by itself).
 const params = new URLSearchParams(window.location.search);
@@ -65,6 +67,9 @@ let world = createWorld({
 let dpr = 1;
 let sprites = null; // loaded below
 let cache = null; // created after the sprites load
+let rigs = new Map(); // puppet rigs by enemy type; empty when they did not load, so the sprites are drawn
+let puppets = null; // { cache, rigs }: the puppet cache at the current DPR
+let debrisPieces = {}; // piece ids per puppet type, for the pieces that fly off a kill
 let pendingChestToast = null; // kept while a level-up screen covers the HUD; the last chest wins
 let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
 let slowStarted = false; // level-up slow motion already started for the current level-up
@@ -126,6 +131,7 @@ function resize() {
   world.view.zoom = computeZoom(window.innerWidth, window.innerHeight);
   world.view.dpr = dpr;
   if (sprites) cache = createSpriteCache(sprites, dpr);
+  if (puppets) puppets = { cache: createPuppetCache(rigs, dpr), rigs };
 }
 
 window.addEventListener('resize', resize);
@@ -147,7 +153,14 @@ try {
   ui.append(make('p', 'ag-load-error', 'Could not load the game files. Serve the folder over HTTP (see README).'));
   throw err; // stops here: no screens, no loop
 }
+try {
+  rigs = new Map((await Promise.all(RIG_NAMES.map((name) => loadRig(name)))).map((rig) => [rig.type, rig]));
+} catch (err) {
+  console.error('Paper puppets did not load; the enemies are drawn as sprites.', err); // the game runs on sprites
+}
 cache = createSpriteCache(sprites, dpr);
+puppets = { cache: createPuppetCache(rigs, dpr), rigs };
+debrisPieces = Object.fromEntries([...rigs].map(([type, rig]) => [type, rig.parts.map((part) => part.id)]));
 
 // Screens: start -> title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
@@ -504,6 +517,7 @@ startLoop({
       numbers: settings.damageNumbers,
       reducedMotion: motionQuery.matches,
       coarse: coarsePointer,
+      puppets,
     });
     lerpOut(world, cam);
     // Sounds for this frame's events and the low-hp heartbeat; both run before the events are cleared.
@@ -516,7 +530,7 @@ startLoop({
       // Hit-stop only on elite kills: on every hurt or brute kill it fired often enough to read as lag.
       if (world.state === 'playing' && ev.type === 'kill' && ev.elite) hitstop(tf);
     }
-    fxEvents(fx, world.events, world, { numbers: settings.damageNumbers });
+    fxEvents(fx, world.events, world, { numbers: settings.damageNumbers, pieces: debrisPieces });
     world.events.length = 0;
     if (mode === 'run' && pendingChestToast !== null) {
       hud.toast(pendingChestToast);

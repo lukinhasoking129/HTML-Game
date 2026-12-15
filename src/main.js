@@ -503,6 +503,7 @@ startLoop({
       shake: settings.shake && mode === 'run', // no tremor under the pause or the card screen
       numbers: settings.damageNumbers,
       reducedMotion: motionQuery.matches,
+      coarse: coarsePointer,
     });
     lerpOut(world, cam);
     // Sounds for this frame's events and the low-hp heartbeat; both run before the events are cleared.

@@ -393,7 +393,8 @@ function drawSlamRing(ctx, fx, toX, toY, zd) {
 
 // Arrow on the screen edge toward the Matriarch; while she is buried it points at her disc. Pulses slowly unless reducedMotion.
 // The arrow is in CSS px from offscreenArrow; the canvas is device px, so it is scaled by dpr.
-function drawBossArrow(ctx, world, cam, view, t, reducedMotion) {
+// coarse: a touch screen gets a longer arrow (36 px instead of 28).
+function drawBossArrow(ctx, world, cam, view, t, reducedMotion, coarse = false) {
   const b = world.boss;
   if (!b) return;
   // Her body is half her drawn height either side of her centre; the disc is a point, so it gets no pad.
@@ -401,7 +402,7 @@ function drawBossArrow(ctx, world, cam, view, t, reducedMotion) {
   const a = offscreenArrow(burrowing ? b.ai : b, cam, view, 40, burrowing ? 0 : (BOSS.height / 2) * view.zoom);
   if (!a) return;
   const dpr = view.dpr || 1;
-  const len = 28 * dpr * (reducedMotion ? 1 : 1 + 0.08 * Math.sin(TAU * t));
+  const len = (coarse ? 36 : 28) * dpr * (reducedMotion ? 1 : 1 + 0.08 * Math.sin(TAU * t));
   ctx.save();
   ctx.translate(a.x * dpr, a.y * dpr);
   ctx.rotate(a.angle);
@@ -570,5 +571,5 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   if (fx) drawVignette(ctx, world, t, cw, ch);
 
   // 10. Matriarch arrow, over the world and under the DOM HUD.
-  drawBossArrow(ctx, world, cam, view, t, reducedMotion);
+  drawBossArrow(ctx, world, cam, view, t, reducedMotion, opts.coarse);
 }

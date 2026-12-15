@@ -13,8 +13,9 @@ export function joystickVector(origin, point, radius = 60, deadzone = 0.15) {
   return { x, y };
 }
 
-// Pure: may the joystick start here? Portrait (taller than wide): anywhere. Landscape: left half only.
-// y is not needed by the rule; it stays in the signature so callers pass the full point.
-export function inJoystickZone(x, y, w, h) {
-  return h > w || x < w / 2;
+// Pure: may the joystick start here? Anywhere on the w x h area except the blocked rectangles (HUD buttons).
+// x, y and the blocked rectangles share one origin, the top-left of the area.
+export function inJoystickZone(x, y, w, h, blocked = []) {
+  if (x < 0 || y < 0 || x > w || y > h) return false;
+  return !blocked.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
 }

@@ -1,4 +1,5 @@
-export const computeZoom = (w, h) => Math.min(1.5, Math.max(0.75, Math.min(w, h) / 1080));
+// Square root of the area ratio to 1920x1080: 1 at Full HD, and a phone in either orientation gets the same scale.
+export const computeZoom = (w, h) => Math.min(1.5, Math.max(0.6, Math.sqrt((w * h) / (1920 * 1080))));
 
 export const createCamera = () => ({ x: 0, y: 0 });
 

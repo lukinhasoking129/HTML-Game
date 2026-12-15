@@ -54,7 +54,12 @@ export const joystick = {
     const onDown = (e) => {
       if (drag || e.pointerType !== 'touch') return; // one finger moves; a mouse does not summon it
       const r = target.getBoundingClientRect();
-      if (!inJoystickZone(e.clientX - r.left, e.clientY - r.top, r.width, r.height)) return;
+      // HUD buttons (the pause button) sit over the stage: a tap on them is not a push.
+      const blocked = Array.from(document.querySelectorAll('.ag-pause-btn'), (b) => {
+        const br = b.getBoundingClientRect();
+        return { x: br.left - r.left, y: br.top - r.top, w: br.width, h: br.height };
+      });
+      if (!inJoystickZone(e.clientX - r.left, e.clientY - r.top, r.width, r.height, blocked)) return;
       drag = { id: e.pointerId, ox: e.clientX, oy: e.clientY };
       vec = { x: 0, y: 0 };
       show(drag.ox, drag.oy, vec);

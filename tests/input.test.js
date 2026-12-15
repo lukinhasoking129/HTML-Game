@@ -215,11 +215,25 @@ test('joystickVector: displacement over the radius, length capped at 1', () => {
   assert.ok(diag.x < 0 && diag.y > 0);
 });
 
-test('inJoystickZone: anywhere in portrait, the left half in landscape', () => {
-  assert.equal(inJoystickZone(390, 10, 400, 800), true);
-  assert.equal(inJoystickZone(100, 10, 800, 400), true);
-  assert.equal(inJoystickZone(500, 10, 800, 400), false);
-  assert.equal(inJoystickZone(400, 10, 800, 400), false); // the exact middle is outside
+test('inJoystickZone: the whole screen in portrait (375x812) and landscape (812x375)', () => {
+  assert.equal(inJoystickZone(187, 5, 375, 812), true); // top middle
+  assert.equal(inJoystickZone(187, 800, 375, 812), true); // bottom middle
+  assert.equal(inJoystickZone(406, 5, 812, 375), true); // right half in landscape now starts a push too
+  assert.equal(inJoystickZone(700, 300, 812, 375), true);
+});
+
+test('inJoystickZone: outside the area is not a zone', () => {
+  assert.equal(inJoystickZone(-1, 5, 375, 812), false);
+  assert.equal(inJoystickZone(376, 5, 375, 812), false);
+  assert.equal(inJoystickZone(5, 813, 375, 812), false);
+});
+
+test('inJoystickZone: a point on a blocked rectangle (the pause button) is not a zone', () => {
+  const pause = [{ x: 317, y: 8, w: 50, h: 50 }]; // top-right corner of 375x812
+  assert.equal(inJoystickZone(342, 33, 375, 812, pause), false);
+  assert.equal(inJoystickZone(317, 8, 375, 812, pause), false); // its top-left corner
+  assert.equal(inJoystickZone(316, 8, 375, 812, pause), true); // one px left of it
+  assert.equal(inJoystickZone(342, 33, 375, 812), true); // no blocked list: the same point is a zone
 });
 
 // States: 'ok', 'off' (disabled), 'hidden' (display none). Buttons sit one panel down, so the walk must go deeper.

@@ -2,10 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeZoom, createCamera, followCamera, visibleRect } from '../src/core/camera.js';
 
-test('computeZoom clamps to 0.75..1.5 based on the smaller side', () => {
+test('computeZoom: 1 at Full HD, clamped to 0.6..1.5', () => {
   assert.equal(computeZoom(1920, 1080), 1);
-  assert.equal(computeZoom(375, 812), 0.75);
+  assert.equal(computeZoom(375, 812), 0.6); // a phone is below the floor
+  assert.equal(computeZoom(812, 375), 0.6); // the same phone in landscape
   assert.equal(computeZoom(3840, 2160), 1.5);
+});
+
+test('computeZoom at a 16:9 size between the clamps matches the old height / 1080', () => {
+  // 1600x900 is not clamped: the old formula gave 900 / 1080 here, and the new one must too.
+  assert.ok(Math.abs(computeZoom(1600, 900) - 900 / 1080) < 1e-9);
 });
 
 test('visibleRect is centred on the camera and halves with zoom 2', () => {

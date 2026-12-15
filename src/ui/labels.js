@@ -1,11 +1,12 @@
 // Text and icon lookups for the UI: chest toast, HUD slot row, card icons. Pure logic: no DOM.
 import { ITEMS } from '../data/items.js';
-import { WEAPONS } from '../data/weapons.js';
+import { WEAPONS, EVOLVED_LEVEL } from '../data/weapons.js';
+
+export { EVOLVED_LEVEL }; // kept for existing importers; the value lives in data/weapons.js
 
 const HUD_SLOTS_PER_KIND = 4;
-export const EVOLVED_LEVEL = 6;
 
-// Name and icon of a weapon at a level; level 6 is the evolution.
+// Name and icon of a weapon at a level; EVOLVED_LEVEL is the evolution.
 export function weaponName(id, level) {
   return level >= EVOLVED_LEVEL ? WEAPONS[id].evolution.name : WEAPONS[id].name;
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAVE_KEY, SHOP_MAX, defaultSave, loadSave, writeSave } from '../src/core/save.js';
-import { DEFAULT_SETTINGS } from '../src/core/settings.js';
+import { DEFAULT_SETTINGS, saveSettings } from '../src/core/settings.js';
 
 // In-memory stand-in for localStorage: strings only, no disk.
 function fake(initial = {}) {
@@ -104,10 +104,42 @@ test('bad record values fall back per field', () => {
   assert.equal(noFight.records.bossRush.bestFight, null);
 });
 
-test('a newer version keeps the fields it knows', () => {
+test('a newer version keeps the fields it knows and its own version number', () => {
   const loaded = loadSave(withSave({ version: 9, ichor: 7, somethingNew: true }));
-  assert.equal(loaded.version, 2);
+  assert.equal(loaded.version, 9);
   assert.equal(loaded.ichor, 7);
+});
+
+test('a newer save keeps its unknown top-level fields and version when this build writes it', () => {
+  const loaded = loadSave(withSave({ version: 3, ichor: 10, achievements: { firstWin: true } }));
+  const storage = fake();
+  assert.equal(writeSave(storage, loaded), true);
+  const stored = JSON.parse(storage.map.get(SAVE_KEY));
+  assert.deepEqual(stored.achievements, { firstWin: true });
+  assert.equal(stored.version, 3);
+  assert.equal(stored.ichor, 10);
+});
+
+test('unknown fields of a newer save survive a settings change too', () => {
+  const storage = withSave({ version: 3, achievements: { firstWin: true } });
+  assert.equal(saveSettings(storage, { ...DEFAULT_SETTINGS, master: 0.3 }), true);
+  const stored = JSON.parse(storage.map.get(SAVE_KEY));
+  assert.deepEqual(stored.achievements, { firstWin: true });
+  assert.equal(stored.version, 3);
+  assert.equal(stored.settings.master, 0.3);
+});
+
+test('an unknown field named __proto__ in a newer save stays plain data', () => {
+  const loaded = loadSave(withSave({ version: 3, ['__proto__']: { polluted: true } }));
+  assert.equal(Object.getPrototypeOf(loaded), Object.prototype);
+  assert.equal(loaded.polluted, undefined);
+  assert.deepEqual(Object.getOwnPropertyDescriptor(loaded, '__proto__').value, { polluted: true });
+});
+
+test('a save from an older version drops unknown fields, as before', () => {
+  const loaded = loadSave(withSave({ version: 2, achievements: { firstWin: true } }));
+  assert.equal('achievements' in loaded, false);
+  assert.equal(loaded.version, 2);
 });
 
 test('storage that throws: loadSave gives defaults and writeSave gives false', () => {

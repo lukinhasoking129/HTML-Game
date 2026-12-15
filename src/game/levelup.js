@@ -1,9 +1,8 @@
 // XP, level-ups and the cards offered on each level-up. Pure logic: no DOM, no canvas.
 import { HERO, xpToNext } from '../data/balance.js';
-import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
+import { WEAPONS, WEAPON_ORDER, MAX_LEVEL, EVOLVED_LEVEL } from '../data/weapons.js';
 import { PASSIVES, computeStats } from '../data/passives.js';
 
-const MAX_LEVEL = 5;
 const HEAL_AMOUNT = 30;
 const ICHOR_AMOUNT = 15;
 
@@ -53,7 +52,7 @@ export function weaponDiff(a, b) {
   return parts.join(' · ');
 }
 
-// Weapons at level 5 whose partner passive is owned: the ids that can evolve now.
+// Weapons at the max level whose partner passive is owned: the ids that can evolve now.
 export function evolutionsReady(world) {
   const inv = world.inventory;
   return WEAPON_ORDER.filter((id) => {
@@ -134,7 +133,7 @@ export function rollCards(world, count = 3) {
   if (ready.length > 0) {
     const id = ready.length > 1 ? world.rng.pick(ready) : ready[0];
     const evo = WEAPONS[id].evolution;
-    picked.push({ kind: 'evolution', id, from: MAX_LEVEL, to: MAX_LEVEL + 1, name: evo.name, text: evo.blurb });
+    picked.push({ kind: 'evolution', id, from: MAX_LEVEL, to: EVOLVED_LEVEL, name: evo.name, text: evo.blurb });
   }
   while (picked.length < count && cands.length > 0) {
     const card = world.rng.weighted(cands);

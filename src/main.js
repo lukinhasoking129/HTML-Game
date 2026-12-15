@@ -25,7 +25,7 @@ import { setupBossRush } from './game/bossrush.js';
 import * as title from './ui/title.js';
 import * as hud from './ui/hud.js';
 import { joystick } from './ui/joystick.js';
-import { moveFocus } from './ui/focusnav.js';
+import { moveFocus, nudgeRange } from './ui/focusnav.js';
 import { chestToastText } from './ui/labels.js';
 import * as cards from './ui/cards.js';
 import * as pause from './ui/pause.js';
@@ -425,10 +425,15 @@ startLoop({
     const p = keyboard.consume('KeyP');
     if ((esc || p || startPress) && (mode === 'run' || mode === 'paused')) show(mode === 'run' ? 'paused' : 'run');
     if (mode !== 'run') {
-      if (menuSteps.length > 0) moveFocus(ui, menuSteps[0][1]); // one step per frame, so a diagonal moves once
+      if (menuSteps.length > 0) { // one step per frame, so a diagonal moves once
+        const [name, dir] = menuSteps[0];
+        // Left and right change a focused slider in Settings; everywhere else they move focus as up and down do.
+        const changed = mode === 'settings' && (name === 'left' || name === 'right') && nudgeRange(document.activeElement, dir);
+        if (!changed) moveFocus(ui, dir);
+      }
       if (aPress) {
         const el = document.activeElement;
-        if (el?.tagName === 'BUTTON' && ui.contains(el)) el.click();
+        if ((el?.tagName === 'BUTTON' || el?.type === 'checkbox') && ui.contains(el)) el.click();
       }
       if (bPress) {
         if (mode === 'paused') show('run');

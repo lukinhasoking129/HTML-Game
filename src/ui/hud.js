@@ -2,7 +2,8 @@
 import { xpToNext } from '../data/balance.js';
 import { PASSIVES } from '../data/passives.js';
 import { make, formatTime } from './dom.js';
-import { hudSlots, cardIconSrc, weaponName, weaponIconSrc, EVOLVED_LEVEL } from './labels.js';
+import { EVOLVED_LEVEL } from '../data/weapons.js';
+import { hudSlots, cardIconSrc, weaponName, weaponIconSrc } from './labels.js';
 
 const TOAST_MS = 2500;
 const AWAKEN_MS = 2500;

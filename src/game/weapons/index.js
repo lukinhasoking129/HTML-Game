@@ -1,5 +1,5 @@
 // Runs each owned weapon: timed ones (FIRE) on their own timer, continuous ones (TICK) every step.
-import { WEAPONS, WEAPON_ORDER } from '../../data/weapons.js';
+import { WEAPONS, WEAPON_ORDER, EVOLVED_LEVEL } from '../../data/weapons.js';
 import { fireClawSwipe } from './clawSwipe.js';
 import { fireGazeBeam } from './gazeBeam.js';
 import { fireTentacleLash } from './tentacleLash.js';
@@ -22,7 +22,7 @@ export function updateWeapons(world, dt) {
   for (const id of WEAPON_ORDER) {
     const level = world.inventory.weapons[id] ?? 0;
     if (level < 1) continue;
-    const lv = WEAPONS[id].levels[Math.min(level, 6) - 1];
+    const lv = WEAPONS[id].levels[Math.min(level, EVOLVED_LEVEL) - 1];
     if (TICK[id]) {
       TICK[id](world, lv, mods, dt);
       continue;

@@ -52,11 +52,21 @@ function cleanSettings(saved) {
   return out;
 }
 
+const KNOWN_KEYS = new Set(['version', 'settings', 'ichor', 'shop', 'records', 'seenHowTo']);
+
 // Turns any parsed value into a valid save: bad fields fall back to their default, unknown fields are dropped.
 // Older versions are read the same way, so a v1 save keeps its settings and ichor.
+// A newer version keeps its own version number and its unknown top-level fields, so writing it back loses nothing.
 function cleanSave(raw) {
   const out = defaultSave();
   if (!isObject(raw)) return out;
+  if (Number.isFinite(raw.version) && raw.version > SAVE_VERSION) {
+    out.version = raw.version;
+    for (const key of Object.keys(raw)) {
+      // defineProperty, not assignment, so a key named __proto__ stays plain data.
+      if (!KNOWN_KEYS.has(key)) Object.defineProperty(out, key, { value: raw[key], enumerable: true, writable: true, configurable: true });
+    }
+  }
   out.settings = cleanSettings(raw.settings);
   out.ichor = Math.floor(num(raw.ichor));
   if (isObject(raw.shop)) {

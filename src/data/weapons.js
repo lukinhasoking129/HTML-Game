@@ -1,3 +1,7 @@
+// Highest level before the evolution, and the evolution level itself. Every weapon's levels array has EVOLVED_LEVEL entries.
+export const MAX_LEVEL = 5;
+export const EVOLVED_LEVEL = 6;
+
 // Weapon stats per level. Each level holds the full, already-computed values.
 // Level 6 (the sixth entry) is the evolution: the same slot with its own stats and a new effect.
 export const WEAPONS = {

@@ -1,25 +1,41 @@
-// Menu focus for keyboard and gamepad: moves between the usable buttons under a screen, wrapping at the ends.
+// Menu focus for keyboard and gamepad: moves between the usable controls under a screen, wrapping at the ends.
+// Controls are buttons, sliders (range inputs) and checkboxes.
 
-// A button can take focus when it is enabled and rendered (display:none gives no client rects).
+// A control can take focus when it is enabled and rendered (display:none gives no client rects).
 function usable(b) {
   return !b.disabled && (b.getClientRects ? b.getClientRects().length > 0 : true);
 }
 
-// Depth-first walk, so buttons inside panels and rows are found.
-function buttonsIn(el, out = []) {
+function isControl(c) {
+  const tag = c.tagName?.toUpperCase();
+  return tag === 'BUTTON' || (tag === 'INPUT' && (c.type === 'range' || c.type === 'checkbox'));
+}
+
+// Depth-first walk, so controls inside panels and rows are found.
+function controlsIn(el, out = []) {
   for (const c of Array.from(el.children ?? [])) {
-    if (c.tagName?.toUpperCase() === 'BUTTON') {
+    if (isControl(c)) {
       if (usable(c)) out.push(c);
     } else {
-      buttonsIn(c, out);
+      controlsIn(c, out);
     }
   }
   return out;
 }
 
-// dir: 'prev' or 'next'. With nothing focused, next takes the first button and prev the last.
+// Left and right on a focused slider: moves its value by `step` (0 to 100 for these sliders) and sends the same
+// input event a mouse drag sends. Returns false when the focused element is not a slider, so the caller moves focus.
+export function nudgeRange(el, dir, step = 5) {
+  if (el?.type !== 'range') return false;
+  const next = Math.min(Number(el.max), Math.max(Number(el.min), Number(el.value) + (dir === 'prev' ? -step : step)));
+  el.value = String(next);
+  el.dispatchEvent(new Event('input'));
+  return true;
+}
+
+// dir: 'prev' or 'next'. With nothing focused, next takes the first control and prev the last.
 export function moveFocus(root, dir) {
-  const list = buttonsIn(root);
+  const list = controlsIn(root);
   if (list.length === 0) return null;
   const i = list.indexOf(document.activeElement);
   const step = dir === 'prev' ? -1 : 1;

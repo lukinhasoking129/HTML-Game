@@ -1,11 +1,12 @@
 # Generates the enemy, floor, crystal and hero SVGs in the "cut outline" style of the art sheet.
 # Each part = a colored polygon; the black outline is the same polygon pushed outward
 # with a per-vertex thickness (0.5x to 1.5x), no stroke.
-import math, random, sys
+import json, math, random, sys
 from pathlib import Path
 
 # usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the spitter, pickups and bone shard,
-#        the 12 weapon/passive icons and the 6 evolved weapon icons in icons/, the boss and the title logo (default: assets/)
+#        the 12 weapon/passive icons and the 6 evolved weapon icons in icons/, the boss and the title logo (default: assets/),
+#        plus the crawler's puppet parts in parts/ (checked against the committed enemy-crawler.svg)
 ARGS = sys.argv[1:]
 OUT = Path(ARGS[0] if ARGS else Path(__file__).resolve().parent.parent / 'assets')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -139,6 +140,7 @@ class Art:
         self.k, self.d = k, d
         self.layers = []   # (fill, polygon) already in final units
         self.points = []
+        self.marks = []    # (first, end) layer range of each group() and eye() call, in call order
 
     def _e(self, p):
         return [(x * self.k, y * self.k) for x, y in p]
@@ -146,6 +148,7 @@ class Art:
     def group(self, parts, details=()):
         """parts: (polygon, color, outline factor). Outlines of the group first, then the colors:
         parts of the same group merge with no line between them."""
+        first = len(self.layers)
         parts = [(self._e(p), color, f) for p, color, f in parts]
         for p, _, f in parts:
             if f:
@@ -157,6 +160,7 @@ class Art:
             self.points += p
         for color, p in details:
             self.layers.append((color, self._e(p)))
+        self.marks.append((first, len(self.layers)))
 
     def sliver(self, pts, f, color=BLACK):
         """inner line: thin polygon closed at both ends; width = f x outline (the hero's rib is ~0.55)."""
@@ -173,6 +177,7 @@ class Art:
         - veins: ~11% of R wide, almost constant, with a thin tip;
         - pupil: vertical slit 147% of R long, ~18% of R wide, 25% of R to the left."""
         rnd = self.rnd
+        first = len(self.layers)
         b = blob(cx, cy, r, r, rnd.choice([10, 11]), rnd, 0.1)
         ring = outline(self._e(b), 0.25 * r * self.k, rnd, var=(0.75, 1.25))
         self.layers += [(BLACK, ring), (BONE, self._e(b))]
@@ -201,29 +206,38 @@ class Art:
         ys, dxs = [-1, -0.66, -0.33, 0, 0.33, 0.66, 1], [0.03, 0.01, 0, -0.01, 0, 0.02, 0.04]
         slit = limb([(fx + dx * r, cy + y * h) for y, dx in zip(ys, dxs)], [w * r for w in (0, 0.14, 0.18, 0.18, 0.17, 0.13, 0)])
         self.layers.append((VEIN, self._e(slit)))
+        self.marks.append((first, len(self.layers)))
 
     def bbox(self):
         xs = [x for x, _ in self.points]
         ys = [y for _, y in self.points]
         return min(xs), max(xs), min(ys), max(ys)
 
-    def svg(self, name, target):
-        """viewBox with exact height = target (final units) and the same margin all around."""
+    def frame(self, name, target):
+        """viewBox (x, y, w, h) with exact height = target (final units) and the same margin all around; also the margin / height."""
         x0, x1, y0, y1 = self.bbox()
         h = y1 - y0
         pad = (target - h) / 2
         assert 0.03 * h < pad < 0.05 * h, (name, pad / h)   # margin ~4%
-        vb = (x0 - pad, y0 - pad, x1 - x0 + 2 * pad, target)
-        body = '\n'.join(f'  <path {fill(c)} d="{path(p)}"/>' for c, p in self.layers)
-        text = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb[0]:.1f} {vb[1]:.1f} {vb[2]:.1f} {vb[3]:.1f}" '
+        return (x0 - pad, y0 - pad, x1 - x0 + 2 * pad, target), pad / h
+
+    @staticmethod
+    def markup(vb, layers):
+        """SVG text of the given (fill, polygon) layers in the viewBox vb; every sprite and part file is written with it."""
+        body = '\n'.join(f'  <path {fill(c)} d="{path(p)}"/>' for c, p in layers)
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb[0]:.1f} {vb[1]:.1f} {vb[2]:.1f} {vb[3]:.1f}" '
                 f'width="{vb[2]:.0f}" height="{vb[3]:.0f}">\n{body}\n</svg>\n')
-        (OUT / name).write_text(text, encoding='utf-8')
+
+    def svg(self, name, target):
+        vb, margin = self.frame(name, target)
+        (OUT / name).write_text(self.markup(vb, self.layers), encoding='utf-8', newline='\n')
         print(f'{name}: viewBox {vb[2]:.1f} x {vb[3]:.1f} units = {vb[2] * 0.64:.0f} x {vb[3] * 0.64:.0f} px in the game, '
-              f'k={self.k:.3f}, margin {pad / h:.1%}, {len(self.layers)} polygons')
+              f'k={self.k:.3f}, margin {margin:.1%}, {len(self.layers)} polygons')
 
 
 def generate(draw, target, name, d=None):
-    """finds the k that makes the viewBox height = target (the outline is fixed for the piece, so it iterates)."""
+    """finds the k that makes the viewBox height = target (the outline is fixed for the piece, so it iterates).
+    Returns the Art, so callers can reuse its layers and marks."""
     d = d or max(OUTLINE_PCT * target, OUTLINE_MIN)
     k = 1.0
     for _ in range(6):
@@ -232,6 +246,7 @@ def generate(draw, target, name, d=None):
     art = draw(k, d)
     art.svg(name, target)
     print(f'   outline {d:.2f} units = {d / target:.1%} of the height = {d * 0.64:.1f} px in the game')
+    return art
 
 
 # ---------------------------------------------------------------- enemy tones
@@ -485,7 +500,7 @@ def floor(seed=5, L=256, n=20, dmin=44):
     text = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {L} {L}" width="{L}" height="{L}">\n'
             f'  <rect width="{L}" height="{L}" fill="{JOINT}"/>\n'
             f'  <g id="t">\n{body}\n  </g>\n{uses}\n</svg>\n')
-    (OUT / 'floor.svg').write_text(text, encoding='utf-8')
+    (OUT / 'floor.svg').write_text(text, encoding='utf-8', newline='\n')
     print(f'floor.svg: {L} x {L}, {n} slabs, joint {2 * HALF_JOINT:.1f} (+-20%), {len(shapes)} shapes')
 
 
@@ -867,7 +882,7 @@ def icon(draw, name, seed, passive=False, evolved=False):
     body = '\n'.join(f'  <path {fill(c)} d="{path(p)}"/>' for c, p in icon_frame(passive, evolved) + A.layers)
     (OUT / 'icons').mkdir(exist_ok=True)
     (OUT / 'icons' / f'{name}.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {ICON} {ICON}" '
-                                               f'width="{ICON}" height="{ICON}">\n{body}\n</svg>\n', encoding='utf-8')
+                                               f'width="{ICON}" height="{ICON}">\n{body}\n</svg>\n', encoding='utf-8', newline='\n')
     print(f'icons/{name}.svg: drawing {x1 - x0:.0f} x {y1 - y0:.0f} of {ICON}, {len(A.layers)} polygons')
 
 
@@ -1244,6 +1259,50 @@ def logo(k, d, seed=97, words=('ABYSS', 'GAZER'), face=LOGO_FACE):
     return A
 
 
+# ---------------------------------------------------------------- crawler puppet parts
+# The crawler is cut into pieces that turn on their own pivots. A piece is a slice of the sprite's layers, written with
+# the sprite's full viewBox, so the pieces put back in order rebuild enemy-crawler.svg byte for byte.
+# Legs in crawler()'s order: (id, side -1 left / 1 right, tripod 0 or 1, hip pivot, foot tip), design units.
+CRAWLER_LEGS = [('leg_l_low', -1, 0, (46, 52), (19, 72)), ('leg_l_mid', -1, 1, (40, 42), (5, 59)),
+                ('leg_l_high', -1, 0, (42, 33), (5, 33)), ('leg_r_low', 1, 1, (73, 52), (104, 74)),
+                ('leg_r_mid', 1, 0, (80, 41), (118, 58)), ('leg_r_high', 1, 1, (78, 31), (117, 29))]
+
+
+def crawler_parts(target=55):
+    """Writes parts/enemy-crawler/<id>.svg and parts/enemy-crawler.json (drawing order = list order), after checking that
+    the pieces, in order, rebuild the committed assets/enemy-crawler.svg byte for byte."""
+    A = generate(crawler, target, 'enemy-crawler.svg')
+    vb, _ = A.frame('enemy-crawler.svg', target)
+    M, k = A.marks, A.k
+    assert len(M) == 21, len(M)   # 4 spikes, 6 legs x (thigh, tip), shell, 2 pincers, head, eye
+    span = lambda i, j: list(range(M[i][0], M[j][1]))
+    u = lambda x, y: [round(x * k, 2), round(y * k, 2)]   # pivots and feet in the path data's coordinates
+    pieces = [dict(id='spikes', layers=span(0, 3), pivot=u(60, 24), parent='shell', side=None, tripod=None, foot=None)]
+    for i, (name, side, tripod, hip, foot) in enumerate(CRAWLER_LEGS):
+        pieces.append(dict(id=name, layers=span(4 + 2 * i, 5 + 2 * i), pivot=u(*hip), parent='shell', side=side,
+                           tripod=tripod, foot=u(*foot)))
+    pieces.append(dict(id='shell', layers=span(16, 16), pivot=u(61, 45), parent=None, side=None, tripod=None, foot=None))
+    pieces.append(dict(id='head', layers=span(17, 20), pivot=u(60, 46), parent='shell', side=None, tripod=None, foot=None))
+
+    used = [c for p in pieces for c in p['layers']]
+    assert used == list(range(len(A.layers))), 'pieces leave out or reorder a layer'
+    committed = (Path(__file__).resolve().parent.parent / 'assets' / 'enemy-crawler.svg').read_text(encoding='utf-8')
+    assert A.markup(vb, [A.layers[c] for c in used]) == committed, 'pieces do not rebuild assets/enemy-crawler.svg'
+    print('parts: the pieces in order = assets/enemy-crawler.svg, byte for byte')
+
+    folder = OUT / 'parts' / 'enemy-crawler'
+    folder.mkdir(parents=True, exist_ok=True)
+    for p in pieces:
+        (folder / f"{p['id']}.svg").write_text(A.markup(vb, [A.layers[c] for c in p['layers']]), encoding='utf-8', newline='\n')
+    info = dict(sprite='enemy-crawler.svg', viewBox=[round(v, 2) for v in vb],
+                note='pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; '
+                     'order is the drawing order; file is relative to parts/',
+                parts=[dict(id=p['id'], file=f"enemy-crawler/{p['id']}.svg", pivot=p['pivot'], parent=p['parent'], order=i,
+                            side=p['side'], tripod=p['tripod'], foot=p['foot']) for i, p in enumerate(pieces)])
+    (OUT / 'parts' / 'enemy-crawler.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    print(f'parts/enemy-crawler: {len(pieces)} pieces written')
+
+
 if __name__ == '__main__':
     # hero outline = 2.7% of the DRAWING's height (viewBox without the margin), rule from the arte-jogo skill v6; the
     # enemies still use the whole viewBox (2.9-3.2% measured) and do not change, so the approved assets stay identical
@@ -1251,7 +1310,7 @@ if __name__ == '__main__':
     blinking = lambda k, dd: watcher(k, dd, eye='closed')
     generate(watcher, 100, 'hero.svg', d_hero)
     generate(blinking, 100, 'hero-blink.svg', d_hero)
-    generate(crawler, 55, 'enemy-crawler.svg')
+    crawler_parts(55)
     generate(flyer, 60, 'enemy-flyer.svg')
     generate(brute, 180, 'enemy-brute.svg')
     floor()

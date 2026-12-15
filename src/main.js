@@ -23,6 +23,7 @@ import { createMusic } from './audio/music.js';
 import { make, setUiSound, formatTime } from './ui/dom.js';
 import { setupBossRush } from './game/bossrush.js';
 import * as title from './ui/title.js';
+import * as startScreen from './ui/start.js';
 import * as hud from './ui/hud.js';
 import { joystick } from './ui/joystick.js';
 import { moveFocus, nudgeRange } from './ui/focusnav.js';
@@ -42,7 +43,7 @@ const SPRITE_NAMES = [
   'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
 ];
 // URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed (N >= 0), ?stress=1 starts stress runs,
-// ?mode=bossrush puts the focus on the Boss Rush button of the title (it does not start the run by itself).
+// ?mode=bossrush puts the focus on the Boss Rush button of the title and skips the opening screen (it does not start the run by itself).
 const params = new URLSearchParams(window.location.search);
 const debugOn = params.get('debug') === '1';
 const stressOn = params.get('stress') === '1';
@@ -71,6 +72,7 @@ let victorySlow = false; // the Matriarch's slow motion already started for this
 let runBossRush = false; // the current run is a Boss Rush; Retry keeps the mode
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
 const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+const coarsePointer = matchMedia('(pointer: coarse)').matches; // touch screen: the opening prompt says "Tap"
 // Options are read each frame, so the settings screen can change them live.
 let settings;
 try {
@@ -147,7 +149,7 @@ try {
 }
 cache = createSpriteCache(sprites, dpr);
 
-// Screens: title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except title and gameover.
+// Screens: start -> title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
 let mode = 'title';
 let hudOn = false;
@@ -161,6 +163,7 @@ function show(next, { focusId = null, bossRush = false } = {}) {
     r.wasHeld = true;
     r.next = Infinity;
   }
+  startScreen.unmount();
   title.unmount();
   cards.unmount();
   pause.unmount();
@@ -212,6 +215,7 @@ function show(next, { focusId = null, bossRush = false } = {}) {
       focusId,
     });
   }
+  if (next === 'start') startScreen.mount(ui, { onStart: startFromStart, coarse: coarsePointer });
   if (next === 'credits') credits.mount(ui, { onBack: () => show('title') });
   if (next === 'howto') {
     howto.mount(ui, {
@@ -317,6 +321,13 @@ function openSettings() {
   show('settings');
 }
 
+// The opening screen's first key, click, tap or pad button: the audio unlocks first, then the title opens and its music starts.
+function startFromStart() {
+  if (mode !== 'start') return;
+  onGesture();
+  show('title');
+}
+
 // The first run of a player goes through How to play; later runs start at once.
 function beginRun({ bossRush = false } = {}) {
   if (readSave().seenHowTo) startRun({ bossRush });
@@ -386,7 +397,7 @@ window.addEventListener('blur', pauseIfRunning);
 
 spawnTitleCrowd(world);
 if (stressOn) startRun(); // a stress run measures the game, so it skips the menus
-else show('title');
+else show(bossRushFocus ? 'title' : 'start'); // the Boss Rush link goes straight to the title
 if (debugOn) debug.mount(ui);
 
 // Browsers block sound until a gesture, so the audio context is made on the first one.
@@ -418,6 +429,7 @@ startLoop({
     const bPress = pad.b && !padPrev.b;
     const startPress = pad.start && !padPrev.start;
     padPrev = { a: pad.a, b: pad.b, start: pad.start };
+    if (mode === 'start' && (aPress || bPress || startPress)) startScreen.press();
     // Repeat state advances every step; show() blocks a direction held across a screen change until it is released.
     const menuSteps = MENU_STEPS.filter(([name]) => repeatFire(padRepeat[name], pad[name], dt));
     // Drain both keys every step so a press made on another screen cannot pause the run later.

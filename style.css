@@ -806,6 +806,34 @@ body {
   text-shadow: 2px 2px 0 var(--ag-ink);
 }
 
+/* Opening screen: the logo and a prompt that pulses slowly; still with reduced motion. */
+.ag-start-prompt {
+  margin: 0;
+  color: var(--ag-bone);
+  font-family: var(--ag-title);
+  font-size: clamp(18px, 3vw, 28px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 2px 2px 0 var(--ag-ink);
+  animation: ag-prompt-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes ag-prompt-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-start-prompt {
+    animation: none;
+  }
+}
+
 /* Upgrades: one row per upgrade, level pips, effect text and the Buy button on the right. */
 .ag-shop-list {
   box-sizing: border-box;

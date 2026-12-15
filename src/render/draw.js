@@ -12,6 +12,8 @@ const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) si
 const AURA = { crawler: '#b0213a', flyer: '#9c6c10', brute: '#7b2fb0', spitter: '#537814' }; // elite ring colour per type
 const actors = []; // reused each frame
 const blink = { next: -1, until: -1, last: 0 };
+const enemyPoseOut = {}; // reused each frame, filled by enemyPose
+const heroPoseOut = {}; // reused each frame, filled by heroPose
 
 const randomGap = () => 3 + Math.random() * 2;
 
@@ -30,6 +32,9 @@ function heroBlinking(t) {
 // Draws a pre-rendered canvas centred on a screen point.
 const drawCentred = (ctx, c, x, y) => ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
 
+// True when a circle of radius r around a canvas point misses the canvas, so its draw call can be skipped.
+const offCanvas = (x, y, r, cw, ch) => x + r < 0 || x - r > cw || y + r < 0 || y - r > ch;
+
 // Vein Pools: width = 2 x radius, fading over the last 0.5 s.
 function drawPools(ctx, world, cache, zoom, toX, toY) {
   const size = cache.worldSize('vein-pool');
@@ -46,6 +51,7 @@ function drawAura(ctx, e, c, x, y, zd, t) {
   const pulse = Math.sin(2 * Math.PI * 2 * t);
   const r = 0.62 * Math.max(c.width, c.height) * (1 + 0.06 * pulse);
   ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); // the previous foe leaves its own matrix set
   ctx.beginPath();
   ctx.arc(x, y, r, 0, 2 * Math.PI);
   ctx.globalAlpha = 0.18;
@@ -63,20 +69,23 @@ function drawAura(ctx, e, c, x, y, zd, t) {
 
 // Foe sprite at its size (elites are bigger), mirrored by facing, with a per-type motion pose.
 // Spitters blink white during their windup. The pivot is the feet, like the hero's.
-function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t) {
+function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch) {
   const name = ENEMIES[e.type].sprite;
   const blinkOn = e.windup && Math.floor(t / 0.05) % 2 === 0;
   const c = cache.get(name, cache.worldSize(name).h * e.scale, zoom, e.flash > 0 || blinkOn);
   const x = Math.round(toX(e.x));
   const y = Math.round(toY(e.y));
+  // Reach from the centre: the feet pivot is half a sprite below it, the rotated sprite stays inside its diagonal, and the aura circle is centred on it.
+  if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2 + 8 + 4 * zd, cw, ch)) return;
   if (e.elite) drawAura(ctx, e, c, x, y, zd, t);
-  const pose = enemyPose(e.type, t, e.phase);
-  ctx.save();
-  ctx.translate(x + pose.ox * zd, y + c.height / 2 + pose.oy * zd);
-  ctx.rotate(pose.rot * e.facing);
-  ctx.scale(pose.sx * e.facing, pose.sy);
+  const pose = enemyPose(e.type, t, e.phase, enemyPoseOut);
+  // One matrix for translate x rotate x scale (facing mirrors the x axis): the sprite is drawn at its feet.
+  const cs = Math.cos(pose.rot * e.facing);
+  const sn = Math.sin(pose.rot * e.facing);
+  const kx = pose.sx * e.facing;
+  const ky = pose.sy;
+  ctx.setTransform(cs * kx, sn * kx, -sn * ky, cs * ky, x + pose.ox * zd, y + c.height / 2 + pose.oy * zd);
   ctx.drawImage(c, -c.width / 2, -c.height);
-  ctx.restore();
 }
 
 const LASH_SEGS = 12; // points per edge of a tentacle
@@ -184,17 +193,18 @@ function drawDecals(ctx, fx, toX, toY, zd) {
 }
 
 // Dust squares and bone chips (small spinning diamonds). Fades over each particle's life.
-function drawParticles(ctx, fx, toX, toY, zd) {
+function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
   let color = null;
   for (const p of fx.particles) {
+    const x = toX(p.x);
+    const y = toY(p.y);
+    const s = p.size * zd;
+    if (offCanvas(x, y, 2 * s + 2, cw, ch)) continue; // a chip spins, so its reach is its diagonal
     ctx.globalAlpha = 1 - p.t / p.life;
     if (p.color !== color) {
       color = p.color;
       ctx.fillStyle = color;
     }
-    const x = toX(p.x);
-    const y = toY(p.y);
-    const s = p.size * zd;
     if (!p.chip) {
       ctx.fillRect(x - s / 2, y - s / 2, s, s);
       continue;
@@ -230,7 +240,7 @@ function drawBursts(ctx, fx, toX, toY, zd) {
 }
 
 // Damage numbers: cream with a black outline. Two font settings per frame, one normal and one for big hits.
-function drawNumbers(ctx, fx, toX, toY, zd) {
+function drawNumbers(ctx, fx, toX, toY, zd, cw, ch) {
   if (fx.numbers.length === 0) return;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -239,12 +249,14 @@ function drawNumbers(ctx, fx, toX, toY, zd) {
   ctx.strokeStyle = INK;
   ctx.fillStyle = BONE;
   for (const big of [false, true]) {
-    ctx.font = `900 ${(big ? 28 : 20) * zd}px "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif`;
+    const px = (big ? 28 : 20) * zd;
+    ctx.font = `900 ${px}px "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif`;
     for (const n of fx.numbers) {
       if (n.big !== big) continue;
-      ctx.globalAlpha = 1 - n.t / NUMBER_LIFE;
       const x = toX(n.x);
       const y = toY(n.y);
+      if (offCanvas(x, y, 4 * px, cw, ch)) continue; // room for a four-digit number
+      ctx.globalAlpha = 1 - n.t / NUMBER_LIFE;
       const text = String(Math.round(n.amount));
       ctx.strokeText(text, x, y);
       ctx.fillText(text, x, y);
@@ -445,11 +457,18 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   const gemName = (value) => (value >= 20 ? 'gem-large' : value >= 5 ? 'gem-medium' : 'gem-small');
   for (const g of world.gems.items) {
     const c = cache.get(gemName(g.value), cache.worldSize(gemName(g.value)).h, zoom);
-    drawCentred(ctx, c, toX(g.x), toY(g.y));
+    const x = toX(g.x);
+    const y = toY(g.y);
+    if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;
+    drawCentred(ctx, c, x, y);
   }
   for (const it of world.items.items) {
     const name = ITEMS[it.kind].sprite;
-    drawCentred(ctx, cache.get(name, cache.worldSize(name).h, zoom), toX(it.x), toY(it.y));
+    const c = cache.get(name, cache.worldSize(name).h, zoom);
+    const x = toX(it.x);
+    const y = toY(it.y);
+    if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;
+    drawCentred(ctx, c, x, y);
   }
   drawLashes(ctx, world, toX, toY, zd);
 
@@ -459,13 +478,13 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   actors.push(p);
   actors.sort((a, b) => a.y - b.y);
 
-  const heroPoseNow = heroPose(p.animT, p.moving);
+  const heroPoseNow = heroPose(p.animT, p.moving, heroPoseOut);
   // The hero also blinks while invulnerable after a Second Chance (2 s, a flip every 0.1 s).
   const blinking = heroBlinking(t) || (p.invulnT > 0 && Math.floor(p.invulnT / 0.1) % 2 === 0);
 
   for (const a of actors) {
     if (a !== p) {
-      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t);
+      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch);
       continue;
     }
 
@@ -475,6 +494,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     const c = cache.get(name, size.h, zoom);
     const pivotX = toX(p.x - size.w / 2 + HERO_EYE_X * size.w);
     const pivotY = toY(p.y + size.h / 2);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); // the hero's translate builds on the transform, so start from identity
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.rotate(heroPoseNow.rot * p.facing);
@@ -483,6 +503,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.drawImage(c, -HERO_EYE_X * c.width, -c.height);
     ctx.restore();
   }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); // enemies leave their own matrix set; the shots below draw in screen space
 
   // 5. Enemy shots.
   for (const s of world.shots.items) {
@@ -532,9 +553,9 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // Particles and chips, level-up bursts, damage numbers (only with effects).
   if (fx) {
-    drawParticles(ctx, fx, toX, toY, zd);
+    drawParticles(ctx, fx, toX, toY, zd, cw, ch);
     drawBursts(ctx, fx, toX, toY, zd);
-    if (numbers) drawNumbers(ctx, fx, toX, toY, zd);
+    if (numbers) drawNumbers(ctx, fx, toX, toY, zd, cw, ch);
   }
 
   // 8. Hero health bar, 36 units below the hero's centre.

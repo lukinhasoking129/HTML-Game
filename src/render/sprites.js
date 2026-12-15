@@ -19,7 +19,9 @@ export async function loadSprites(names) {
 }
 
 export function createSpriteCache(sprites, dpr) {
-  const cache = new Map();
+  // Name, then height in device px, gives the canvas. The white flash has its own map so no key string is built per call.
+  const plain = new Map();
+  const flash = new Map();
 
   const worldSize = (name) => {
     const s = sprites.get(name);
@@ -31,11 +33,16 @@ export function createSpriteCache(sprites, dpr) {
     worldSize,
     // worldHeight is the sprite's height in world units; the canvas is drawn at its exact pixel size.
     get(name, worldHeight, zoom, white = false) {
-      const s = sprites.get(name);
       const hPx = Math.max(1, Math.round(worldHeight * zoom * dpr));
-      const key = name + '|' + hPx + '|' + white;
-      let c = cache.get(key);
+      const store = white ? flash : plain;
+      let byHeight = store.get(name);
+      if (!byHeight) {
+        byHeight = new Map();
+        store.set(name, byHeight);
+      }
+      let c = byHeight.get(hPx);
       if (c) return c;
+      const s = sprites.get(name);
       const wPx = Math.max(1, Math.round(hPx * (s.vbW / s.vbH)));
       c = document.createElement('canvas');
       c.width = wPx;
@@ -47,11 +54,12 @@ export function createSpriteCache(sprites, dpr) {
         g.fillStyle = '#ffffff';
         g.fillRect(0, 0, wPx, hPx);
       }
-      cache.set(key, c);
+      byHeight.set(hPx, c);
       return c;
     },
     clear() {
-      cache.clear();
+      plain.clear();
+      flash.clear();
     },
   };
 }

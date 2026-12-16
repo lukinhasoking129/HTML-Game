@@ -7,6 +7,7 @@ from pathlib import Path
 # usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the spitter, pickups and bone shard,
 #        the 12 weapon/passive icons and the 6 evolved weapon icons in icons/, the boss and the title logo (default: assets/),
 #        plus the puppet parts of the crawler, flyer, brute and spitter in parts/ (each checked against its committed sprite)
+# ---------------------------------------------------------------- output folder, palette and scale
 ARGS = sys.argv[1:]
 OUT = Path(ARGS[0] if ARGS else Path(__file__).resolve().parent.parent / 'assets')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -19,6 +20,7 @@ OUTLINE_PCT, OUTLINE_MIN = 0.027, 100 / 64
 MARGIN = 0.04
 
 
+# ---------------------------------------------------------------- drawing tools: outline, paths, the Art class
 def area(p):
     return 0.5 * sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))
 
@@ -249,7 +251,22 @@ def generate(draw, target, name, d=None):
     return art
 
 
-# ---------------------------------------------------------------- enemy tones
+def turn(p, c, a):
+    """p rotated by a (radians) around c."""
+    ca, sa = math.cos(a), math.sin(a)
+    return [(c[0] + (x - c[0]) * ca - (y - c[1]) * sa, c[1] + (x - c[0]) * sa + (y - c[1]) * ca) for x, y in p]
+
+
+def crescent(p, c, a0, a1, t):
+    """flat shade band: the edge of polygon p between the angles a0..a1 (seen from c, -pi..pi) and an inner edge
+    pulled t of the way towards c, thinning to nothing at both ends."""
+    ang = lambda q: math.atan2(q[1] - c[1], q[0] - c[0])
+    arc = sorted((q for q in p if a0 < ang(q) < a1), key=ang)
+    s = lambda q: t * math.sin(math.pi * (ang(q) - a0) / (a1 - a0))
+    return arc + [(q[0] + (c[0] - q[0]) * s(q), q[1] + (c[1] - q[1]) * s(q)) for q in arc[::-1]]
+
+
+# ---------------------------------------------------------------- enemies: tones, crawler, flyer, brute, spitter and its spit
 WINE = dict(light='#b0213a', base='#85132a', shadow='#5c1036')   # crawler
 OCHRE = dict(light='#9c6c10', base='#704a0b', shadow='#4e260a')  # flyer
 PURPLE = dict(light='#7b2fb0', base='#561a86', shadow='#3f1456')  # brute
@@ -357,79 +374,55 @@ def brute(k, d, T=PURPLE, seed=37):
     return A
 
 
-# ---------------------------------------------------------------- XP crystals
-# Crystal shard: lumpy polygon with sharp corners, black cut outline (1 px minimum in the game, even past 2.7%:
-# tiny piece) and 3 flat facets WITHOUT a black line between them (black would swallow the piece): light on the
-# sides facing the light (top-left), dark on the sides facing bottom-right, base on the rest.
-GEM_BONE = dict(light=BONE, base='#c7cc9b', shadow='#949968')   # bone shadow pulled towards yellow (L 199 / 148)
-GEM_TEAL = dict(light='#a8f0e2', base='#3fc4c0', shadow='#078095')  # teal of the hero's eye (L 224 / 167 / 104)
-GEM_LIGHT = (-0.6, -0.8)
+BILE = dict(light='#537814', base='#3a5410', shadow='#263212')   # spitter: bile green, hue ~83 (L 105 / 74 / 45)
+VENOM = '#9cc22a'   # the bile itself (L 175): veins of the sac, the loaded spout and the spit
 
 
-def facets(p, c, T):
-    """p: crystal outline; c: the inner point where the facets meet. Each triangle (c, p[i], p[i+1])
-    takes its tone from the side's normal; consecutive triangles of the same tone become one fan (no seam)."""
-    s = 1 if area(p) > 0 else -1
-    n = len(p)
-    tones = []
-    for i in range(n):
-        (x1, y1), (x2, y2) = p[i], p[(i + 1) % n]
-        L = math.hypot(x2 - x1, y2 - y1)
-        lit = (s * (y2 - y1) * GEM_LIGHT[0] - s * (x2 - x1) * GEM_LIGHT[1]) / L
-        tones.append('light' if lit > 0.3 else 'shadow' if lit < -0.3 else None)
-    i0 = next(i for i in range(n) if tones[i] != tones[i - 1])   # starts at a tone change: no fan wraps around
-    fans, color, pts = [], None, []
-    for j in range(n + 1):
-        i = (i0 + j) % n
-        if j == n or tones[i] != color:
-            if color:
-                fans.append((T[color], [c] + pts + [p[i]]))
-            color, pts = tones[i], []
-        pts.append(p[i])
-    return fans
-
-
-def crystal(k, d, T, seed, shards, glint=None):
-    """shards: (outline, centre of the facets), back one first, front one last; each has its own outline,
-    so the front one cuts the back one with black (reads as 2 points).
-    glint: (color, line, width in px in the game), a thin streak on the lit side of the front shard (never a dot:
-    a light dot inside a black outline reads as an eye)."""
-    A = Art(seed, k, d)
-    for i, (p, c) in enumerate(shards):
-        p = jitter(p, 1.0, A.rnd)
-        Ti = T[i] if isinstance(T, list) else T   # a list gives one tone per shard
-        detail = facets(p, c, Ti)
-        if glint and i == len(shards) - 1:
-            color, line, px = glint
-            detail.append((color, limb(line, [0] + [px * OUTLINE_MIN / k] * (len(line) - 2) + [0])))
-        A.group([(p, Ti['base'], 1)], detail)
+def spitter(k, d, T=BILE, seed=41):
+    """shooter, front-on: a swollen bile sac on a tripod of stilt legs (a turret: it stops and fires); a fleshy spout
+    leaves the top of the sac, bends to the right and ends in a bone collar with the bile at the lip. Small head low
+    on the left with the eye, far from the spout (eye + opening side by side would read as a face)."""
+    A = Art(seed, k, d); r = A.rnd
+    # back leg (shadow), behind everything, a bit to the right of the middle
+    A.group([(jitter(tentacle([(64, 72), (72, 85), (70, 97)], [9, 7, 6], 5), 0.3, r), T['shadow'], 1)])
+    A.group([(tentacle([(70, 97), (69, 104), (70, 111)], [6, 3.5, 0], 4), BONE, 0.8)])
+    # side legs: knee up and out, a long, almost straight bone shin to the ground (stilts, not tusks);
+    # the right one higher and longer
+    for thigh, shin in (([(46, 66), (28, 56), (16, 60)], [(16, 60), (12, 82), (10, 104)]),
+                        ([(72, 64), (92, 50), (105, 56)], [(105, 56), (109, 80), (112, 104)])):
+        A.group([(jitter(tentacle(thigh, [10, 8, 7], 5), 0.3, r), T['base'], 1)])
+        A.group([(tentacle(shin, [7, 5, 0], 5), BONE, 0.8)])
+    # barrel: a thick fleshy spout from the top-right of the sac, up and to the right at ~45 degrees (behind the sac:
+    # the sac's outline cuts its base), flared at the mouth, the bile at the lip and a bone collar before it
+    # (bent and ribbed like a trunk: straight and smooth it read as a bottle neck)
+    A.group([(jitter(tentacle([(66, 24), (76, 8), (89, -2), (100, -9)], [17, 14, 12, 17], 7), 0.3, r), T['light'], 1)],
+            [(VENOM, limb([(95, -16), (100, -9), (104, -3)], [0, 5, 0])),
+             A.sliver([(64, 13), (71, 16), (77, 19)], 0.5), A.sliver([(73, 2), (78, 7), (83, 10)], 0.5)])
+    A.group([(tentacle([(84, -10), (89, -3), (93, 4)], [5, 6.5, 5], 4), BONE, 0.8)])
+    # the sac: base, a shadow belly and the bile glowing through its skin: zigzag veins with branches leaving the
+    # barrel (like the eye's veins; long smooth stripes made it a watermelon)
+    sac = jitter(blob(56, 40, 30, 27, 12, r, 0.07, rot=0.2), 0.4, r)
+    veins = [A.sliver(c, 0.5, VENOM) for c in ([(66, 20), (60, 26), (62, 33), (55, 39)], [(60, 26), (52, 25), (47, 30)],
+                                               [(73, 26), (74, 33), (69, 38), (72, 46)], [(74, 33), (80, 38)],
+                                               [(62, 17), (54, 17), (50, 13)])]
+    A.group([(sac, T['base'], 1)], [(T['shadow'], crescent(sac, (56, 40), 0.15, 2.9, 0.4))] + veins)
+    # small head low on the left (highlight) with the hero's eye
+    A.group([(jitter(blob(40, 63, 15, 13, 9, r, 0.06), 0.3, r), T['light'], 1)])
+    A.eye(39.5, 62.5, 8)
     return A
 
 
-def gem_small(k, d, T=GEM_TEAL, seed=101):
-    """value 1: simple 5-sided shard, the top point tips a bit to the right. Light teal, never the crawler's wine:
-    in the game the wine read as enemy scraps, not as a prize."""
-    return crystal(k, d, T, seed, [([(56, 0), (80, 36), (48, 100), (22, 60), (30, 22)], (54, 50))])
+def spit(k, d, seed=43):
+    """the spitter's shot: a lumpy bile ball, a shadow crescent at the bottom-right in the spitter's highlight and a
+    light streak at the top-left (a streak, never a dot: a light dot in a black outline reads as an eye)."""
+    A = Art(seed, k, d); r = A.rnd
+    ball = blob(50, 50, 46, 42, 9, r, 0.08)
+    streak = limb([(20, 52), (26, 32), (42, 18)], [0, 1.2 * OUTLINE_MIN / k, 0])
+    A.group([(ball, VENOM, 1)], [(BILE['light'], crescent(ball, (50, 50), -0.6, 2.3, 0.45)), (BONE, streak)])
+    return A
 
 
-def gem_medium(k, d, T=GEM_BONE, seed=103):
-    """value 5: the diamond of the small one, taller and with the right shoulder chipped (one more side); the bone facet
-    is only the top-left one, the rest is bone shadow (all light, would steal the hero's eye's attention).
-    Nearly vertical sides on both sides make a grain/seed: the widest one is at the top, as in the small one."""
-    return crystal(k, d, T, seed, [([(52, 0), (72, 18), (86, 36), (48, 108), (20, 62), (28, 22)], (50, 46))])
-
-
-def gem_large(k, d, T=None, seed=107):
-    """value 20: 2 points - the main shard, tall and crooked, and a smaller one behind pointing up-left,
-    much lower (with both points at the same height the silhouette becomes a heart). The back one in the hero's tones,
-    the front one in teal with a bone streak: all dark, the most valuable one vanished on the floor.
-    (HERO is defined further down.)"""
-    T = T or [HERO, GEM_TEAL]
-    back = ([(-6, 26), (28, 48), (40, 88), (24, 96), (2, 62)], (18, 62))
-    front = ([(60, 0), (84, 26), (90, 52), (72, 102), (40, 112), (32, 70), (40, 24)], (64, 56))
-    return crystal(k, d, T, seed, [back, front], glint=(BONE, [(56, 10), (46, 30), (42, 54)], 1.0))
-
-
+# ---------------------------------------------------------------- floor: the stone tile
 def floor(seed=5, L=256, n=20, dmin=44):
     """stone slabs in a mosaic that repeats every L (made for 256 px on screen).
     Each slab = the Voronoi cell (which wraps around the mosaic) shrunk evenly: each side recedes HALF_JOINT
@@ -504,7 +497,7 @@ def floor(seed=5, L=256, n=20, dmin=44):
     print(f'floor.svg: {L} x {L}, {n} slabs, joint {2 * HALF_JOINT:.1f} (+-20%), {len(shapes)} shapes')
 
 
-# ---------------------------------------------------------------- hero (version 2)
+# ---------------------------------------------------------------- hero
 # Hero tones: head = highlight, limbs = base, torso and back parts = shadow. Only the hero is petrol blue.
 HERO = dict(light='#078095', base='#085a6c', shadow='#0d315a')
 # Roles new to the hero only: the hood's void (L ~25, distinct from the outline L 1) and the abyss glow, a flat
@@ -547,18 +540,18 @@ def hem(A, T, P, r, cloak, tentacles, lining, shadow, details=()):
             [(T['shadow'], [P(*q) for q in shadow])] + list(details))
 
 
-# ---------------------------------------------------------------- "The Watcher" (draft B1 chosen, finish v3)
+# ---------------------------------------------------------------- hero: The Watcher, the eye in the dark
 # The eye peeks out of the dark: the void shows around it and the light comes out of the eye downwards. DIM_GLOW is the
 # weak glow (dark cyan, L 65), only below: a half-moon under the eye and a reflection on the bottom edge of the opening.
 # On top, dark.
 DIM_GLOW = '#0f4f4d'
 HOOK = ([(-0.3, -2.35), (-0.95, -2.6), (-1.65, -2.5), (-2.15, -2.05), (-2.35, -1.5), (-2.15, -1.1)],
-        [0.62, 0.5, 0.4, 0.3, 0.18, 0])   # the hood's hooked tip from draft B1
-# hood 5% wider than B1's (the void grew 5%) and with a lower front (collar): the opening stays closed at the bottom
+        [0.62, 0.5, 0.4, 0.3, 0.18, 0])   # the hood's hooked tip
+# hood 5% wider and with a lower front (collar): the opening stays closed at the bottom
 # and the reflection has somewhere to hit
 WATCHER_HOOD = [(x * 1.05, y) for x, y in HOOD[:14]] + [(1.55, 2.0), (0.8, 2.12), (0.0, 2.3), (-0.85, 2.12), (-1.55, 2.0)]
 WATCHER_HOOD_SHADOW = [(x * 1.05, y) for x, y in HOOD_SHADOW]
-# hem shorter than B1's, so the feet show; the valleys are where the feet and the folds come out
+# hem shorter, so the feet show; the valleys are where the feet and the folds come out
 WATCHER_HEM = [(-3.0, 3.5), (-2.45, 3.05), (-1.85, 3.6), (-1.15, 3.0), (-0.45, 3.65), (0.3, 3.05), (1.05, 3.5),
                (1.65, 3.0), (2.3, 3.5)]
 WATCHER_LINING = [(-2.6, 2.5), (2.6, 2.5), (2.7, 3.35), (1.5, 3.4), (0.4, 3.45), (-0.9, 3.45), (-2.6, 3.4)]
@@ -600,15 +593,15 @@ def eye_light(ring, c, u):
 
 
 def eye_in_the_dark(A, T, P, r, open_eye=True):
-    """hood with the hook and the void; the eye (the same Art.eye) smaller than B1's, so the dark shows around it.
+    """hood with the hook and the void; the eye (the same Art.eye) kept small, so the dark shows around it.
     The eye's light goes only downward: a GLOW edge stuck to the ring and a DIM_GLOW half-moon (behind the eye), and a
     DIM_GLOW reflection on the bottom edge of the opening. On top, the hood's shadow (the void itself) covers ~13% of the
     top of the white.
     open_eye=False: the eye vanishes in the dark and leaves a glint streak (the same rnd calls: the body doesn't change)."""
     rnd = A.rnd
     cx, cy = P(0, 0)
-    void_r, eye_r, top = 1.8 * r, 0.9 * r, cy - 0.8 * r   # B1's void + 5%; white ~0.8 of B1's (1.14 r)
-    # top in a point lower than B1's (leaves hood on top: the brim that casts the shadow) and the bottom a bit
+    void_r, eye_r, top = 1.8 * r, 0.9 * r, cy - 0.8 * r   # void 1.8 r, white 0.9 r: the dark shows around the white
+    # top at a lower point (leaves hood on top: the brim that casts the shadow) and the bottom a bit
     # deeper (room for the light below)
     void = [(x + (cy - y) * 0.12 * (y < top), y - (top - y) * 0.15 * (y < top) + (y - cy) * 0.06 * (y > cy))
             for x, y in blob(cx, cy + 0.02 * r, void_r, void_r, 12, rnd, 0.03)]
@@ -655,9 +648,9 @@ def eye_in_the_dark(A, T, P, r, open_eye=True):
 
 
 def watcher(k, d, T=HERO, seed=83, eye='open', pose=0):
-    """'The Watcher' (draft B1 chosen, finish v3): the eye peeks out of the dark of the hood, the claw comes out of a
+    """'The Watcher': the eye peeks out of the dark of the hood, the claw comes out of a
     sleeve at chest height, the cloak has folds and 3 tentacle feet come out from under the hem. No clasp in the middle
-    (it looked like a mouth). eye='closed' is the blink frame. pose picks the claw's pose (thumbnails)."""
+    (it looked like a mouth). eye='closed' is the blink frame. pose picks the claw's pose."""
     A = Art(seed, k, d); r = 16
     P = lambda dx, dy: (50 + dx * r, 45 + dy * r)
     folds = [(T['shadow'], limb([P(*q) for q in c], [w * r for w in ws])) for c, ws in WATCHER_FOLDS]
@@ -668,71 +661,82 @@ def watcher(k, d, T=HERO, seed=83, eye='open', pose=0):
     return A
 
 
-# ---------------------------------------------------------------- spitter, spit, pickups, bone shard, vein pool
-BILE = dict(light='#537814', base='#3a5410', shadow='#263212')   # spitter: bile green, hue ~83 (L 105 / 74 / 45)
-VENOM = '#9cc22a'   # the bile itself (L 175): veins of the sac, the loaded spout and the spit
+# ---------------------------------------------------------------- items: XP crystals, pickups, the bone shard and the vein pool
+# Crystal shard: lumpy polygon with sharp corners, black cut outline (1 px minimum in the game, even past 2.7%:
+# tiny piece) and 3 flat facets WITHOUT a black line between them (black would swallow the piece): light on the
+# sides facing the light (top-left), dark on the sides facing bottom-right, base on the rest.
+GEM_BONE = dict(light=BONE, base='#c7cc9b', shadow='#949968')   # bone shadow pulled towards yellow (L 199 / 148)
+GEM_TEAL = dict(light='#a8f0e2', base='#3fc4c0', shadow='#078095')  # teal of the hero's eye (L 224 / 167 / 104)
+GEM_LIGHT = (-0.6, -0.8)
+
+
+def facets(p, c, T):
+    """p: crystal outline; c: the inner point where the facets meet. Each triangle (c, p[i], p[i+1])
+    takes its tone from the side's normal; consecutive triangles of the same tone become one fan (no seam)."""
+    s = 1 if area(p) > 0 else -1
+    n = len(p)
+    tones = []
+    for i in range(n):
+        (x1, y1), (x2, y2) = p[i], p[(i + 1) % n]
+        L = math.hypot(x2 - x1, y2 - y1)
+        lit = (s * (y2 - y1) * GEM_LIGHT[0] - s * (x2 - x1) * GEM_LIGHT[1]) / L
+        tones.append('light' if lit > 0.3 else 'shadow' if lit < -0.3 else None)
+    i0 = next(i for i in range(n) if tones[i] != tones[i - 1])   # starts at a tone change: no fan wraps around
+    fans, color, pts = [], None, []
+    for j in range(n + 1):
+        i = (i0 + j) % n
+        if j == n or tones[i] != color:
+            if color:
+                fans.append((T[color], [c] + pts + [p[i]]))
+            color, pts = tones[i], []
+        pts.append(p[i])
+    return fans
+
+
+def crystal(k, d, T, seed, shards, glint=None):
+    """shards: (outline, centre of the facets), back one first, front one last; each has its own outline,
+    so the front one cuts the back one with black (reads as 2 points).
+    glint: (color, line, width in px in the game), a thin streak on the lit side of the front shard (never a dot:
+    a light dot inside a black outline reads as an eye)."""
+    A = Art(seed, k, d)
+    for i, (p, c) in enumerate(shards):
+        p = jitter(p, 1.0, A.rnd)
+        Ti = T[i] if isinstance(T, list) else T   # a list gives one tone per shard
+        detail = facets(p, c, Ti)
+        if glint and i == len(shards) - 1:
+            color, line, px = glint
+            detail.append((color, limb(line, [0] + [px * OUTLINE_MIN / k] * (len(line) - 2) + [0])))
+        A.group([(p, Ti['base'], 1)], detail)
+    return A
+
+
+def gem_small(k, d, T=GEM_TEAL, seed=101):
+    """value 1: simple 5-sided shard, the top point tips a bit to the right. Light teal, never the crawler's wine:
+    in the game the wine read as enemy scraps, not as a prize."""
+    return crystal(k, d, T, seed, [([(56, 0), (80, 36), (48, 100), (22, 60), (30, 22)], (54, 50))])
+
+
+def gem_medium(k, d, T=GEM_BONE, seed=103):
+    """value 5: the diamond of the small one, taller and with the right shoulder chipped (one more side); the bone facet
+    is only the top-left one, the rest is bone shadow (all light, would steal the hero's eye's attention).
+    Nearly vertical sides on both sides make a grain/seed: the widest one is at the top, as in the small one."""
+    return crystal(k, d, T, seed, [([(52, 0), (72, 18), (86, 36), (48, 108), (20, 62), (28, 22)], (50, 46))])
+
+
+def gem_large(k, d, T=None, seed=107):
+    """value 20: 2 points - the main shard, tall and crooked, and a smaller one behind pointing up-left,
+    much lower (with both points at the same height the silhouette becomes a heart). The back one in the hero's tones,
+    the front one in teal with a bone streak: all dark, the most valuable one vanished on the floor.
+    (HERO is defined further down.)"""
+    T = T or [HERO, GEM_TEAL]
+    back = ([(-6, 26), (28, 48), (40, 88), (24, 96), (2, 62)], (18, 62))
+    front = ([(60, 0), (84, 26), (90, 52), (72, 102), (40, 112), (32, 70), (40, 24)], (64, 56))
+    return crystal(k, d, T, seed, [back, front], glint=(BONE, [(56, 10), (46, 30), (42, 54)], 1.0))
+
+
 MEAT = dict(light='#f4a898', base='#e0786a', shadow=VEIN)        # heal: light coral flesh (L 183 / 141 / 80)
 LEATHER = dict(light='#85583e', base='#66422b', shadow='#45291b')  # chest: dark leather (L 96 / 72 / 46; L 38 sank into the floor)
 ICHOR = dict(light='#ffd86a', base='#f0a830', shadow='#b06a14')  # ichor: the gods' golden blood (L 216 / 175 / 115)
-
-
-def turn(p, c, a):
-    """p rotated by a (radians) around c."""
-    ca, sa = math.cos(a), math.sin(a)
-    return [(c[0] + (x - c[0]) * ca - (y - c[1]) * sa, c[1] + (x - c[0]) * sa + (y - c[1]) * ca) for x, y in p]
-
-
-def crescent(p, c, a0, a1, t):
-    """flat shade band: the edge of polygon p between the angles a0..a1 (seen from c, -pi..pi) and an inner edge
-    pulled t of the way towards c, thinning to nothing at both ends."""
-    ang = lambda q: math.atan2(q[1] - c[1], q[0] - c[0])
-    arc = sorted((q for q in p if a0 < ang(q) < a1), key=ang)
-    s = lambda q: t * math.sin(math.pi * (ang(q) - a0) / (a1 - a0))
-    return arc + [(q[0] + (c[0] - q[0]) * s(q), q[1] + (c[1] - q[1]) * s(q)) for q in arc[::-1]]
-
-
-def spitter(k, d, T=BILE, seed=41):
-    """shooter, front-on: a swollen bile sac on a tripod of stilt legs (a turret: it stops and fires); a fleshy spout
-    leaves the top of the sac, bends to the right and ends in a bone collar with the bile at the lip. Small head low
-    on the left with the eye, far from the spout (eye + opening side by side would read as a face)."""
-    A = Art(seed, k, d); r = A.rnd
-    # back leg (shadow), behind everything, a bit to the right of the middle
-    A.group([(jitter(tentacle([(64, 72), (72, 85), (70, 97)], [9, 7, 6], 5), 0.3, r), T['shadow'], 1)])
-    A.group([(tentacle([(70, 97), (69, 104), (70, 111)], [6, 3.5, 0], 4), BONE, 0.8)])
-    # side legs: knee up and out, a long, almost straight bone shin to the ground (stilts, not tusks);
-    # the right one higher and longer
-    for thigh, shin in (([(46, 66), (28, 56), (16, 60)], [(16, 60), (12, 82), (10, 104)]),
-                        ([(72, 64), (92, 50), (105, 56)], [(105, 56), (109, 80), (112, 104)])):
-        A.group([(jitter(tentacle(thigh, [10, 8, 7], 5), 0.3, r), T['base'], 1)])
-        A.group([(tentacle(shin, [7, 5, 0], 5), BONE, 0.8)])
-    # barrel: a thick fleshy spout from the top-right of the sac, up and to the right at ~45 degrees (behind the sac:
-    # the sac's outline cuts its base), flared at the mouth, the bile at the lip and a bone collar before it
-    # (bent and ribbed like a trunk: straight and smooth it read as a bottle neck)
-    A.group([(jitter(tentacle([(66, 24), (76, 8), (89, -2), (100, -9)], [17, 14, 12, 17], 7), 0.3, r), T['light'], 1)],
-            [(VENOM, limb([(95, -16), (100, -9), (104, -3)], [0, 5, 0])),
-             A.sliver([(64, 13), (71, 16), (77, 19)], 0.5), A.sliver([(73, 2), (78, 7), (83, 10)], 0.5)])
-    A.group([(tentacle([(84, -10), (89, -3), (93, 4)], [5, 6.5, 5], 4), BONE, 0.8)])
-    # the sac: base, a shadow belly and the bile glowing through its skin: zigzag veins with branches leaving the
-    # barrel (like the eye's veins; long smooth stripes made it a watermelon)
-    sac = jitter(blob(56, 40, 30, 27, 12, r, 0.07, rot=0.2), 0.4, r)
-    veins = [A.sliver(c, 0.5, VENOM) for c in ([(66, 20), (60, 26), (62, 33), (55, 39)], [(60, 26), (52, 25), (47, 30)],
-                                               [(73, 26), (74, 33), (69, 38), (72, 46)], [(74, 33), (80, 38)],
-                                               [(62, 17), (54, 17), (50, 13)])]
-    A.group([(sac, T['base'], 1)], [(T['shadow'], crescent(sac, (56, 40), 0.15, 2.9, 0.4))] + veins)
-    # small head low on the left (highlight) with the hero's eye
-    A.group([(jitter(blob(40, 63, 15, 13, 9, r, 0.06), 0.3, r), T['light'], 1)])
-    A.eye(39.5, 62.5, 8)
-    return A
-
-
-def spit(k, d, seed=43):
-    """the spitter's shot: a lumpy bile ball, a shadow crescent at the bottom-right in the spitter's highlight and a
-    light streak at the top-left (a streak, never a dot: a light dot in a black outline reads as an eye)."""
-    A = Art(seed, k, d); r = A.rnd
-    ball = blob(50, 50, 46, 42, 9, r, 0.08)
-    streak = limb([(20, 52), (26, 32), (42, 18)], [0, 1.2 * OUTLINE_MIN / k, 0])
-    A.group([(ball, VENOM, 1)], [(BILE['light'], crescent(ball, (50, 50), -0.6, 2.3, 0.45)), (BONE, streak)])
-    return A
 
 
 def heal(k, d, T=MEAT, seed=47):
@@ -1215,6 +1219,7 @@ LOGO_GLYPHS = {
 }
 # face = light, bevel = base: ABYSS in the hero's teal, GAZER in the bone's shadow tones (the eye's white stays the brightest)
 LOGO_FACE = dict(ABYSS=HERO, GAZER=dict(light=GEM_BONE['base'], base=GEM_BONE['shadow']))
+
 def wobble(p, rnd, step=20, amt=1.4):
     """long edges get jittered points in between: the edge of cut paper, not a ruler."""
     out = []
@@ -1337,23 +1342,27 @@ def puppet_parts(name):
     (OUT / 'parts' / f'enemy-{name}.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
     print(f'parts/enemy-{name}: {len(pieces)} pieces written')
 
+
+# ---------------------------------------------------------------- main: writes every file in the output folder
 if __name__ == '__main__':
-    # hero outline = 2.7% of the DRAWING's height (viewBox without the margin), rule from the arte-jogo skill v6; the
-    # enemies still use the whole viewBox (2.9-3.2% measured) and do not change, so the approved assets stay identical
+    # hero outline = 2.7% of the DRAWING's height (viewBox without the margin); the enemies still use the whole viewBox
+    # (2.9-3.2% measured) and do not change, so the existing assets stay identical
     d_hero = OUTLINE_PCT * 100 / (1 + 2 * MARGIN)
     blinking = lambda k, dd: watcher(k, dd, eye='closed')
     generate(watcher, 100, 'hero.svg', d_hero)
     generate(blinking, 100, 'hero-blink.svg', d_hero)
+    # the enemies cut into paper puppets: each one also writes its parts
     puppet_parts('crawler')
     puppet_parts('flyer')
     puppet_parts('brute')
-    floor()
-    generate(gem_small, 27, 'gem-small.svg')    # XP crystals: 0.27 / 0.33 / 0.42 of the hero (1.5x the first size)
-    generate(gem_medium, 33, 'gem-medium.svg')
-    generate(gem_large, 42, 'gem-large.svg')
-    # Sizes are factor x 100; tiny pickups keep the 1 px outline minimum, like the crystals
     puppet_parts('spitter')
     generate(spit, 15, 'spit.svg')
+    floor()
+    # XP crystals: 0.27 / 0.33 / 0.42 of the hero (1.5x the first size)
+    generate(gem_small, 27, 'gem-small.svg')
+    generate(gem_medium, 33, 'gem-medium.svg')
+    generate(gem_large, 42, 'gem-large.svg')
+    # pickups: sizes in units (the hero is 100); tiny ones keep the 1 px outline minimum, like the crystals
     generate(heal, 30, 'item-heal.svg')
     generate(magnet, 30, 'item-magnet.svg')
     generate(chest, 45, 'item-chest.svg')

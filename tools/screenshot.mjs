@@ -15,10 +15,18 @@ const EDGE_DEFAULT = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\mse
 // Runs inside the page (serialized with toString): plays a run with the game's loop frozen,
 // then draws one frame by hand so the picture is exactly the chosen moment.
 async function playGame(dpr) {
+  for (let i = 0; i < 100 && !document.querySelector('.ag-start, .ag-btn-big'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100)); // opening or title screen still mounting
+  }
+  if (window.__ui.mode === 'start') window.__ui.setMode('title'); // the opening screen (src/ui/start.js) opens the title
   for (let i = 0; i < 100 && !document.querySelector('.ag-btn-big'); i++) {
     await new Promise((resolve) => setTimeout(resolve, 100)); // title screen still mounting
   }
   document.querySelector('.ag-btn-big').click();
+  if (window.__ui.mode === 'howto') {
+    // A first run shows How to play (a fresh profile every time): press its button, as a player would, so the run starts.
+    [...document.querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)).click();
+  }
   window.requestAnimationFrame = () => 0; // freeze the game's own loop
   await new Promise((resolve) => setTimeout(resolve, 150)); // let its last pending frame run
   const W = await import('/src/game/world.js');
@@ -28,11 +36,16 @@ async function playGame(dpr) {
   const hud = await import('/src/ui/hud.js');
   const { drawFrame } = await import('/src/render/draw.js');
   const { loadSprites, createSpriteCache } = await import('/src/render/sprites.js');
+  const { loadRig, createPuppetCache } = await import('/src/render/puppet.js');
   const { createCamera } = await import('/src/core/camera.js');
   const F = await import('/src/fx/fxworld.js');
   const fx = F.createFx(); // effects state, fed only for the last steps so the picture shows numbers and particles
   const g = window.__game;
   g.invincible = true;
+  // The same enemies as src/main.js RIG_NAMES: drawn from their paper-puppet parts, not their sprite.
+  const RIG_NAMES = ['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter'];
+  const rigs = new Map((await Promise.all(RIG_NAMES.map((name) => loadRig(name)))).map((rig) => [rig.type, rig]));
+  const debrisPieces = Object.fromEntries([...rigs].map(([type, rig]) => [type, rig.parts.map((part) => part.id)]));
   // A full kit of four, as a mid-run hero would carry, so several weapons show at once.
   g.inventory.weapons = { clawSwipe: 4, gazeBeam: 3, boneOrbit: 4, veinPools: 3 };
   const move = BOTS.circle({ x: g.player.x, y: g.player.y }); // orbits and collects, like a player
@@ -41,7 +54,7 @@ async function playGame(dpr) {
     if (g.state === 'levelup') L.applyCard(g, L.rollCards(g, 3)[0]);
     W.stepWorld(g, 1 / 60, move(g));
     if (feedFx) {
-      F.fxEvents(fx, g.events, g, { numbers: true });
+      F.fxEvents(fx, g.events, g, { numbers: true, pieces: debrisPieces });
       F.updateFx(fx, 1 / 60, 1 / 60);
     }
     g.events.length = 0; // the game loop clears events each frame; the headless loop must too
@@ -68,6 +81,7 @@ async function playGame(dpr) {
   ];
   g.view.dpr = dpr;
   const cache = createSpriteCache(await loadSprites(names), dpr);
+  const puppets = { cache: createPuppetCache(rigs, dpr), rigs }; // built at this DPR, as main.js does on resize
   const cam = createCamera();
   cam.x = g.player.x;
   cam.y = g.player.y;
@@ -75,6 +89,7 @@ async function playGame(dpr) {
     shake: false,
     numbers: true,
     reducedMotion: true,
+    puppets,
   });
   hud.update(g);
   await Promise.all([...document.images].map((img) => img.decode().catch(() => {}))); // HUD icons

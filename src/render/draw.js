@@ -3,8 +3,9 @@ import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
+import { heroPuppetPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
-import { frameIndex, FRAMES, windupProgress } from './puppet.js';
+import { frameIndex, FRAMES, windupProgress, drawRig } from './puppet.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { drawClawSwipe } from './clawfx.js';
@@ -479,8 +480,50 @@ function drawBossArrow(ctx, world, cam, view, t, reducedMotion, coarse = false) 
   ctx.restore();
 }
 
+// The hero as a paper puppet, drawn live from the cache's pieces at the sprite's size. The viewBox maps to the sprite's box,
+// which hangs from the eye pivot with its bottom on the ground, as the sprite is drawn; facing mirrors it.
+export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, zoom, blinking) {
+  const rig = puppets.hero;
+  const [vx, vy, vw, vh] = rig.viewBox;
+  const { width: w, height: h } = puppets.cache.part(rig, rig.parts[0].id, worldH, zoom); // the piece size of this frame
+  const sx = w / vw;
+  const sy = h / vh;
+  ctx.setTransform(facing * sx, 0, 0, sy, eyeX + facing * (-vx * sx - HERO_EYE_X * w), footY - vy * sy - h);
+  drawRig(ctx, rig, pose, (p) => (blinking && p.id === 'head' ? puppets.cache.blink(rig, worldH, zoom) : puppets.cache.part(rig, p.id, worldH, zoom)));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// The hero's swipe and hit timers, kept between frames in render time t. A claw effect that was not there last frame
+// starts the swipe, which runs on after the effect is gone (the effect lives 0.18 s, the swipe pose 0.25 s). A hp drop
+// starts the hit pose. A new world (a new run, the title) or a t that runs back starts both over; a heal does not hit.
+export function createHeroTimers() {
+  return { world: null, ref: null, swipeStart: -1, hp: 0, hitStart: -1, last: -1 };
+}
+
+// Writes swipeT (-1 with no swipe) and hurtT (0 with no hit) into out.
+export function trackHeroTimers(s, world, t, out) {
+  const p = world.player;
+  if (s.world !== world || t < s.last) Object.assign(s, { world, ref: null, swipeStart: -1, hp: p.hp, hitStart: -1 });
+  s.last = t;
+  let fx = null;
+  for (const e of world.effects) if (e.kind === 'claw' && (!fx || e.t < fx.t)) fx = e; // the newest claw effect
+  if (fx && fx !== s.ref) {
+    s.ref = fx;
+    s.swipeStart = t;
+  }
+  const since = s.swipeStart < 0 ? -1 : t - s.swipeStart;
+  out.swipeT = since >= 0 && since < SWIPE_TIME ? since : -1;
+  if (p.hp < s.hp) s.hitStart = t;
+  s.hp = p.hp;
+  out.hurtT = s.hitStart >= 0 && t - s.hitStart < HERO_HURT_TIME ? HERO_HURT_TIME - (t - s.hitStart) : 0;
+  return out;
+}
+
+const heroTimers = createHeroTimers(); // render-only state, like the blink
+const heroTimerOut = { swipeT: -1, hurtT: 0 }; // reused each frame, filled by trackHeroTimers
+
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
-// opts: shake, numbers, reducedMotion and puppets ({ cache, rigs }; the enemy types drawn as paper puppets). The shake moves a local camera copy only, never cam.
+// opts: shake, numbers, reducedMotion and puppets ({ cache, rigs, hero }; the enemy types and the hero drawn as paper puppets). The shake moves a local camera copy only, never cam.
 export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
   const { shake = true, numbers = true, reducedMotion = false } = opts;
   const puppets = opts.puppets ?? null;
@@ -538,7 +581,6 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   actors.push(p);
   actors.sort((a, b) => a.y - b.y);
 
-  const heroPoseNow = heroPose(p.animT, p.moving, heroPoseOut);
   // The hero also blinks while invulnerable after a Second Chance (2 s, a flip every 0.1 s).
   const blinking = heroBlinking(t) || (p.invulnT > 0 && Math.floor(p.invulnT / 0.1) % 2 === 0);
 
@@ -549,11 +591,18 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     }
 
     // Hero: pivot at the eye, on the ground (bottom of the sprite).
-    const name = blinking ? 'hero-blink' : 'hero';
     const size = cache.worldSize('hero');
-    const c = cache.get(name, size.h, zoom);
     const pivotX = toX(p.x - size.w / 2 + HERO_EYE_X * size.w);
     const pivotY = toY(p.y + size.h / 2);
+    if (puppets?.hero) {
+      trackHeroTimers(heroTimers, world, t, heroTimerOut);
+      const pose = heroPuppetPose(p.animT, { moving: p.moving, swipeT: heroTimerOut.swipeT, hurtT: heroTimerOut.hurtT, reducedMotion });
+      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, blinking);
+      continue;
+    }
+    // No puppet parts (they did not load): the whole sprite with the breathing and hop pose.
+    const heroPoseNow = heroPose(p.animT, p.moving, heroPoseOut);
+    const c = cache.get(blinking ? 'hero-blink' : 'hero', size.h, zoom);
     ctx.setTransform(1, 0, 0, 1, 0, 0); // the hero's translate builds on the transform, so start from identity
     ctx.save();
     ctx.translate(pivotX, pivotY);

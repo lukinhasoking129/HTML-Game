@@ -1374,7 +1374,8 @@ def puppet_parts(name, sprite=None):
         assert A.markup(vb, blink) == committed_blink, f'pieces with head_blink do not rebuild assets/{blink_name}'
         (folder / 'head_blink.svg').write_text(A.markup(vb, B.layers[c0:]), encoding='utf-8', newline='\n')
         print(f'parts/{stem}: the pieces with head_blink.svg = assets/{blink_name}, byte for byte')
-    info = dict(sprite=sprite, viewBox=[round(v, 2) for v in vb], root=cfg['root'],
+    blink = {'blink': f'{stem}/head_blink.svg'} if 'blink' in cfg else {}   # the closed-eye head, drawn in place of the head while the hero blinks
+    info = dict(sprite=sprite, viewBox=[round(v, 2) for v in vb], root=cfg['root'], **blink,
                 note='pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; '
                      'order is the drawing order; file is relative to parts/',
                 parts=[dict(id=p['id'], file=f"{stem}/{p['id']}.svg", pivot=p['pivot'], parent=p['parent'], order=order,

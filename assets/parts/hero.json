@@ -7,6 +7,7 @@
   100
  ],
  "root": "cloak",
+ "blink": "hero/head_blink.svg",
  "note": "pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; order is the drawing order; file is relative to parts/",
  "parts": [
   {

@@ -81,7 +81,8 @@ async function playGame(dpr) {
   ];
   g.view.dpr = dpr;
   const cache = createSpriteCache(await loadSprites(names), dpr);
-  const puppets = { cache: createPuppetCache(rigs, dpr), rigs }; // built at this DPR, as main.js does on resize
+  const heroRig = await loadRig('hero'); // the hero is a paper puppet too, as in src/main.js
+  const puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig }; // built at this DPR, as main.js does on resize
   const cam = createCamera();
   cam.x = g.player.x;
   cam.y = g.player.y;

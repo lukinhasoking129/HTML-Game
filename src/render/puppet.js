@@ -39,7 +39,7 @@ export async function loadRig(name) {
   );
   const byId = Object.fromEntries(parts.map((p) => [p.id, p]));
   if (!byId[info.root]) throw new Error('No root piece ' + info.root + ' in ' + name);
-  return {
+  const rig = {
     name,
     type: name.replace(/^enemy-/, ''),
     viewBox: info.viewBox,
@@ -47,6 +47,12 @@ export async function loadRig(name) {
     byId,
     root: byId[info.root],
   };
+  if (info.blink) { // the closed-eye head (the hero only): drawn in place of the head while it blinks
+    rig.blink = new Image();
+    rig.blink.src = base + info.blink;
+    await rig.blink.decode();
+  }
+  return rig;
 }
 
 // Turns around a pivot, then moves: the same step as one part of a sprite. A zero pose leaves the matrix alone.
@@ -55,6 +61,31 @@ function pivot(ctx, at, q) {
   ctx.translate(at[0] + q.dx, at[1] + q.dy);
   ctx.rotate(q.rot);
   ctx.translate(-at[0], -at[1]);
+}
+
+// A piece follows every ancestor's pose, the highest first (each around its own pivot); the caller then adds its own pose.
+function followParents(ctx, rig, pose, p) {
+  if (!p.parent) return;
+  const parent = rig.byId[p.parent];
+  followParents(ctx, rig, pose, parent);
+  pivot(ctx, parent.pivot, pose.parts[parent.id]);
+}
+
+// Draws the pieces in drawing order, each turned as its pose says: the body around the root's pivot; then each piece
+// follows all its ancestors' poses (highest first), then turns around its own pivot. piece(p) gives the canvas
+// drawn over the viewBox, so the matrix must map the viewBox. Shared by the baked frames and the live hero.
+export function drawRig(ctx, rig, pose, piece) {
+  const [vx, vy, vw, vh] = rig.viewBox;
+  ctx.save();
+  pivot(ctx, rig.root.pivot, pose.body);
+  for (const p of rig.parts) {
+    ctx.save();
+    followParents(ctx, rig, pose, p);
+    pivot(ctx, p.pivot, pose.parts[p.id]);
+    ctx.drawImage(piece(p), vx, vy, vw, vh);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function canvasOf(w, h) {
@@ -123,7 +154,6 @@ export function createPuppetCache(rigs, dpr) {
   // The whole puppet in one pose. Sprite units map to px like drawImage(img, 0, 0, w, h) does.
   // Swinging limbs reach past the sprite's box, so the frame gets room on every side.
   // The side margins are even, so the feet stay at the centre; draw the frame from (-w / 2, padBottom - h).
-  // Each piece first follows its parent's pose (around the parent's pivot), then turns around its own pivot.
   const bakeFrame = (rig, pose, hPx, wPx) => {
     const mx = Math.ceil(wPx * FRAME_SIDE);
     const mt = Math.ceil(hPx * FRAME_TOP);
@@ -132,16 +162,7 @@ export function createPuppetCache(rigs, dpr) {
     const ctx = c.getContext('2d');
     const [vx, vy, vw, vh] = rig.viewBox;
     ctx.setTransform(wPx / vw, 0, 0, hPx / vh, (-vx * wPx) / vw + mx, (-vy * hPx) / vh + mt);
-    ctx.save();
-    pivot(ctx, rig.root.pivot, pose.body);
-    for (const p of rig.parts) {
-      ctx.save();
-      if (p.parent) pivot(ctx, rig.byId[p.parent].pivot, pose.parts[p.parent]);
-      pivot(ctx, p.pivot, pose.parts[p.id]);
-      ctx.drawImage(plainPart(rig, p, hPx, wPx), vx, vy, vw, vh);
-      ctx.restore();
-    }
-    ctx.restore();
+    drawRig(ctx, rig, pose, (p) => plainPart(rig, p, hPx, wPx));
     Object.assign(c, { spriteW: wPx, spriteH: hPx, padX: mx, padTop: mt, padBottom: mb });
     return c;
   };
@@ -190,6 +211,12 @@ export function createPuppetCache(rigs, dpr) {
       return bakedIn('windups', rig, worldHeight, zoom, white, j, winding);
     },
     part: (rigRef, id, worldHeight, zoom, white = false) => partOf(rigOf(rigRef), id, worldHeight, zoom, white),
+    // The closed-eye head of the hero (rig.blink), at the same size as its pieces.
+    blink: (rigRef, worldHeight, zoom) => {
+      const rig = rigOf(rigRef);
+      const { hPx, wPx } = sizeOf(rig, worldHeight, zoom);
+      return plainPart(rig, { id: 'blink', img: rig.blink }, hPx, wPx);
+    },
     clear() {
       plain.clear();
       flash.clear();

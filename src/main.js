@@ -68,7 +68,8 @@ let dpr = 1;
 let sprites = null; // loaded below
 let cache = null; // created after the sprites load
 let rigs = new Map(); // puppet rigs by enemy type; empty when they did not load, so the sprites are drawn
-let puppets = null; // { cache, rigs }: the puppet cache at the current DPR
+let heroRig = null; // the hero's paper puppet; null when it did not load, so the hero sprite is drawn
+let puppets = null; // { cache, rigs, hero }: the puppet cache at the current DPR
 let debrisPieces = {}; // piece ids per puppet type, for the pieces that fly off a kill
 let pendingChestToast = null; // kept while a level-up screen covers the HUD; the last chest wins
 let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
@@ -131,7 +132,7 @@ function resize() {
   world.view.zoom = computeZoom(window.innerWidth, window.innerHeight);
   world.view.dpr = dpr;
   if (sprites) cache = createSpriteCache(sprites, dpr);
-  if (puppets) puppets = { cache: createPuppetCache(rigs, dpr), rigs };
+  if (puppets) puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig };
 }
 
 window.addEventListener('resize', resize);
@@ -158,8 +159,13 @@ try {
 } catch (err) {
   console.error('Paper puppets did not load; the enemies are drawn as sprites.', err); // the game runs on sprites
 }
+try {
+  heroRig = await loadRig('hero');
+} catch (err) {
+  console.error('The hero paper puppet did not load; the hero is drawn as a sprite.', err);
+}
 cache = createSpriteCache(sprites, dpr);
-puppets = { cache: createPuppetCache(rigs, dpr), rigs };
+puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig };
 debrisPieces = Object.fromEntries([...rigs].map(([type, rig]) => [type, rig.parts.map((part) => part.id)]));
 
 // Screens: start -> title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except start, title and gameover.

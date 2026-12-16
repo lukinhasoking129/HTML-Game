@@ -1,10 +1,12 @@
 // Paper-puppet rendering of an enemy. The pieces listed in assets/parts/<name>.json are drawn with the poses from
-// puppetpose.js. Each walk frame is baked once per size, on canvas, and then drawn like a sprite.
+// puppetpose.js. Each walk frame and each wind-up frame is baked once per size, on canvas, and then drawn like a sprite.
 import { puppetPose, PUPPET_PERIOD } from './puppetpose.js';
 
 export const FRAMES = 10; // frames in one walk cycle; each one is baked once
+export const WINDUP_FRAMES = 4; // frames of a shot's wind-up, from calm (0) to full (1); each one is baked once
 const FRAME_SIDE = 0.15; // extra frame width on each side, as a fraction of the sprite width
 const FRAME_TOP = 0.1; // extra frame height on top, as a fraction of the sprite height
+const FRAME_BOTTOM = 0.1; // extra frame height below, for tails and blades that swing under the feet
 
 const frac = (x) => x - Math.floor(x);
 
@@ -15,7 +17,13 @@ export function frameIndex(t, phase, period, n) {
   return Math.floor(u * n + 1e-6) % n;
 }
 
+// How far a shot's wind-up has got, 0..1: the wind-up is the last `windup` seconds before the shot (shotT runs to `every`).
+export function windupProgress(shotT, every, windup) {
+  return Math.min(1, Math.max(0, (shotT - (every - windup)) / windup));
+}
+
 // Loads a rig: the piece list and the piece images. The enemy type comes from the name (enemy-crawler -> crawler).
+// info.root names the piece the body turns around; it is not always the first piece without a parent (legs have none).
 export async function loadRig(name) {
   const base = 'assets/parts/';
   const res = await fetch(base + name + '.json');
@@ -29,13 +37,15 @@ export async function loadRig(name) {
       return { ...p, img };
     }),
   );
+  const byId = Object.fromEntries(parts.map((p) => [p.id, p]));
+  if (!byId[info.root]) throw new Error('No root piece ' + info.root + ' in ' + name);
   return {
     name,
     type: name.replace(/^enemy-/, ''),
     viewBox: info.viewBox,
     parts,
-    byId: Object.fromEntries(parts.map((p) => [p.id, p])),
-    root: parts.find((p) => p.parent === null),
+    byId,
+    root: byId[info.root],
   };
 }
 
@@ -65,14 +75,14 @@ function whiten(c) {
 }
 
 function copyOf(c) {
-  const d = Object.assign(canvasOf(c.width, c.height), { spriteW: c.spriteW, spriteH: c.spriteH, padX: c.padX, padTop: c.padTop });
+  const d = Object.assign(canvasOf(c.width, c.height), { spriteW: c.spriteW, spriteH: c.spriteH, padX: c.padX, padTop: c.padTop, padBottom: c.padBottom });
   d.getContext('2d').drawImage(c, 0, 0);
   return d;
 }
 
-// rigs: Map of loaded rigs by name (as loadSprites returns a Map for sprites). frame and part take a rig or its name.
+// rigs: Map of loaded rigs by name (as loadSprites returns a Map for sprites). frame, windup and part take a rig or its name.
 export function createPuppetCache(rigs, dpr) {
-  // rig -> Map(height in device px -> { frames: [], parts: Map(id -> canvas) }); the white versions have their own map.
+  // rig -> Map(height in device px -> { frames: [], windups: [], parts: Map(id -> canvas) }); the white versions have their own map.
   const plain = new Map();
   const flash = new Map();
   const rigOf = (r) => (typeof r === 'string' ? rigs.get(r) : r);
@@ -85,7 +95,7 @@ export function createPuppetCache(rigs, dpr) {
     }
     let s = byHeight.get(hPx);
     if (!s) {
-      s = { frames: [], parts: new Map() };
+      s = { frames: [], windups: [], parts: new Map() };
       byHeight.set(hPx, s);
     }
     return s;
@@ -110,18 +120,18 @@ export function createPuppetCache(rigs, dpr) {
     return c;
   };
 
-  // The whole puppet at one walk frame. Sprite units map to px like drawImage(img, 0, 0, w, h) does.
-  // Swinging legs reach past the sprite's box, so the frame gets room on both sides and on top.
-  // The margins are even left and right and none at the bottom, so drawImage(-w / 2, -h) still lands on the feet.
-  const bakeFrame = (rig, i, hPx, wPx) => {
+  // The whole puppet in one pose. Sprite units map to px like drawImage(img, 0, 0, w, h) does.
+  // Swinging limbs reach past the sprite's box, so the frame gets room on every side.
+  // The side margins are even, so the feet stay at the centre; draw the frame from (-w / 2, padBottom - h).
+  // Each piece first follows its parent's pose (around the parent's pivot), then turns around its own pivot.
+  const bakeFrame = (rig, pose, hPx, wPx) => {
     const mx = Math.ceil(wPx * FRAME_SIDE);
     const mt = Math.ceil(hPx * FRAME_TOP);
-    const c = canvasOf(wPx + 2 * mx, hPx + mt);
+    const mb = Math.ceil(hPx * FRAME_BOTTOM);
+    const c = canvasOf(wPx + 2 * mx, hPx + mt + mb);
     const ctx = c.getContext('2d');
     const [vx, vy, vw, vh] = rig.viewBox;
     ctx.setTransform(wPx / vw, 0, 0, hPx / vh, (-vx * wPx) / vw + mx, (-vy * hPx) / vh + mt);
-    const pose = puppetPose(rig.type, (i / FRAMES) * PUPPET_PERIOD[rig.type], 0,
-      { moving: true, windup: false, hurtT: 0, reducedMotion: false });
     ctx.save();
     pivot(ctx, rig.root.pivot, pose.body);
     for (const p of rig.parts) {
@@ -132,18 +142,18 @@ export function createPuppetCache(rigs, dpr) {
       ctx.restore();
     }
     ctx.restore();
-    Object.assign(c, { spriteW: wPx, spriteH: hPx, padX: mx, padTop: mt });
+    Object.assign(c, { spriteW: wPx, spriteH: hPx, padX: mx, padTop: mt, padBottom: mb });
     return c;
   };
 
-  // The canvas of walk frame i (0..FRAMES-1). Baked on first use and kept.
-  const frameOf = (rig, i, worldHeight, zoom, white) => {
+  // The canvas of frame i of `list` ('frames' or 'windups') at this size. Baked from pose() on first use and kept.
+  const bakedIn = (list, rig, worldHeight, zoom, white, i, pose) => {
     const { hPx, wPx } = sizeOf(rig, worldHeight, zoom);
     const s = slot(white ? flash : plain, rig, hPx);
-    let c = s.frames[i];
+    let c = s[list][i];
     if (!c) {
-      c = white ? whiten(copyOf(frameOf(rig, i, worldHeight, zoom, false))) : bakeFrame(rig, i, hPx, wPx);
-      s.frames[i] = c;
+      c = white ? whiten(copyOf(bakedIn(list, rig, worldHeight, zoom, false, i, pose))) : bakeFrame(rig, pose(), hPx, wPx);
+      s[list][i] = c;
     }
     return c;
   };
@@ -163,7 +173,21 @@ export function createPuppetCache(rigs, dpr) {
   };
 
   return {
-    frame: (rigRef, i, worldHeight, zoom, white = false) => frameOf(rigOf(rigRef), i, worldHeight, zoom, white),
+    // Walk frame i (0..FRAMES-1): the pose at the time the frame stands for.
+    frame: (rigRef, i, worldHeight, zoom, white = false) => {
+      const rig = rigOf(rigRef);
+      const walk = () => puppetPose(rig.type, (i / FRAMES) * PUPPET_PERIOD[rig.type], 0,
+        { moving: true, windup: false, hurtT: 0, reducedMotion: false });
+      return bakedIn('frames', rig, worldHeight, zoom, white, i, walk);
+    },
+    // Wind-up frame for progress 0..1 (see windupProgress): the still pose with the wind-up at that step.
+    windup: (rigRef, progress, worldHeight, zoom, white = false) => {
+      const rig = rigOf(rigRef);
+      const j = Math.round(Math.min(1, Math.max(0, progress)) * (WINDUP_FRAMES - 1));
+      const winding = () => puppetPose(rig.type, 0, 0,
+        { moving: false, windup: j / (WINDUP_FRAMES - 1), hurtT: 0, reducedMotion: false });
+      return bakedIn('windups', rig, worldHeight, zoom, white, j, winding);
+    },
     part: (rigRef, id, worldHeight, zoom, white = false) => partOf(rigOf(rigRef), id, worldHeight, zoom, white),
     clear() {
       plain.clear();

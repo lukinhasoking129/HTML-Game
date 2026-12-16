@@ -4,7 +4,7 @@ import { ITEMS } from '../data/items.js';
 import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
 import { puppetPose, PUPPET_PERIOD } from './puppetpose.js';
-import { frameIndex, FRAMES } from './puppet.js';
+import { frameIndex, FRAMES, windupProgress } from './puppet.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { drawClawSwipe } from './clawfx.js';
@@ -72,10 +72,10 @@ function drawAura(ctx, e, size, x, y, zd, t) {
 // A puppet is drawn as its baked walk frame at the feet, like a sprite. A hit turns the whole frame around the root
 // pivot and moves it; the head shake of the pose is not baked in, so only the body moves.
 function drawPuppet(ctx, e, rig, c, x, y, t, reducedMotion) {
-  // The baked frame has margins (padX each side, padTop above) around the sprite box; the feet stay at its bottom centre.
+  // The baked frame has margins around the sprite box (padX each side, padTop above, padBottom below); the feet are at the box's bottom centre.
   ctx.setTransform(e.facing, 0, 0, 1, x, y + c.spriteH / 2);
   if (!(e.hurtT > 0)) {
-    ctx.drawImage(c, -c.width / 2, -c.height);
+    ctx.drawImage(c, -c.width / 2, c.padBottom - c.height);
     return;
   }
   const body = puppetPose(e.type, t, e.phase, { moving: true, hurtT: e.hurtT, windup: false, reducedMotion }).body;
@@ -83,7 +83,7 @@ function drawPuppet(ctx, e, rig, c, x, y, t, reducedMotion) {
   const k = c.spriteH / vh; // device px per viewBox unit
   const px = c.padX + (rig.root.pivot[0] - vx) * (c.spriteW / vw); // the root pivot, in the frame's px
   const py = c.padTop + (rig.root.pivot[1] - vy) * k;
-  ctx.translate(-c.width / 2 + px + body.dx * k, -c.height + py + body.dy * k);
+  ctx.translate(-c.width / 2 + px + body.dx * k, c.padBottom - c.height + py + body.dy * k);
   ctx.rotate(body.rot);
   ctx.translate(-px, -py);
   ctx.drawImage(c, 0, 0);
@@ -98,9 +98,15 @@ function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reduce
   const white = e.flash > 0 || blinkOn;
   const rig = puppets?.rigs.get(e.type);
   const worldH = cache.worldSize(name).h * e.scale;
-  const c = rig
-    ? puppets.cache.frame(rig, reducedMotion ? 0 : frameIndex(t, e.phase, PUPPET_PERIOD[e.type], FRAMES), worldH, zoom, white)
-    : cache.get(name, worldH, zoom, white);
+  let c;
+  if (rig && e.windup) {
+    const shot = ENEMIES[e.type].shot;
+    c = puppets.cache.windup(rig, windupProgress(e.shotT, shot.every, shot.windup), worldH, zoom, white);
+  } else if (rig) {
+    c = puppets.cache.frame(rig, reducedMotion ? 0 : frameIndex(t, e.phase, PUPPET_PERIOD[e.type], FRAMES), worldH, zoom, white);
+  } else {
+    c = cache.get(name, worldH, zoom, white);
+  }
   const x = Math.round(toX(e.x));
   const y = Math.round(toY(e.y));
   // Reach from the centre: the feet pivot is half a sprite below it, the rotated sprite stays inside its diagonal, and the aura circle is centred on it.

@@ -1,0 +1,100 @@
+{
+ "sprite": "enemy-spitter.svg",
+ "viewBox": [
+  -0.22,
+  -13.78,
+  55.02,
+  70
+ ],
+ "root": "sac",
+ "note": "pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; order is the drawing order; file is relative to parts/",
+ "parts": [
+  {
+   "id": "leg_back",
+   "file": "enemy-spitter/leg_back.svg",
+   "pivot": [
+    28.63,
+    29.52
+   ],
+   "parent": null,
+   "order": 0,
+   "side": 0,
+   "step": 0.3333,
+   "foot": [
+    31.31,
+    49.65
+   ]
+  },
+  {
+   "id": "leg_l",
+   "file": "enemy-spitter/leg_l.svg",
+   "pivot": [
+    20.58,
+    29.52
+   ],
+   "parent": null,
+   "order": 1,
+   "side": -1,
+   "step": 0,
+   "foot": [
+    4.47,
+    46.52
+   ]
+  },
+  {
+   "id": "leg_r",
+   "file": "enemy-spitter/leg_r.svg",
+   "pivot": [
+    32.21,
+    28.63
+   ],
+   "parent": null,
+   "order": 2,
+   "side": 1,
+   "step": 0.6667,
+   "foot": [
+    50.1,
+    46.52
+   ]
+  },
+  {
+   "id": "spout",
+   "file": "enemy-spitter/spout.svg",
+   "pivot": [
+    29.52,
+    10.74
+   ],
+   "parent": "sac",
+   "order": 3,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "sac",
+   "file": "enemy-spitter/sac.svg",
+   "pivot": [
+    25.05,
+    17.89
+   ],
+   "parent": null,
+   "order": 4,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "head",
+   "file": "enemy-spitter/head.svg",
+   "pivot": [
+    17.89,
+    28.18
+   ],
+   "parent": "sac",
+   "order": 5,
+   "side": null,
+   "step": null,
+   "foot": null
+  }
+ ]
+}

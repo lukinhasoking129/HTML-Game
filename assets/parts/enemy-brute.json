@@ -1,0 +1,100 @@
+{
+ "sprite": "enemy-brute.svg",
+ "viewBox": [
+  -11.55,
+  -21.53,
+  168.14,
+  180
+ ],
+ "root": "trunk",
+ "note": "pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; order is the drawing order; file is relative to parts/",
+ "parts": [
+  {
+   "id": "leg_mid",
+   "file": "enemy-brute/leg_mid.svg",
+   "pivot": [
+    64.33,
+    90.06
+   ],
+   "parent": null,
+   "order": 0,
+   "side": 0,
+   "step": 0.5,
+   "foot": [
+    55.75,
+    125.43
+   ]
+  },
+  {
+   "id": "leg_l",
+   "file": "enemy-brute/leg_l.svg",
+   "pivot": [
+    47.17,
+    85.77
+   ],
+   "parent": null,
+   "order": 1,
+   "side": -1,
+   "step": 0,
+   "foot": [
+    23.59,
+    123.29
+   ]
+  },
+  {
+   "id": "leg_r",
+   "file": "enemy-brute/leg_r.svg",
+   "pivot": [
+    83.62,
+    85.77
+   ],
+   "parent": null,
+   "order": 2,
+   "side": 1,
+   "step": 0.5,
+   "foot": [
+    108.28,
+    122.22
+   ]
+  },
+  {
+   "id": "trunk",
+   "file": "enemy-brute/trunk.svg",
+   "pivot": [
+    66.47,
+    58.96
+   ],
+   "parent": null,
+   "order": 3,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "arm_l",
+   "file": "enemy-brute/arm_l.svg",
+   "pivot": [
+    27.87,
+    40.74
+   ],
+   "parent": "trunk",
+   "order": 4,
+   "side": -1,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "arm_r",
+   "file": "enemy-brute/arm_r.svg",
+   "pivot": [
+    107.21,
+    38.6
+   ],
+   "parent": "trunk",
+   "order": 5,
+   "side": 1,
+   "step": null,
+   "foot": null
+  }
+ ]
+}

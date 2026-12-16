@@ -43,7 +43,7 @@ const SPRITE_NAMES = [
   'floor', 'gem-small', 'gem-medium', 'gem-large',
   'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
 ];
-const RIG_NAMES = ['enemy-crawler']; // paper puppets: the enemy types listed here are drawn from their parts, not their sprite
+const RIG_NAMES = ['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter']; // paper puppets: the enemy types listed here are drawn from their parts, not their sprite
 // URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed (N >= 0), ?stress=1 starts stress runs,
 // ?mode=bossrush puts the focus on the Boss Rush button of the title and skips the opening screen (it does not start the run by itself).
 const params = new URLSearchParams(window.location.search);

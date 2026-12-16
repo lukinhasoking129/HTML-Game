@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { puppetPose, PUPPET_PERIOD, HURT_TIME } from '../src/render/puppetpose.js';
-import { frameIndex, FRAMES } from '../src/render/puppet.js';
+import { frameIndex, FRAMES, windupProgress } from '../src/render/puppet.js';
+import { ENEMIES } from '../src/data/enemies.js';
 import { createWorld } from '../src/game/world.js';
 import { spawnEnemy } from '../src/game/enemies.js';
 import { drawFrame } from '../src/render/draw.js';
@@ -72,19 +73,35 @@ test('a hit changes the pose and pushes the body back', () => {
 
 const rigFile = new URL('../assets/parts/enemy-crawler.json', import.meta.url);
 
-test('the crawler parts file lists every piece once, in drawing order, with parents that exist', () => {
-  const info = JSON.parse(readFileSync(rigFile, 'utf8'));
-  assert.equal(info.viewBox.length, 4);
-  const ids = info.parts.map((p) => p.id);
-  assert.equal(new Set(ids).size, ids.length, 'duplicate piece ids');
-  info.parts.forEach((p, j) => {
-    if (j > 0) assert.ok(p.order > info.parts[j - 1].order, `order not increasing at ${p.id}`);
-    assert.ok(p.parent === null || ids.includes(p.parent), `${p.id} has a parent that does not exist: ${p.parent}`);
-    assert.ok(existsSync(new URL('../assets/parts/' + p.file, import.meta.url)), `missing file ${p.file}`);
+for (const type of TYPES) {
+  const name = `enemy-${type}`;
+  test(`${name} parts file lists its pieces once, in drawing order, with parents that exist`, () => {
+    const info = JSON.parse(readFileSync(new URL(`../assets/parts/${name}.json`, import.meta.url), 'utf8'));
+    assert.equal(info.viewBox.length, 4);
+    const ids = info.parts.map((p) => p.id);
+    assert.equal(new Set(ids).size, ids.length, 'duplicate piece ids');
+    info.parts.forEach((p, j) => {
+      if (j > 0) assert.ok(p.order > info.parts[j - 1].order, `order not increasing at ${p.id}`);
+      assert.ok(p.parent === null || ids.includes(p.parent), `${p.id} has a parent that does not exist: ${p.parent}`);
+      assert.ok(existsSync(new URL('../assets/parts/' + p.file, import.meta.url)), `missing file ${p.file}`);
+    });
+    assert.ok(ids.includes(info.root), `root ${info.root} is not a piece`);
+    assert.equal(info.parts.find((p) => p.id === info.root).parent, null, 'the root has a parent');
+    assert.deepEqual([...ids].sort(), Object.keys(puppetPose(type, 0, 0, STILL).parts).sort(),
+      'the pose and the parts file name different pieces');
   });
-  assert.equal(info.parts.filter((p) => p.parent === null).length, 1, 'exactly one root piece');
-  assert.deepEqual([...ids].sort(), Object.keys(puppetPose('crawler', 0, 0, STILL).parts).sort(),
-    'the pose and the parts file name different pieces');
+}
+
+test('the wind-up progress stays in 0..1 and runs from the start of the wind-up to the shot', () => {
+  const every = 2.4;
+  const windup = 0.6;
+  for (let i = 0; i <= 300; i++) {
+    const p = windupProgress(i * 0.01, every, windup);
+    assert.ok(p >= 0 && p <= 1, `progress ${p} out of range`);
+  }
+  assert.equal(windupProgress(every - windup, every, windup), 0);
+  assert.ok(Math.abs(windupProgress(every - windup / 2, every, windup) - 0.5) < 1e-12);
+  assert.equal(windupProgress(every, every, windup), 1);
 });
 
 test('frameIndex stays in 0..n-1 and repeats every period', () => {
@@ -108,9 +125,9 @@ test('frameIndex gives frame i at the time the baked frame i is posed for', () =
 test('a crawler with a rig is drawn from its walk frame, and a hit turns the frame', () => {
   globalThis.DOMMatrix ??= class {};
   const info = JSON.parse(readFileSync(rigFile, 'utf8'));
-  const rig = { type: 'crawler', viewBox: info.viewBox, root: info.parts.find((p) => p.parent === null) };
+  const rig = { type: 'crawler', viewBox: info.viewBox, root: info.parts.find((p) => p.id === info.root) };
   const frames = [];
-  const fakeCanvas = { width: 52, height: 66, spriteW: 40, spriteH: 60, padX: 6, padTop: 6 }; // a frame with margins
+  const fakeCanvas = { width: 52, height: 72, spriteW: 40, spriteH: 60, padX: 6, padTop: 6, padBottom: 6 }; // a frame with margins
   const puppets = {
     rigs: new Map([['crawler', rig]]),
     cache: { frame: (r, i) => (frames.push(i), fakeCanvas), part: () => fakeCanvas },
@@ -148,4 +165,39 @@ test('a crawler with a rig is drawn from its walk frame, and a hit turns the fra
   log.length = 0;
   draw(false);
   assert.ok(log.some((x) => x[0] === 'rotate' && Math.abs(x[1] + 3 * DEG) < 1e-9), 'a hit turns the body by 3 degrees');
+});
+
+test('a spitter winding up is drawn from its wind-up frame, at the wind-up progress', () => {
+  globalThis.DOMMatrix ??= class {};
+  const info = JSON.parse(readFileSync(new URL('../assets/parts/enemy-spitter.json', import.meta.url), 'utf8'));
+  const rig = { type: 'spitter', viewBox: info.viewBox, root: info.parts.find((p) => p.id === info.root) };
+  const fakeCanvas = { width: 52, height: 72, spriteW: 40, spriteH: 60, padX: 6, padTop: 6, padBottom: 6 };
+  const made = [];
+  const puppets = {
+    rigs: new Map([['spitter', rig]]),
+    cache: {
+      frame: () => (made.push(['walk']), fakeCanvas),
+      windup: (r, p) => (made.push(['windup', p]), fakeCanvas),
+      part: () => fakeCanvas,
+    },
+  };
+  const cache = { worldSize: () => ({ w: 40, h: 60 }), get: () => fakeCanvas };
+  const ctx = new Proxy({
+    canvas: { width: 800, height: 600 },
+    setTransform() {},
+    translate() {},
+    rotate() {},
+    drawImage() {},
+    createPattern: () => ({ setTransform() {} }),
+  }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+  const world = createWorld({ seed: 1 });
+  const e = spawnEnemy(world, 'spitter', world.player.x + 100, world.player.y);
+  const { every, windup } = ENEMIES.spitter.shot;
+  e.windup = true;
+  e.shotT = every - windup / 2;
+  drawFrame(ctx, world, { x: world.player.x, y: world.player.y }, { zoom: 1, dpr: 1, w: 800, h: 600 }, cache, 0.4, null,
+    { shake: false, puppets, reducedMotion: false });
+  assert.equal(made.length, 1);
+  assert.equal(made[0][0], 'windup', 'the wind-up frame was not used');
+  assert.ok(Math.abs(made[0][1] - 0.5) < 1e-9, `progress ${made[0][1]} is not 0.5`);
 });

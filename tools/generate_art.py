@@ -6,7 +6,7 @@ from pathlib import Path
 
 # usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the spitter, pickups and bone shard,
 #        the 12 weapon/passive icons and the 6 evolved weapon icons in icons/, the boss and the title logo (default: assets/),
-#        plus the crawler's puppet parts in parts/ (checked against the committed enemy-crawler.svg)
+#        plus the puppet parts of the crawler, flyer, brute and spitter in parts/ (each checked against its committed sprite)
 ARGS = sys.argv[1:]
 OUT = Path(ARGS[0] if ARGS else Path(__file__).resolve().parent.parent / 'assets')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -1259,49 +1259,83 @@ def logo(k, d, seed=97, words=('ABYSS', 'GAZER'), face=LOGO_FACE):
     return A
 
 
-# ---------------------------------------------------------------- crawler puppet parts
-# The crawler is cut into pieces that turn on their own pivots. A piece is a slice of the sprite's layers, written with
-# the sprite's full viewBox, so the pieces put back in order rebuild enemy-crawler.svg byte for byte.
-# Legs in crawler()'s order: (id, side -1 left / 1 right, tripod 0 or 1, hip pivot, foot tip), design units.
+# ---------------------------------------------------------------- puppet parts of the enemies
+# Each enemy is cut into pieces that turn on their own pivots. A piece is a slice of the sprite's layers, written with the
+# sprite's full viewBox, so the pieces put back in order rebuild assets/enemy-<type>.svg byte for byte.
+# A piece = (id, first mark, last mark, pivot, parent, extras); a mark is one group() or eye() call, in drawing order.
+# Extras: side (-1 left, 1 right, 0 centre), step (the fraction of the cycle in which the leg lifts) or the crawler's
+# tripod (0 or 1), and foot (where the leg touches the ground). Pivots and feet are in design units.
 CRAWLER_LEGS = [('leg_l_low', -1, 0, (46, 52), (19, 72)), ('leg_l_mid', -1, 1, (40, 42), (5, 59)),
                 ('leg_l_high', -1, 0, (42, 33), (5, 33)), ('leg_r_low', 1, 1, (73, 52), (104, 74)),
-                ('leg_r_mid', 1, 0, (80, 41), (118, 58)), ('leg_r_high', 1, 1, (78, 31), (117, 29))]
+                ('leg_r_mid', 1, 0, (80, 41), (118, 58)), ('leg_r_high', 1, 1, (78, 31), (117, 29))]   # (id, side, tripod, hip, foot)
+SIDE_STEP = ('side', 'step', 'foot')
+PUPPETS = {
+    'crawler': dict(draw=crawler, target=55, root='shell', marks=21, keys=('side', 'tripod', 'foot'), pieces=[
+        ('spikes', 0, 3, (60, 24), 'shell', {}),
+        *[(name, 4 + 2 * i, 5 + 2 * i, hip, 'shell', dict(side=side, tripod=tripod, foot=foot))
+          for i, (name, side, tripod, hip, foot) in enumerate(CRAWLER_LEGS)],
+        ('shell', 16, 16, (61, 45), None, {}),
+        ('head', 17, 20, (60, 46), 'shell', {}),
+    ]),
+    'flyer': dict(draw=flyer, target=60, root='torso', marks=15, keys=SIDE_STEP, pieces=[
+        ('tail', 0, 1, (75, 60), 'torso', {}),                       # tail and stinger, behind everything
+        ('wing_l', 2, 4, (68, 34), 'torso', dict(side=-1)),          # membrane, arm bone and wrist claw
+        ('wing_r', 5, 7, (82, 34), 'torso', dict(side=1)),
+        ('torso', 8, 14, (76, 40), None, {}),                        # body, mandibles, antennae, skull and eye
+    ]),
+    'brute': dict(draw=brute, target=180, root='trunk', marks=16, keys=SIDE_STEP, pieces=[
+        # legs without a parent: they stay planted while the trunk sinks (their top is 8+ units below the trunk)
+        ('leg_mid', 0, 0, (60, 84), None, dict(side=0, step=0.5, foot=(52, 117))),
+        ('leg_l', 1, 1, (44, 80), None, dict(side=-1, step=0, foot=(22, 115))),
+        ('leg_r', 2, 2, (78, 80), None, dict(side=1, step=0.5, foot=(101, 114))),
+        ('trunk', 3, 9, (62, 55), None, {}),                         # shoulder plates, trunk, eyelid and eye
+        ('arm_l', 10, 13, (26, 38), 'trunk', dict(side=-1)),         # arm and 3 claws
+        ('arm_r', 14, 15, (100, 36), 'trunk', dict(side=1)),         # sickle and arm (the arm covers the sickle's base)
+    ]),
+    'spitter': dict(draw=spitter, target=70, root='sac', marks=11, keys=SIDE_STEP, pieces=[
+        ('leg_back', 0, 1, (64, 66), None, dict(side=0, step=1 / 3, foot=(70, 111))),
+        ('leg_l', 2, 3, (46, 66), None, dict(side=-1, step=0, foot=(10, 104))),
+        ('leg_r', 4, 5, (72, 64), None, dict(side=1, step=2 / 3, foot=(112, 104))),
+        ('spout', 6, 7, (66, 24), 'sac', {}),                        # fleshy spout and bone collar
+        ('sac', 8, 8, (56, 40), None, {}),
+        ('head', 9, 10, (40, 63), 'sac', {}),                        # head and eye
+    ]),
+}
 
 
-def crawler_parts(target=55):
-    """Writes parts/enemy-crawler/<id>.svg and parts/enemy-crawler.json (drawing order = list order), after checking that
-    the pieces, in order, rebuild the committed assets/enemy-crawler.svg byte for byte."""
-    A = generate(crawler, target, 'enemy-crawler.svg')
-    vb, _ = A.frame('enemy-crawler.svg', target)
+def puppet_parts(name):
+    """Writes parts/enemy-<name>/<id>.svg and parts/enemy-<name>.json (drawing order = list order), after checking that
+    the pieces, in order, rebuild the committed assets/enemy-<name>.svg byte for byte."""
+    cfg = PUPPETS[name]
+    A = generate(cfg['draw'], cfg['target'], f'enemy-{name}.svg')
+    vb, _ = A.frame(f'enemy-{name}.svg', cfg['target'])
     M, k = A.marks, A.k
-    assert len(M) == 21, len(M)   # 4 spikes, 6 legs x (thigh, tip), shell, 2 pincers, head, eye
+    assert len(M) == cfg['marks'], (name, len(M))
     span = lambda i, j: list(range(M[i][0], M[j][1]))
     u = lambda x, y: [round(x * k, 2), round(y * k, 2)]   # pivots and feet in the path data's coordinates
-    pieces = [dict(id='spikes', layers=span(0, 3), pivot=u(60, 24), parent='shell', side=None, tripod=None, foot=None)]
-    for i, (name, side, tripod, hip, foot) in enumerate(CRAWLER_LEGS):
-        pieces.append(dict(id=name, layers=span(4 + 2 * i, 5 + 2 * i), pivot=u(*hip), parent='shell', side=side,
-                           tripod=tripod, foot=u(*foot)))
-    pieces.append(dict(id='shell', layers=span(16, 16), pivot=u(61, 45), parent=None, side=None, tripod=None, foot=None))
-    pieces.append(dict(id='head', layers=span(17, 20), pivot=u(60, 46), parent='shell', side=None, tripod=None, foot=None))
-
+    value = lambda key, v: None if v is None else u(*v) if key == 'foot' else round(v, 4)
+    pieces = [dict(id=pid, layers=span(i, j), pivot=u(*pivot), parent=parent,
+                   **{key: value(key, extra.get(key)) for key in cfg['keys']})
+              for pid, i, j, pivot, parent, extra in cfg['pieces']]
     used = [c for p in pieces for c in p['layers']]
-    assert used == list(range(len(A.layers))), 'pieces leave out or reorder a layer'
-    committed = (Path(__file__).resolve().parent.parent / 'assets' / 'enemy-crawler.svg').read_text(encoding='utf-8')
-    assert A.markup(vb, [A.layers[c] for c in used]) == committed, 'pieces do not rebuild assets/enemy-crawler.svg'
-    print('parts: the pieces in order = assets/enemy-crawler.svg, byte for byte')
+    assert used == list(range(len(A.layers))), f'{name}: pieces leave out or reorder a layer'
+    ids = [p['id'] for p in pieces]
+    assert len(set(ids)) == len(ids) and cfg['root'] in ids and all(p['parent'] in (None, *ids) for p in pieces), name
+    committed = (Path(__file__).resolve().parent.parent / 'assets' / f'enemy-{name}.svg').read_text(encoding='utf-8')
+    assert A.markup(vb, [A.layers[c] for c in used]) == committed, f'pieces do not rebuild assets/enemy-{name}.svg'
+    print(f'parts/enemy-{name}: the pieces in order = assets/enemy-{name}.svg, byte for byte')
 
-    folder = OUT / 'parts' / 'enemy-crawler'
+    folder = OUT / 'parts' / f'enemy-{name}'
     folder.mkdir(parents=True, exist_ok=True)
     for p in pieces:
         (folder / f"{p['id']}.svg").write_text(A.markup(vb, [A.layers[c] for c in p['layers']]), encoding='utf-8', newline='\n')
-    info = dict(sprite='enemy-crawler.svg', viewBox=[round(v, 2) for v in vb],
+    info = dict(sprite=f'enemy-{name}.svg', viewBox=[round(v, 2) for v in vb], root=cfg['root'],
                 note='pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; '
                      'order is the drawing order; file is relative to parts/',
-                parts=[dict(id=p['id'], file=f"enemy-crawler/{p['id']}.svg", pivot=p['pivot'], parent=p['parent'], order=i,
-                            side=p['side'], tripod=p['tripod'], foot=p['foot']) for i, p in enumerate(pieces)])
-    (OUT / 'parts' / 'enemy-crawler.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
-    print(f'parts/enemy-crawler: {len(pieces)} pieces written')
-
+                parts=[dict(id=p['id'], file=f"enemy-{name}/{p['id']}.svg", pivot=p['pivot'], parent=p['parent'], order=order,
+                            **{key: p[key] for key in cfg['keys']}) for order, p in enumerate(pieces)])
+    (OUT / 'parts' / f'enemy-{name}.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    print(f'parts/enemy-{name}: {len(pieces)} pieces written')
 
 if __name__ == '__main__':
     # hero outline = 2.7% of the DRAWING's height (viewBox without the margin), rule from the arte-jogo skill v6; the
@@ -1310,15 +1344,15 @@ if __name__ == '__main__':
     blinking = lambda k, dd: watcher(k, dd, eye='closed')
     generate(watcher, 100, 'hero.svg', d_hero)
     generate(blinking, 100, 'hero-blink.svg', d_hero)
-    crawler_parts(55)
-    generate(flyer, 60, 'enemy-flyer.svg')
-    generate(brute, 180, 'enemy-brute.svg')
+    puppet_parts('crawler')
+    puppet_parts('flyer')
+    puppet_parts('brute')
     floor()
     generate(gem_small, 27, 'gem-small.svg')    # XP crystals: 0.27 / 0.33 / 0.42 of the hero (1.5x the first size)
     generate(gem_medium, 33, 'gem-medium.svg')
     generate(gem_large, 42, 'gem-large.svg')
     # Sizes are factor x 100; tiny pickups keep the 1 px outline minimum, like the crystals
-    generate(spitter, 70, 'enemy-spitter.svg')
+    puppet_parts('spitter')
     generate(spit, 15, 'spit.svg')
     generate(heal, 30, 'item-heal.svg')
     generate(magnet, 30, 'item-magnet.svg')

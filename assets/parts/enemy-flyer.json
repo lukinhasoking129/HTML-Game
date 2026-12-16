@@ -1,0 +1,65 @@
+{
+ "sprite": "enemy-flyer.svg",
+ "viewBox": [
+  -2.67,
+  -7.84,
+  71.54,
+  60
+ ],
+ "root": "torso",
+ "note": "pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; order is the drawing order; file is relative to parts/",
+ "parts": [
+  {
+   "id": "tail",
+   "file": "enemy-flyer/tail.svg",
+   "pivot": [
+    32.57,
+    26.06
+   ],
+   "parent": "torso",
+   "order": 0,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "wing_l",
+   "file": "enemy-flyer/wing_l.svg",
+   "pivot": [
+    29.53,
+    14.76
+   ],
+   "parent": "torso",
+   "order": 1,
+   "side": -1,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "wing_r",
+   "file": "enemy-flyer/wing_r.svg",
+   "pivot": [
+    35.61,
+    14.76
+   ],
+   "parent": "torso",
+   "order": 2,
+   "side": 1,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "torso",
+   "file": "enemy-flyer/torso.svg",
+   "pivot": [
+    33.0,
+    17.37
+   ],
+   "parent": null,
+   "order": 3,
+   "side": null,
+   "step": null,
+   "foot": null
+  }
+ ]
+}

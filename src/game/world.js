@@ -39,7 +39,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     events: [],
     grid: new SpatialGrid(64),
     view,
-    stats: { kills: 0, damageByWeapon: {} },
+    stats: { kills: 0, damageByWeapon: {}, eliteKills: 0, evolved: [], firstHurtAt: null },
     inventory: { weapons: { clawSwipe: 1 }, passives: {} },
     weaponTimers: {},
     orbit: { angle: 0, cycleT: 0, active: true, shards: [] }, // Bone Orbit state

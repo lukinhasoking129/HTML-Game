@@ -24,6 +24,7 @@ export function damagePlayer(world, amount) {
   if (world.invincible || world.state !== 'playing' || world.victoryT > 0 || p.invulnT > 0) return 0;
   const applied = Math.max(1, amount - world.heroStats.armor);
   p.hp -= applied;
+  if (world.stats.firstHurtAt === null) world.stats.firstHurtAt = world.time;
   if (p.hp <= 0 && world.secondChance) {
     // Second Chance: one revive per run, at half life, then a short invulnerability (the hero blinks).
     world.secondChance = false;

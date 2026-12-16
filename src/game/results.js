@@ -1,26 +1,45 @@
 // End of a run: banks the Ichor once and updates the records. Pure: main.js writes the save.
 import { BOSS } from '../data/boss.js';
+import { checkAchievements } from './achievements.js';
 
 // Banks the run into the save (mutates it) and returns what the end screen needs.
-// quit = left from the pause: the Ichor is kept, but leaving is not a result, so no records.
+// quit = left from the pause: the Ichor and the counters are kept, but leaving is not a result, so no records and no achievements.
 export function bankRun(save, world, { quit = false } = {}) {
-  if (world.banked) return { ichorGained: 0, newRecords: [] };
+  if (world.banked) return { ichorGained: 0, newRecords: [], newAchievements: [] };
   world.banked = true;
   const bossRush = world.mode === 'bossrush';
   const won = world.bossDiedAt != null;
   const ichorGained = bossRush ? Math.floor(world.ichor / 2) : world.ichor;
   save.ichor += ichorGained;
-  const newRecords = [];
-  if (quit) return { ichorGained, newRecords };
+  const { counters } = save;
+  counters.eliteKills += world.stats.eliteKills;
+  for (const id of world.stats.evolved) if (!counters.evolvedWeapons.includes(id)) counters.evolvedWeapons.push(id);
+  const newRecords = quit ? [] : bankRecords(save, world, won);
+  const newAchievements = quit ? [] : checkAchievements(save, {
+    won,
+    mode: world.mode,
+    hard: world.hard === true,
+    kills: world.stats.kills,
+    time: world.time,
+    passives: world.inventory.passives,
+    evolved: world.stats.evolved,
+    shopEmpty: Object.values(world.shop).every((level) => level === 0),
+    firstHurtAt: world.stats.firstHurtAt,
+  });
+  return { ichorGained, newRecords, newAchievements };
+}
 
-  if (bossRush) {
+// Updates the records of the run's mode (only up) and returns the keys that became new records.
+function bankRecords(save, world, won) {
+  const newRecords = [];
+  if (world.mode === 'bossrush') {
     const best = save.records.bossRush;
     const fight = world.bossDiedAt - world.bossBornAt;
     if (won && (best.bestFight === null || fight < best.bestFight)) {
       best.bestFight = fight;
       newRecords.push('bestFight');
     }
-    return { ichorGained, newRecords };
+    return newRecords;
   }
 
   const best = save.records.normal;
@@ -37,5 +56,5 @@ export function bankRun(save, world, { quit = false } = {}) {
     best.won = true;
     newRecords.push('won');
   }
-  return { ichorGained, newRecords };
+  return newRecords;
 }

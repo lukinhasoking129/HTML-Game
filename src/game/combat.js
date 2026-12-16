@@ -31,6 +31,7 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
       return dealt;
     }
     world.stats.kills++;
+    if (enemy.elite) world.stats.eliteKills++;
     dropXp(world, enemy.x, enemy.y, enemy.xp);
     rollDrops(world, enemy.x, enemy.y);
     if (enemy.elite) spawnItem(world, 'chest', enemy.x, enemy.y);

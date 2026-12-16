@@ -147,15 +147,22 @@ function cleanSave(raw) {
   return out;
 }
 
+// Stamps an achievement with today's date and pays its Ichor. False when it was already earned.
+export function grantAchievement(save, id) {
+  if (save.achievements[id]) return false;
+  save.achievements[id] = today();
+  save.ichor += ACHIEVEMENTS[id].ichor;
+  return true;
+}
+
+export function isShopFull(shop) {
+  return Object.keys(SHOP_MAX).every((id) => shop[id] >= SHOP_MAX[id]);
+}
+
 // Saves older than version 3 get the achievements they already earned, paid once each. Only on read.
 function grantOlderAchievements(save) {
-  const grant = (id) => {
-    if (save.achievements[id]) return;
-    save.achievements[id] = today();
-    save.ichor += ACHIEVEMENTS[id].ichor;
-  };
-  if (save.records.normal.won) grant('firstWin');
-  if (Object.keys(SHOP_MAX).every((id) => save.shop[id] >= SHOP_MAX[id])) grant('fullShop');
+  if (save.records.normal.won) grantAchievement(save, 'firstWin');
+  if (isShopFull(save.shop)) grantAchievement(save, 'fullShop');
   return save;
 }
 

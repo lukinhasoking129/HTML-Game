@@ -166,7 +166,7 @@ test('the run banks once: a second call (Retry, or Quit after death) gives nothi
   bankRun(save, world);
   assert.equal(world.banked, true);
   const again = bankRun(save, world);
-  assert.deepEqual(again, { ichorGained: 0, newRecords: [] });
+  assert.deepEqual(again, { ichorGained: 0, newRecords: [], newAchievements: [] });
   assert.equal(save.ichor, 30);
   assert.equal(save.records.normal.bestKills, 10);
 });
@@ -176,7 +176,7 @@ test('a quit followed by the death screen does not bank twice', () => {
   const world = normalRun({ time: 100, kills: 10, ichor: 30 });
   bankRun(save, world, { quit: true });
   const out = bankRun(save, world);
-  assert.deepEqual(out, { ichorGained: 0, newRecords: [] });
+  assert.deepEqual(out, { ichorGained: 0, newRecords: [], newAchievements: [] });
   assert.equal(save.ichor, 30);
   assert.equal(save.records.normal.bestTime, 0);
 });

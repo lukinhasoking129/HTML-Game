@@ -340,10 +340,8 @@ body {
 .ag-cards > .ag-card:nth-child(2) { animation-delay: 60ms; }
 .ag-cards > .ag-card:nth-child(3) { animation-delay: 120ms; }
 
-@media (prefers-reduced-motion: reduce) {
-  .ag-cards > .ag-card {
-    animation: none;
-  }
+.ag-reduced-motion .ag-cards > .ag-card {
+  animation: none;
 }
 
 @media (max-width: 700px) {
@@ -651,11 +649,9 @@ body {
   transform: translate(-50%, -50%);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ag-awaken {
-    transform: translate(-50%, -50%);
-    transition: opacity 0.4s;
-  }
+.ag-reduced-motion .ag-awaken {
+  transform: translate(-50%, -50%);
+  transition: opacity 0.4s;
 }
 
 /* Debug panel (?debug=1): above the screen layers so its buttons stay clickable in every mode. */
@@ -833,10 +829,8 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ag-start-prompt {
-    animation: none;
-  }
+.ag-reduced-motion .ag-start-prompt {
+  animation: none;
 }
 
 /* Upgrades: one row per upgrade, level pips, effect text and the Buy button on the right. */

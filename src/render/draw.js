@@ -104,7 +104,7 @@ function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reduce
     const shot = ENEMIES[e.type].shot;
     c = puppets.cache.windup(rig, windupProgress(e.shotT, shot.every, shot.windup), worldH, zoom, white);
   } else if (rig) {
-    c = puppets.cache.frame(rig, reducedMotion ? 0 : frameIndex(t, e.phase, PUPPET_PERIOD[e.type], FRAMES), worldH, zoom, white);
+    c = puppets.cache.frame(rig, frameIndex(t, e.phase, PUPPET_PERIOD[e.type], FRAMES), worldH, zoom, white, reducedMotion);
   } else {
     c = cache.get(name, worldH, zoom, white);
   }

@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   sfx: 0.8,
   muted: false,
   shake: true,
+  reducedMotion: false,
   damageNumbers: true,
   showFps: false,
 });
@@ -23,7 +24,7 @@ export const SHOP_MAX = Object.freeze({
 });
 
 const VOLUME_KEYS = ['master', 'music', 'sfx'];
-const BOOLEAN_KEYS = ['muted', 'shake', 'damageNumbers', 'showFps'];
+const BOOLEAN_KEYS = ['muted', 'shake', 'reducedMotion', 'damageNumbers', 'showFps'];
 
 export function defaultSave() {
   return {

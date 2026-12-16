@@ -11,6 +11,7 @@ const SLIDERS = [
 ];
 const TOGGLES = [
   { key: 'shake', label: 'Screen shake' },
+  { key: 'reducedMotion', label: 'Reduced motion' },
   { key: 'damageNumbers', label: 'Damage numbers' },
   { key: 'showFps', label: 'Show FPS' },
 ];

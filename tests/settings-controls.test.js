@@ -64,7 +64,7 @@ globalThis.document = {
 const settingsScreen = await import('../src/ui/settings.js');
 const { moveFocus, nudgeRange } = await import('../src/ui/focusnav.js');
 
-const SETTINGS = { master: 0.8, music: 0.6, sfx: 0.8, muted: false, shake: true, damageNumbers: true, showFps: false };
+const SETTINGS = { master: 0.8, music: 0.6, sfx: 0.8, muted: false, shake: true, reducedMotion: false, damageNumbers: true, showFps: false };
 
 function open(onChange = () => {}) {
   const root = new FakeEl('div');
@@ -82,9 +82,9 @@ test('Settings opens with the first slider focused', () => {
 test('up and down reach the sliders, the checkboxes and Back, then wrap', () => {
   const root = open();
   const order = [];
-  for (let i = 0; i < 6; i++) order.push(moveFocus(root, 'next'));
+  for (let i = 0; i < 7; i++) order.push(moveFocus(root, 'next'));
   const names = order.map((el) => el.id || el.textContent || el.type);
-  assert.deepEqual(names, ['ag-set-music', 'ag-set-sfx', 'checkbox', 'checkbox', 'checkbox', 'Back']);
+  assert.deepEqual(names, ['ag-set-music', 'ag-set-sfx', 'checkbox', 'checkbox', 'checkbox', 'checkbox', 'Back']);
   assert.equal(moveFocus(root, 'next').id, 'ag-set-master');
   assert.equal(moveFocus(root, 'prev').textContent, 'Back');
 });
@@ -115,6 +115,29 @@ test('a slider stops at 0 and at 100', () => {
   assert.equal(master.value, '0');
   nudgeRange(master, 'prev');
   assert.equal(master.value, '0');
+});
+
+function findRow(el, text) {
+  if (el.children.some((c) => c.textContent === text)) return el;
+  for (const c of el.children) {
+    const hit = findRow(c, text);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+test('the Reduced motion toggle is off by default and sends its change', () => {
+  const sent = [];
+  const root = open((s) => sent.push(s));
+  const row = findRow(root, 'Reduced motion');
+  assert.ok(row, 'toggle label is on the screen');
+  const box = row.children[0];
+  assert.equal(box.type, 'checkbox');
+  assert.equal(box.checked, false);
+  box.checked = true;
+  box.dispatchEvent({ type: 'change' });
+  assert.equal(sent.at(-1).reducedMotion, true);
+  assert.equal(sent.at(-1).shake, true);
 });
 
 test('nudgeRange does nothing for buttons, checkboxes and nothing focused', () => {

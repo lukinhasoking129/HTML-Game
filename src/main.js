@@ -76,7 +76,6 @@ let slowStarted = false; // level-up slow motion already started for the current
 let victorySlow = false; // the Matriarch's slow motion already started for this run
 let runBossRush = false; // the current run is a Boss Rush; Retry keeps the mode
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
-const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const coarsePointer = matchMedia('(pointer: coarse)').matches; // touch screen: the opening prompt says "Tap"
 // Options are read each frame, so the settings screen can change them live.
 let settings;
@@ -89,6 +88,7 @@ const audio = createAudio(); // silent until the first gesture unlocks it
 let cues = createCues(); // per-run sound rules: sound limits, gem ladder, heartbeat
 let music = null; // created once the audio context exists
 audio.setVolumes(settings);
+document.documentElement.classList.toggle('ag-reduced-motion', settings.reducedMotion);
 const fpsEl = make('div', 'ag-fps'); // outside #ui, so it stays above the screen veils
 fpsEl.setAttribute('aria-hidden', 'true');
 fpsEl.hidden = !settings.showFps;
@@ -359,6 +359,7 @@ function quitRun() {
 function applySettings(next) {
   settings = next;
   audio.setVolumes(settings);
+  document.documentElement.classList.toggle('ag-reduced-motion', settings.reducedMotion);
   try {
     saveSettings(window.localStorage, settings);
   } catch {
@@ -479,7 +480,7 @@ startLoop({
 
     if (mode === 'title') {
       world.player.animT += dt; // the hero breathes behind the title
-      if (!motionQuery.matches) updateTitleCrowd(world, dt); // still with reduced motion
+      if (!settings.reducedMotion) updateTitleCrowd(world, dt); // still with reduced motion
     } else if (mode === 'run') {
       const k = tickTime(tf, dt);
       if (k > 0) stepWorld(world, dt * k, moveVector(keyboard.vector(), pad, joystick.vector()), { ignoreLevelUp: isSlow(tf) });
@@ -517,7 +518,7 @@ startLoop({
     drawFrame(ctx, world, cam, world.view, cache, world.player.animT, fx, {
       shake: settings.shake && mode === 'run', // no tremor under the pause or the card screen
       numbers: settings.damageNumbers,
-      reducedMotion: motionQuery.matches,
+      reducedMotion: settings.reducedMotion,
       coarse: coarsePointer,
       puppets,
     });

@@ -55,7 +55,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Impact: white hit flash, damage numbers (bigger for hits of 50 or more), a short, eased hit-stop on elite kills, screen shake, death particles and bone chips, ground stains that fade in 4 seconds
 - Level-up slow motion (0.3 seconds at a quarter speed, with the hero invulnerable), and a red low-health vignette that pulses when HP is under 25%
 - Level-up cards slide in
-- Settings screen, on the title and pause screens: Master, Music and Effects volumes; Screen shake, Damage numbers and Show FPS toggles; Fullscreen. Saved in the browser. With the system's reduced-motion setting on, the shake and the card slide are off even if their toggles are on
+- Settings screen, on the title and pause screens: Master, Music and Effects volumes; Screen shake, Reduced motion, Damage numbers and Show FPS toggles; Fullscreen. Saved in the browser. Reduced motion is off by default; when it is on, there is no screen shake, the level-up cards do not slide, the pulses stop, and the enemy puppets walk with calmer movement
 
 ### Evolutions
 

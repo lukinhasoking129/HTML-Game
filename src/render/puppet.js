@@ -95,7 +95,7 @@ export function createPuppetCache(rigs, dpr) {
     }
     let s = byHeight.get(hPx);
     if (!s) {
-      s = { frames: [], windups: [], parts: new Map() };
+      s = { frames: [], calm: [], windups: [], parts: new Map() };
       byHeight.set(hPx, s);
     }
     return s;
@@ -146,7 +146,7 @@ export function createPuppetCache(rigs, dpr) {
     return c;
   };
 
-  // The canvas of frame i of `list` ('frames' or 'windups') at this size. Baked from pose() on first use and kept.
+  // The canvas of frame i of `list` ('frames', 'calm' or 'windups') at this size. Baked from pose() on first use and kept.
   const bakedIn = (list, rig, worldHeight, zoom, white, i, pose) => {
     const { hPx, wPx } = sizeOf(rig, worldHeight, zoom);
     const s = slot(white ? flash : plain, rig, hPx);
@@ -173,12 +173,13 @@ export function createPuppetCache(rigs, dpr) {
   };
 
   return {
-    // Walk frame i (0..FRAMES-1): the pose at the time the frame stands for.
-    frame: (rigRef, i, worldHeight, zoom, white = false) => {
+    // Walk frame i (0..FRAMES-1): the pose at the time the frame stands for. With reduced motion the puppet still
+    // walks, with smaller swings, from its own set of frames.
+    frame: (rigRef, i, worldHeight, zoom, white = false, reducedMotion = false) => {
       const rig = rigOf(rigRef);
       const walk = () => puppetPose(rig.type, (i / FRAMES) * PUPPET_PERIOD[rig.type], 0,
-        { moving: true, windup: false, hurtT: 0, reducedMotion: false });
-      return bakedIn('frames', rig, worldHeight, zoom, white, i, walk);
+        { moving: true, windup: false, hurtT: 0, reducedMotion });
+      return bakedIn(reducedMotion ? 'calm' : 'frames', rig, worldHeight, zoom, white, i, walk);
     },
     // Wind-up frame for progress 0..1 (see windupProgress): the still pose with the wind-up at that step.
     windup: (rigRef, progress, worldHeight, zoom, white = false) => {

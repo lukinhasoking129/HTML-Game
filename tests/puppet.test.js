@@ -131,7 +131,7 @@ test('a crawler with a rig is drawn from its walk frame, and a hit turns the fra
   const fakeCanvas = { width: 52, height: 72, spriteW: 40, spriteH: 60, padX: 6, padTop: 6, padBottom: 6 }; // a frame with margins
   const puppets = {
     rigs: new Map([['crawler', rig]]),
-    cache: { frame: (r, i) => (frames.push(i), fakeCanvas), part: () => fakeCanvas },
+    cache: { frame: (r, i, h, z, white, reduced) => (frames.push([i, reduced]), fakeCanvas), part: () => fakeCanvas },
   };
   const cache = { worldSize: () => ({ w: 40, h: 60 }), get: () => fakeCanvas };
   const log = [];
@@ -150,13 +150,13 @@ test('a crawler with a rig is drawn from its walk frame, and a hit turns the fra
     { shake: false, puppets, reducedMotion });
 
   draw(true);
-  assert.deepEqual(frames, [0], 'reduced motion always draws walk frame 0');
+  const walking = frameIndex(0.4, e.phase, PUPPET_PERIOD.crawler, FRAMES);
+  assert.deepEqual(frames, [[walking, true]], 'reduced motion still walks, from the calmer set of frames');
 
   frames.length = 0;
   log.length = 0;
   draw(false);
-  assert.equal(frames.length, 1);
-  assert.ok(frames[0] >= 0 && frames[0] < FRAMES);
+  assert.deepEqual(frames, [[walking, false]]);
   assert.ok(!log.some((x) => x[0] === 'rotate' && Math.abs(x[1] + 3 * DEG) < 1e-9), 'no hit, no body turn');
   const feet = log.find((x) => x[0] === 'setTransform' && x[5] === 500); // the foe is 100 px right of the centre
   assert.equal(feet[6], 300 + 30, 'the feet sit half a sprite (not half a frame) below the centre');

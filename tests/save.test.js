@@ -104,6 +104,17 @@ test('bad record values fall back per field', () => {
   assert.equal(noFight.records.bossRush.bestFight, null);
 });
 
+test('reducedMotion is off by default, and a save without the key reads off', () => {
+  assert.equal(DEFAULT_SETTINGS.reducedMotion, false);
+  assert.equal(loadSave(withSave({ version: 2, settings: { master: 0.5 } })).settings.reducedMotion, false);
+});
+
+test('reducedMotion keeps a saved true, and a value that is not a boolean falls back to off', () => {
+  assert.equal(loadSave(withSave({ settings: { reducedMotion: true } })).settings.reducedMotion, true);
+  assert.equal(loadSave(withSave({ settings: { reducedMotion: 'yes' } })).settings.reducedMotion, false);
+  assert.equal(loadSave(withSave({ settings: { reducedMotion: 1 } })).settings.reducedMotion, false);
+});
+
 test('a newer version keeps the fields it knows and its own version number', () => {
   const loaded = loadSave(withSave({ version: 9, ichor: 7, somethingNew: true }));
   assert.equal(loaded.version, 9);

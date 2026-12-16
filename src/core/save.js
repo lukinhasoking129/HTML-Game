@@ -1,6 +1,9 @@
+import { ACHIEVEMENTS } from '../data/achievements.js';
+import { WEAPONS } from '../data/weapons.js';
+
 // The single save: options, progress and records, all under one localStorage key.
 export const SAVE_KEY = 'abyss-gazer-save';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   master: 0.8,
@@ -32,17 +35,33 @@ export function defaultSave() {
     settings: { ...DEFAULT_SETTINGS },
     ichor: 0,
     shop: { vitality: 0, swiftness: 0, power: 0, magnetism: 0, recovery: 0, secondChance: 0 },
-    records: { normal: { bestTime: 0, bestKills: 0, won: false }, bossRush: { bestFight: null } },
+    records: {
+      normal: { bestTime: 0, bestKills: 0, won: false },
+      hard: { bestTime: 0, bestKills: 0, won: false },
+      bossRush: { bestFight: null },
+      endless: { bestTime: 0, bestBosses: 0 },
+    },
     seenHowTo: false,
+    achievements: {},
+    counters: { eliteKills: 0, evolvedWeapons: [] },
+    cosmetics: { color: null, accessory: null, effect: null },
   };
 }
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isVolume = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // A non-negative finite number, or the fallback for anything else.
 function num(v, fallback = 0) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback;
+}
+
+// Local calendar date. toISOString is UTC, so it can name the next day late in the evening.
+export function today() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function cleanSettings(saved) {
@@ -53,7 +72,42 @@ function cleanSettings(saved) {
   return out;
 }
 
-const KNOWN_KEYS = new Set(['version', 'settings', 'ichor', 'shop', 'records', 'seenHowTo']);
+function cleanAchievements(saved) {
+  const out = {};
+  if (!isObject(saved)) return out;
+  for (const id of Object.keys(ACHIEVEMENTS)) {
+    if (typeof saved[id] === 'string' && DATE_RE.test(saved[id])) out[id] = saved[id];
+  }
+  return out;
+}
+
+function cleanCounters(saved) {
+  const out = { eliteKills: 0, evolvedWeapons: [] };
+  if (!isObject(saved)) return out;
+  out.eliteKills = Math.floor(num(saved.eliteKills));
+  if (Array.isArray(saved.evolvedWeapons)) {
+    out.evolvedWeapons = [...new Set(saved.evolvedWeapons.filter((id) => Object.hasOwn(WEAPONS, id)))];
+  }
+  return out;
+}
+
+function cleanCosmetics(saved) {
+  const out = { color: null, accessory: null, effect: null };
+  if (!isObject(saved)) return out;
+  for (const key of Object.keys(out)) {
+    if (typeof saved[key] === 'string' && saved[key] !== '') out[key] = saved[key];
+  }
+  return out;
+}
+
+// The bests of one mode: a normal run and a Hard run have the same fields.
+function cleanRun(run) {
+  return { bestTime: num(run.bestTime), bestKills: Math.floor(num(run.bestKills)), won: run.won === true };
+}
+
+const KNOWN_KEYS = new Set([
+  'version', 'settings', 'ichor', 'shop', 'records', 'seenHowTo', 'achievements', 'counters', 'cosmetics',
+]);
 
 // Turns any parsed value into a valid save: bad fields fall back to their default, unknown fields are dropped.
 // Older versions are read the same way, so a v1 save keeps its settings and ichor.
@@ -76,19 +130,33 @@ function cleanSave(raw) {
     }
   }
   if (isObject(raw.records)) {
-    const normal = raw.records.normal;
-    if (isObject(normal)) {
-      out.records.normal = {
-        bestTime: num(normal.bestTime),
-        bestKills: Math.floor(num(normal.bestKills)),
-        won: normal.won === true,
-      };
+    for (const mode of ['normal', 'hard']) {
+      if (isObject(raw.records[mode])) out.records[mode] = cleanRun(raw.records[mode]);
     }
     const bossRush = raw.records.bossRush;
     if (isObject(bossRush)) out.records.bossRush.bestFight = num(bossRush.bestFight, null);
+    const endless = raw.records.endless;
+    if (isObject(endless)) {
+      out.records.endless = { bestTime: num(endless.bestTime), bestBosses: Math.floor(num(endless.bestBosses)) };
+    }
   }
   out.seenHowTo = raw.seenHowTo === true;
+  out.achievements = cleanAchievements(raw.achievements);
+  out.counters = cleanCounters(raw.counters);
+  out.cosmetics = cleanCosmetics(raw.cosmetics);
   return out;
+}
+
+// Saves older than version 3 get the achievements they already earned, paid once each. Only on read.
+function grantOlderAchievements(save) {
+  const grant = (id) => {
+    if (save.achievements[id]) return;
+    save.achievements[id] = today();
+    save.ichor += ACHIEVEMENTS[id].ichor;
+  };
+  if (save.records.normal.won) grant('firstWin');
+  if (Object.keys(SHOP_MAX).every((id) => save.shop[id] >= SHOP_MAX[id])) grant('fullShop');
+  return save;
 }
 
 // Returns the parsed value, or null when the text is missing or corrupt.
@@ -103,7 +171,10 @@ function parse(raw) {
 // Never throws: corrupt text, bad fields or a storage error fall back to the defaults.
 export function loadSave(storage) {
   try {
-    return cleanSave(parse(storage.getItem(SAVE_KEY)));
+    const raw = parse(storage.getItem(SAVE_KEY));
+    const save = cleanSave(raw);
+    const older = isObject(raw) && !(Number.isFinite(raw.version) && raw.version >= 3);
+    return older ? grantOlderAchievements(save) : save;
   } catch {
     return defaultSave();
   }

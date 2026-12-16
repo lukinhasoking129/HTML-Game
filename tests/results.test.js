@@ -5,15 +5,23 @@ import { spawnBoss } from '../src/game/boss.js';
 import { bankRun } from '../src/game/results.js';
 import { BOSS } from '../src/data/boss.js';
 
-// Same shape as a version 2 save (src/core/save.js), built by hand to keep the test self-contained.
+// Same shape as a version 3 save (src/core/save.js), built by hand to keep the test self-contained.
 function freshSave() {
   return {
-    version: 2,
+    version: 3,
     settings: {},
     ichor: 0,
     shop: { vitality: 0, swiftness: 0, power: 0, magnetism: 0, recovery: 0, secondChance: 0 },
-    records: { normal: { bestTime: 0, bestKills: 0, won: false }, bossRush: { bestFight: null } },
+    records: {
+      normal: { bestTime: 0, bestKills: 0, won: false },
+      hard: { bestTime: 0, bestKills: 0, won: false },
+      bossRush: { bestFight: null },
+      endless: { bestTime: 0, bestBosses: 0 },
+    },
     seenHowTo: false,
+    achievements: {},
+    counters: { eliteKills: 0, evolvedWeapons: [] },
+    cosmetics: { color: null, accessory: null, effect: null },
   };
 }
 

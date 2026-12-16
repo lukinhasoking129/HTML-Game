@@ -109,6 +109,29 @@ test('the hero has its closed-eye head file, head_blink.svg', () => {
   assert.ok(existsSync(new URL('../assets/parts/hero/head_blink.svg', import.meta.url)));
 });
 
+// The hero's passives (parts/hero.json "passives"): 6 passives at levels 1, 3 and 5, each file exists, parent and after name
+// hero pieces (or null), and only the blade replaces a hero piece (the claw).
+test('the hero passives list has the 6 passives at levels 1, 3 and 5, with files and pieces that exist', () => {
+  const hero = JSON.parse(readFileSync(new URL('../assets/parts/hero.json', import.meta.url), 'utf8'));
+  const heroIds = new Set(hero.parts.map((p) => p.id));
+  const items = hero.passives ?? [];
+  for (const id of ['thickHide', 'quickTendrils', 'abyssalPull', 'sharpBone', 'manyEyes', 'hunger']) {
+    for (const level of [1, 3, 5]) {
+      assert.ok(items.some((p) => p.id === id && p.level === level), `${id} has no level ${level}`);
+    }
+  }
+  for (const p of items) {
+    assert.ok(existsSync(new URL('../assets/parts/' + p.file, import.meta.url)), `missing file ${p.file}`);
+    assert.ok(p.parent === null || heroIds.has(p.parent), `${p.file}: parent ${p.parent} is not a hero piece`);
+    assert.ok(p.after === null || heroIds.has(p.after), `${p.file}: after ${p.after} is not a hero piece`);
+    if ('replaces' in p) {
+      assert.equal(p.id, 'sharpBone', `${p.file} replaces a piece but is not the blade`);
+      assert.equal(p.replaces, 'claw');
+    }
+  }
+  assert.ok(items.some((p) => p.replaces === 'claw'), 'the blade does not replace the claw');
+});
+
 test('the wind-up progress stays in 0..1 and runs from the start of the wind-up to the shot', () => {
   const every = 2.4;
   const windup = 0.6;

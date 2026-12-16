@@ -1264,6 +1264,413 @@ def logo(k, d, seed=97, words=('ABYSS', 'GAZER'), face=LOGO_FACE):
     return A
 
 
+# ---------------------------------------------------------------- hero passives: 6 passives drawn as extra pieces on the hero
+# Each passive is a function that takes the level (1, 3 or 5) and returns its pieces as (name, parent, after, Art, extras).
+# The pieces use the watcher's grid (r = 16 units, see watcher_at) and the hero's scale, so they line up with hero.svg.
+# parent = the hero piece the piece moves with (None: it stays on the ground); after = the hero piece drawn just behind it
+# (None: drawn at the back). Each level is a complete set: the game swaps the whole set when the level changes.
+GRID = 16                                                # one grid unit: the eye's radius r, as in watcher()
+grid_pt = lambda dx, dy: (50 + dx * GRID, 45 + dy * GRID)   # (dx, dy) in grid units -> design units (the watcher's grid)
+HERO_OUTLINE = OUTLINE_PCT * 100 / (1 + 2 * MARGIN)      # the hero's outline: the same % of its height as the hero
+DARK_BONE, SHADE_BONE = GEM_BONE['base'], GEM_BONE['shadow']
+CLOAK_SHADE = HERO['shadow'] + '99'                      # translucent cloak shadow, painted over the plates and veins
+
+
+def hero_scale():
+    """the same loop as generate(): finds the k that gives the hero a height of 100 in the viewBox, and checks it against hero.svg."""
+    k = 1.0
+    for _ in range(6):
+        x0, x1, y0, y1 = watcher(k, HERO_OUTLINE).bbox()
+        k *= 100 / ((y1 - y0) * (1 + 2 * MARGIN))
+    A = watcher(k, HERO_OUTLINE)
+    return k, A.frame('hero', 100)[0]
+
+
+SCALE, VIEWBOX = hero_scale()
+
+
+def new_art(seed):
+    return Art(seed, SCALE, HERO_OUTLINE)
+
+
+def to_vb(p):   # a point in grid units -> viewBox units, rounded (pivots in passives.json)
+    return [round(grid_pt(*p)[0] * SCALE, 2), round(grid_pt(*p)[1] * SCALE, 2)]
+
+
+def rotate_pts(pts, ang, cx=0.0, cy=0.0):
+    c, s = math.cos(ang), math.sin(ang)
+    return [(cx + x * c - y * s, cy + x * s + y * c) for x, y in pts]
+
+
+def clip_half_plane(poly, nx, ny, d):
+    """Sutherland-Hodgman: keeps the part of the polygon where nx*x + ny*y >= d."""
+    out = []
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        fa, fb = nx * a[0] + ny * a[1] - d, nx * b[0] + ny * b[1] - d
+        if fa >= 0:
+            out.append(a)
+        if fa * fb < 0:
+            t = fa / (fa - fb)
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def clip_convex(poly, clip, margin=0.0):
+    """the polygon clipped by the convex polygon `clip` (pulled in by margin): nothing comes out of it."""
+    sign = 1 if area(clip) > 0 else -1
+    for i in range(len(clip)):
+        (x1, y1), (x2, y2) = clip[i], clip[(i + 1) % len(clip)]
+        d = math.hypot(x2 - x1, y2 - y1) or 1
+        nx, ny = -sign * (y2 - y1) / d, sign * (x2 - x1) / d
+        poly = clip_half_plane(poly, nx, ny, nx * x1 + ny * y1 + margin)
+        if len(poly) < 3:
+            return []
+    return poly
+
+
+def stroke(pts, ws, n=9):   # a faceted curve that thins out; widths in grid units
+    return tentacle([grid_pt(*q) for q in pts], [w * GRID for w in ws], n)
+
+
+# 1. Thick Hide: plates of bone on the shoulders, out from under the edge of the hood
+def scale_plate(A, cx, cy, w, h, tilt):
+    """one overlapping plate: a lumpy bone plate, a darker belly and one black sliver (no stripes)."""
+    base = [(-w, -0.3 * h), (w, -0.3 * h), (w * 0.97, 0.3 * h), (w * 0.7, 0.78 * h), (0, h), (-w * 0.7, 0.78 * h), (-w * 0.97, 0.3 * h)]
+    tr = lambda pts: [(cx + x, cy + y) for x, y in rotate_pts(pts, tilt)]
+    body = jitter([grid_pt(*q) for q in tr(base)], 0.3, A.rnd)
+    belly = clip_half_plane(base, 0, 1, 0.4 * h)   # the lower part, darker
+    sliver = A.sliver([grid_pt(*q) for q in tr([(-0.25 * w, 0.0), (-0.05 * w, 0.3 * h), (0.15 * w, 0.62 * h)])], 0.5)
+    A.group([(body, DARK_BONE, 1.0)], [(SHADE_BONE, [grid_pt(*q) for q in tr(belly)]), sliver])
+
+
+def thick_hide(level):
+    """Armour plates on top of the shoulders, in front of the hood and against its side. The blades go down out of the
+    shoulder and overlap (the upper one covers the lower one). Tall: each one is much taller than wide."""
+    A = new_art(201)
+    # (x, y, scale): the tallest one is the first on each side
+    left = {1: [(-2.4, 1.15, 1.0)], 3: [(-2.35, 1.05, 1.0), (-2.6, 1.7, 0.9)],
+            5: [(-2.3, 0.95, 1.0), (-2.55, 1.55, 0.92), (-2.7, 2.1, 0.84)]}[level]
+    right = {1: [], 3: [(2.3, 1.05, 0.95)], 5: [(2.3, 0.95, 1.0), (2.5, 1.55, 0.9)]}[level]
+    plates = [(x, y, 0.5 * f, 0.8 * f, 0.34) for x, y, f in left] + [(x, y, 0.5 * f, 0.8 * f, -0.34) for x, y, f in right]
+    for cx, cy, w, h, tilt in sorted(plates, key=lambda p: -p[1]):   # bottom to top: the upper plate covers the lower one
+        scale_plate(A, cx, cy, w, h, tilt)
+    return [('plates', 'cloak', 'head', A, {})]
+
+
+# 2. Quick Tendrils: extra tips, one piece per tip; each tip takes its own step, behind the nearest foot
+TIPS = {   # name: (control points, width, nearest foot, side, delay of the step as a fraction of the cycle)
+    'tip_l_out': ([(-2.4, 3.0), (-2.65, 3.5), (-2.95, 3.85), (-3.2, 3.95)], 0.46, 'foot_l', -1, 0.12),
+    'tip_l_mid': ([(-0.55, 3.1), (-0.5, 3.75), (-0.65, 4.1), (-0.95, 4.25)], 0.4, 'foot_l', -1, 0.07),
+    'tip_l_long': ([(-1.8, 3.05), (-2.0, 3.7), (-2.4, 4.1), (-2.95, 4.25)], 0.4, 'foot_l', -1, 0.18),
+    'tip_mid_long': ([(0.2, 3.1), (0.05, 3.75), (-0.3, 4.15), (-0.7, 4.3)], 0.42, 'foot_mid', 0, 0.14),
+    'tip_mid_r': ([(1.0, 3.1), (1.15, 3.75), (1.4, 4.1), (1.8, 4.2)], 0.4, 'foot_r', 1, 0.09),
+    'tip_r_out': ([(2.4, 3.0), (2.7, 3.5), (3.1, 3.85), (3.55, 3.9)], 0.44, 'foot_r', 1, 0.16),
+}
+
+
+def quick_tendrils(level):
+    used = {1: ['tip_l_out', 'tip_r_out'], 3: ['tip_l_out', 'tip_l_mid', 'tip_mid_r', 'tip_r_out'],
+            5: ['tip_l_out', 'tip_l_mid', 'tip_l_long', 'tip_mid_long', 'tip_mid_r', 'tip_r_out']}[level]
+    pieces = []
+    for i, name in enumerate(used):
+        ctrl, width, foot, side, delay = TIPS[name]
+        A = new_art(210 + i)
+        ws = [width * GRID * 1.1, width * GRID * 0.9, width * GRID * 0.65, width * GRID * 0.45]
+        A.group([(jitter(tentacle([grid_pt(*q) for q in ctrl], ws, 8), 0.2, A.rnd), HERO['base'], 1)])
+        pieces.append((name, foot, foot, A, dict(pivot=to_vb(ctrl[0]), side=side, delay=delay)))
+    return pieces
+
+
+# 3. Abyssal Pull: a cyan rune on the cloak and a swirl lying on the floor around the feet
+def rune(A, cx, cy, s, level):
+    """a rune of 3 strokes (a Y) in cyan; the bigger levels add an open ring and light streaks."""
+    tr = lambda pts, ws: limb([grid_pt(cx + x * s, cy + y * s) for x, y in pts], [w * s * GRID for w in ws])
+    if level >= 3:
+        ring = [(math.cos(a) * 0.95, math.sin(a) * 0.95) for a in (0.7 + i * 0.36 for i in range(14))]
+        A.group([(tr(ring, [0.07, 0.17, 0.24, 0.28, 0.28, 0.28, 0.28, 0.28, 0.28, 0.28, 0.24, 0.17, 0.07, 0.0]), GLOW, 0.5)])
+    A.group([(tr([(-0.55, -0.55), (-0.2, -0.15), (0, 0.0)], [0.0, 0.3, 0.4]), GLOW, 0.5),
+             (tr([(0.55, -0.55), (0.2, -0.15), (0, 0.0)], [0.0, 0.3, 0.4]), GLOW, 0.5),
+             (tr([(0, 0.0), (0, 0.4), (0, 0.8)], [0.4, 0.32, 0.0]), GLOW, 0.5)])
+    if level >= 5:
+        for a in (2.2, 3.9, 5.5):
+            A.group([(tr([(math.cos(a) * 1.25, math.sin(a) * 1.25), (math.cos(a) * 1.65, math.sin(a) * 1.65)], [0.2, 0.0]), GLOW, 0.5)])
+
+
+SWIRL_CENTER, SWIRL_RX, SWIRL_RY = (0.25, 3.95), 3.2, 0.62   # the flat ellipse around the feet (grid units)
+# swirl arms: (radius factor, start angle, end angle, width, colour). sin > 0 = the front side
+SWIRL_ARMS = {1: [(1.0, 0.3, 3.5, 0.2, GLOW), (1.0, 3.5, 6.6, 0.2, DIM_GLOW)],
+              3: [(1.0, 0.3, 3.5, 0.22, GLOW), (1.0, 3.5, 6.6, 0.22, DIM_GLOW), (0.72, 1.7, 5.0, 0.18, DIM_GLOW)],
+              5: [(1.0, 0.3, 3.7, 0.26, GLOW), (1.0, 3.5, 6.9, 0.26, GLOW), (0.74, 1.7, 5.0, 0.2, DIM_GLOW),
+                  (0.74, 4.8, 8.1, 0.2, DIM_GLOW), (1.12, 2.4, 4.9, 0.16, DIM_GLOW)]}
+
+
+def swirl(level):
+    back, front = new_art(221), new_art(222)
+    for f, a0, a1, w, color in SWIRL_ARMS[level]:
+        n = 22
+        samples = []
+        for i in range(n):
+            t = i / (n - 1)
+            a = a0 + (a1 - a0) * t
+            rr = f * (1 - 0.14 * t)
+            samples.append(((SWIRL_CENTER[0] + math.cos(a) * SWIRL_RX * rr, SWIRL_CENTER[1] + math.sin(a) * SWIRL_RY * rr),
+                            w * math.sin(math.pi * (0.04 + 0.92 * t)) ** 0.7, math.sin(a) >= 0))
+        i = 0
+        while i < n:   # cut the arm where it goes from the front to behind the ellipse
+            j = i
+            while j + 1 < n and samples[j + 1][2] == samples[i][2]:
+                j += 1
+            run = samples[max(i - 1, 0):min(j + 2, n)]
+            if len(run) >= 3:
+                A = front if samples[i][2] else back
+                A.group([(limb([grid_pt(*p) for p, _, _ in run], [ww * GRID for _, ww, _ in run]), color, 0.0)])
+            i = j + 1
+    return back, front
+
+
+def abyssal_pull(level):
+    A = new_art(220)
+    rune(A, 0.95, 2.85, {1: 0.4, 3: 0.42, 5: 0.46}[level], level)
+    back, front = swirl(level)
+    return [('rune', 'cloak', 'cloak', A, {}), ('swirl_back', None, None, back, {}),
+            ('swirl_front', None, 'foot_r', front, {})]
+
+
+# 4. Sharp Bone: the claw becomes a bone blade that comes out of the arm. It replaces the claw piece and follows the arm
+# in the swing. Level 1: the 3 longest sickle fingers with a simple bone web at the base; level 3: the fingers fused into one
+# curved wide blade, tips still on the edge; level 5: a long mantis blade, serrated edge, sharp tip. Flat bone, one black
+# sliver, and a dark bone strip along the edge so the hero's eye keeps the lightest point. The piece has its own viewBox
+# (the blade goes past the hero's to the right): see "viewBox" in parts/hero.json.
+BLADE_HAND = (3.2, 1.25)
+DARK_EDGE = 0.8   # how far the dark strip on the edge reaches to the back (fraction of the back's width): less light bone
+BLADE_FINGERS = [([(3.3, 1.1), (3.95, 0.88), (4.5, 1.15), (4.75, 1.75), (4.55, 2.35)], 0.62),
+                 ([(3.45, 1.4), (3.9, 1.65), (4.1, 2.1), (3.95, 2.5)], 0.42),
+                 ([(3.15, 1.5), (3.25, 1.9), (3.1, 2.25)], 0.32)]
+
+
+def convex_hull(pts):
+    pts = sorted(set(pts))
+
+    def half(seq):
+        h = []
+        for p in seq:
+            while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (p[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0]) <= 0:
+                h.pop()
+            h.append(p)
+        return h[:-1]
+    return half(pts) + half(pts[::-1])
+
+
+def fused_fingers(A, fingers, scale, until):
+    """the 3 longest fingers in one group (no black gap between them) and a bone web at the base: the convex hull of the
+    first `until` (fraction) of each finger, so the fingers start to fuse."""
+    s = lambda q: (BLADE_HAND[0] + (q[0] - BLADE_HAND[0]) * scale, BLADE_HAND[1] + (q[1] - BLADE_HAND[1]) * scale)
+    parts, base = [(blob(*grid_pt(*BLADE_HAND), 0.32 * GRID, 0.28 * GRID, 8, A.rnd, 0.08), BONE, 0.9)], []
+    for c, w in fingers:
+        pts = [grid_pt(*s(q)) for q in c]
+        parts.append((tentacle(pts, [w * GRID, 0.85 * w * GRID, 0.55 * w * GRID, 0.25 * w * GRID, 0], 11), BONE, 0.9))
+        line = curve(pts, 20)
+        base += line[:int(20 * until)]
+    web = convex_hull(base)
+    parts.append((web, BONE, 0.9))
+    ymin, ymax = min(y for _, y in web), max(y for _, y in web)
+    lower = clip_half_plane(web, 0, 1, ymin + 0.5 * (ymax - ymin))   # the lower half of the web, darker bone
+    return parts, [(DARK_BONE, lower), A.sliver([grid_pt(*s(q)) for q in fingers[0][0][1:4]], 0.4)]
+
+
+def blade(A, ctrl, back, edge, teeth=(), n=16, guard=()):
+    """one big blade: a central line (ctrl, in grid units), the width of the back (outer side of the curve) and of the edge
+    (inner side, with the teeth). teeth: (t0, t1, height in grid units): the edge rises in a ramp to the tooth (at t1) and
+    drops at once (the tooth leans towards the tip). Few vertices (n points, 2 more per tooth): the outline comes out
+    faceted like the rest of the hero. Returns the parts and the details of a group."""
+    M = 240
+    axis = curve([grid_pt(*q) for q in ctrl], M)
+    wb, we = widths([w * GRID for w in back], M), widths([w * GRID for w in edge], M)
+
+    def at(t, side, extra=0.0, frac=1.0):   # point of the blade at t (0..1): side -1 = back, +1 = edge
+        i = min(max(int(round(t * (M - 1))), 0), M - 1)
+        a, b = axis[max(i - 1, 0)], axis[min(i + 1, M - 1)]
+        d = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        nx, ny = -(b[1] - a[1]) / d, (b[0] - a[0]) / d
+        w = (wb[i] if side < 0 else we[i] + extra) * frac
+        return (axis[i][0] + side * nx * w, axis[i][1] + side * ny * w)
+
+    ts = [i / (n - 1) for i in range(n)]
+    top = [at(t, -1) for t in ts]
+    bottom = []
+    for t in ts:
+        inside = next((d for d in teeth if d[0] < t < d[1]), None)
+        if inside is None:
+            bottom.append((t, at(t, 1)))
+    for t0, t1, h in teeth:
+        bottom.append((t0, at(t0, 1)))
+        bottom.append((t1 - 0.001, at(t1, 1, h * GRID)))
+        bottom.append((t1, at(t1, 1)))
+    bottom = [p for _, p in sorted(bottom, key=lambda q: q[0])]
+    body = top + bottom[::-1]
+    fine = [at(t / 40, 1) for t in range(4, 39)]   # the darker bone strip: from the edge to a bit past the central line
+    middle = [at(t / 40, -1, 0, DARK_EDGE) for t in range(4, 39)]
+    shadow = fine + middle[::-1]
+    flake = A.sliver([((at(t / 40, -1)[0] * 0.7 + at(t / 40, 1)[0] * 0.3), (at(t / 40, -1)[1] * 0.7 + at(t / 40, 1)[1] * 0.3))
+                      for t in range(4, 33, 4)], 0.5)
+    parts = [(body, BONE, 0.9), (blob(*grid_pt(*BLADE_HAND), 0.34 * GRID, 0.3 * GRID, 8, A.rnd, 0.08), BONE, 0.9)]
+    for g in guard:
+        parts.append(([grid_pt(*q) for q in g], BONE, 0.9))
+    return parts, [(DARK_BONE, shadow), flake]
+
+
+def sharp_bone(level):
+    A = new_art(501)
+    if level == 1:
+        parts, details = fused_fingers(A, BLADE_FINGERS, 1.28, 0.42)
+    elif level == 3:
+        parts, details = blade(A, [(3.1, 1.35), (4.0, 0.92), (4.9, 1.2), (5.45, 2.0), (5.35, 3.0)],
+                               [0.4, 0.62, 0.6, 0.45, 0.2, 0], [0.5, 0.8, 0.9, 0.8, 0.45, 0],
+                               teeth=[(0.3, 0.52, 0.42), (0.55, 0.78, 0.5)])
+    else:
+        parts, details = blade(A, [(3.0, 1.4), (4.1, 0.85), (5.3, 1.1), (6.2, 1.95), (6.45, 2.95), (6.1, 3.85)],
+                               [0.4, 0.66, 0.66, 0.5, 0.28, 0], [0.5, 0.85, 0.95, 0.85, 0.55, 0],
+                               teeth=[(0.3, 0.42, 0.3), (0.44, 0.56, 0.34), (0.58, 0.7, 0.36), (0.72, 0.86, 0.38)])
+    A.group(parts, details)
+    return [('blade', 'claw', 'arm', A, dict(replaces='claw', own_viewbox=True))]
+
+
+# 5. Many Eyes: a few big eyes opening in the cloak (black outline, the dark void inside, like the big eye peeking out of the
+# hood's void). Each eye is the hero's own Art.eye (ring, white, veins and the red vertical slit), lit from below only, and
+# the lids are cloak-coloured, thick and outlined: the upper one heavy and tilted (half-closed, suspicious), the lower one
+# light. Everything is cut to the opening, so nothing sticks out of it. Level 1: 1 eye, 3: 2, 5: 3.
+# (x, y of the centre, width, height of the opening in r, angle in degrees, tilt of the upper lid: + = lower on the right)
+# Each level is a complete set. The eyes are never at the same height or the same size (they must not read as glasses):
+# the biggest is low on the left, the middle one higher on the right, the small one low at the right end.
+BIG_EYE = (-1.45, 2.68, 2.1, 1.3, -8, 0.2)
+EYES = {1: [BIG_EYE],
+        3: [BIG_EYE, (1.5, 2.28, 1.1, 0.8, 18, -0.2)],
+        5: [BIG_EYE, (0.95, 2.25, 1.25, 0.9, 14, -0.2), (2.3, 3.0, 0.85, 0.6, -14, -0.15)]}
+
+
+def eye_in_cloak(A, cx, cy, w, h, degrees, lid_tilt):
+    g = math.radians(degrees)
+    local_pt = lambda p: (cx + p[0] * math.cos(g) - p[1] * math.sin(g), cy + p[0] * math.sin(g) + p[1] * math.cos(g))
+    n = 8
+    shape = [(-w / 2 + w * i / n, -h / 2 * math.sin(math.pi * i / n) ** 0.8) for i in range(n + 1)] + \
+            [(-w / 2 + w * i / n, h / 2 * 0.9 * math.sin(math.pi * i / n) ** 0.8) for i in range(n - 1, 0, -1)]
+    opening = [grid_pt(*local_pt(q)) for q in shape]
+    A.group([(jitter(opening, 0.15, A.rnd), VOID, 1.0)])
+    i0 = len(A.layers)
+    ecx, ecy = grid_pt(*local_pt((0, 0.03 * h)))
+    rb = 0.4 * h * GRID   # the white: the black ring and the white nearly fill the opening's height, the void shows at the sides
+    A.eye(ecx, ecy, rb)
+    ring = A.layers[i0][1]
+    A.layers[i0:i0] = eye_light(ring, (ecx * SCALE, ecy * SCALE), rb / 0.9 * SCALE)
+    xs = [-0.62 * w + 1.24 * w * i / 8 for i in range(9)]
+    top_lid = [(x, -0.38 * h + lid_tilt * 0.6 * h * (x / (w / 2)) + 0.2 * h * (1 - (2 * x / w) ** 2)) for x in xs]
+    bottom_lid = [(x, 0.46 * h - 0.14 * h * (1 - (2 * x / w) ** 2)) for x in xs]
+    upper = [(xs[0], -h), (xs[-1], -h)] + top_lid[::-1]
+    lower = bottom_lid + [(xs[-1], h), (xs[0], h)]
+    place = lambda pts: [grid_pt(*local_pt(q)) for q in pts]
+    A.layers.append((HERO['base'], A._e(place(upper))))
+    A.layers.append((HERO['base'], A._e(place(lower))))
+    for edge in (top_lid, bottom_lid):
+        color, p = A.sliver(place(edge), 1.0)
+        A.layers.append((color, A._e(p)))
+    clip = [(x * SCALE, y * SCALE) for x, y in opening]
+    A.layers[i0:] = [(c, q) for c, p in A.layers[i0:] for q in [clip_convex(p, clip, 0.25)] if len(q) >= 3]
+
+
+def many_eyes(level):
+    A = new_art(260)
+    for eye in EYES[level]:
+        eye_in_cloak(A, *eye)
+    return [('eyes', 'cloak', 'head', A, {})]
+
+
+# 6. Hunger: coral veins that start under the hood's edge and go down the folds
+VEINS = [   # (points from top to bottom, width at the top, short branch): they come out from under the collar and go down in an S
+    ([(-0.2, 2.15), (-0.3, 2.5), (-0.45, 2.8), (-0.35, 3.1), (-0.45, 3.45)], 0.15, [(-0.4, 2.72), (-0.7, 2.82), (-0.85, 2.7)]),
+    ([(0.9, 2.15), (1.05, 2.5), (0.95, 2.8), (1.1, 3.1), (1.05, 3.4)], 0.15, None),
+    ([(-1.3, 2.1), (-1.45, 2.5), (-1.65, 2.8), (-1.75, 3.1), (-1.85, 3.4)], 0.15, [(-1.5, 2.55), (-1.2, 2.62), (-1.05, 2.5)]),
+    ([(1.9, 2.3), (2.05, 2.6), (2.2, 2.9), (2.2, 3.15), (2.3, 3.4)], 0.15, None),
+    ([(0.45, 2.2), (0.6, 2.55), (0.55, 2.85), (0.72, 3.05), (0.8, 3.25)], 0.12, None),
+    ([(-2.0, 2.2), (-2.15, 2.5), (-2.3, 2.7), (-2.35, 2.85), (-2.4, 2.95)], 0.12, None),
+]
+
+
+def hunger(level):
+    A = new_art(250)
+    used = {1: [VEINS[0], VEINS[1]], 3: VEINS[:4], 5: VEINS[:6]}[level]
+    for pts, w, branch in used:
+        w *= {1: 1.0, 3: 1.15, 5: 1.3}[level]
+        A.layers.append((MEAT['base'], A._e(stroke(pts, [w * 0.7, w, w * 0.85, w * 0.5, 0.0], 14))))
+        if branch and level >= 3:
+            A.layers.append((MEAT['base'], A._e(stroke(branch, [w * 0.55, w * 0.3, 0.0], 8))))
+    # under the cloak's shade and folds: the same pieces as watcher(), translucent, over the veins
+    folds = [limb([grid_pt(*q) for q in c], [x * GRID for x in ws]) for c, ws in WATCHER_FOLDS]
+    shade = [grid_pt(*q) for q in CLOAK_SHADOW[:4] + [(2.3, 3.55)] + CLOAK_SHADOW[5:]]
+    A.layers += [(CLOAK_SHADE, A._e(shade))] + [(CLOAK_SHADE, A._e(f)) for f in folds]
+    return [('veins', 'cloak', 'cloak', A, {})]
+
+
+PASSIVES = [('thickHide', thick_hide), ('quickTendrils', quick_tendrils), ('abyssalPull', abyssal_pull),
+            ('sharpBone', sharp_bone), ('manyEyes', many_eyes), ('hunger', hunger)]
+HERO_PASSIVES_NOTE = ('pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; '
+                      'order is the drawing order; file is relative to parts/. passives: each passive has levels 1, 3 and 5, and each '
+                      'level is a complete set that replaces the previous one (it does not add to it). The game uses set 1 for levels '
+                      '1-2, set 3 for levels 3-4 and set 5 for level 5. Each item: id = the passive; level; file (relative to parts/); '
+                      'parent = the hero piece it moves with (null = it stays on the ground, only the body moves it); after = the hero '
+                      'piece drawn just behind it (null = drawn at the back, before all the others); pivot, side and delay (optional) = '
+                      'a tentacle tip that takes its own step: pivot = where it is anchored, side = the foot it follows (-1 left, 0 middle, '
+                      '1 right), delay = how far it lags behind that foot, as a fraction of the step cycle; replaces (optional) = the hero '
+                      'piece it takes the place of (same order and pose); viewBox (optional) = its own viewBox, when the piece goes past '
+                      "the hero's.")
+
+
+def box(A):   # the bounding box of all the layers of a piece: x0, y0, x1, y1
+    xs = [x for _, p in A.layers for x, _ in p]
+    ys = [y for _, p in A.layers for _, y in p]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def passive_parts():
+    """Writes parts/hero/passives/<id>-<level>-<name>.svg for the 6 passives at levels 1, 3 and 5, and the list "passives"
+    (and the note) into parts/hero.json. Run after puppet_parts('hero'), which writes hero.json and hero.svg."""
+    assert round(VIEWBOX[2], 1) == 110.2 and round(VIEWBOX[0], 2) == -5.85, 'the hero viewBox changed'
+    hero_svg = (OUT / 'hero.svg').read_text(encoding='utf-8')
+    assert f'viewBox="{VIEWBOX[0]:.1f} {VIEWBOX[1]:.1f} {VIEWBOX[2]:.1f} {VIEWBOX[3]:.1f}"' in hero_svg, 'hero.svg has another viewBox'
+    folder = OUT / 'parts' / 'hero' / 'passives'
+    folder.mkdir(parents=True, exist_ok=True)
+    items, warnings = [], []
+    for passive_id, fn in PASSIVES:
+        for level in (1, 3, 5):
+            for name, parent, after, A, extra in fn(level):
+                file_name = f'{passive_id}-{level}-{name}.svg'
+                b = box(A)
+                vb = VIEWBOX
+                if extra.pop('own_viewbox', False):   # the piece goes past the hero's viewBox: a bigger one, written in the json
+                    vb = [min(VIEWBOX[0], b[0] - 3), min(VIEWBOX[1], b[1] - 3)]
+                    vb += [max(VIEWBOX[0] + VIEWBOX[2], b[2] + 3) - vb[0], max(VIEWBOX[1] + VIEWBOX[3], b[3] + 3) - vb[1]]
+                    extra['viewBox'] = [round(v, 2) for v in vb]
+                    print(f'{file_name}: own viewBox {vb[2]:.1f} x {vb[3]:.1f} (hero {VIEWBOX[2]:.1f} x {VIEWBOX[3]:.1f})')
+                (folder / file_name).write_text(Art.markup(vb, A.layers), encoding='utf-8', newline='\n')
+                px0, py0, px1, py1 = vb[0], vb[1], vb[0] + vb[2], vb[1] + vb[3]
+                out = [where for where, v, lim, s in (('left', b[0], px0, -1), ('top', b[1], py0, -1),
+                                                      ('right', b[2], px1, 1), ('bottom', b[3], py1, 1)) if (v - lim) * s > 0]
+                room = min(b[0] - px0, b[1] - py0, px1 - b[2], py1 - b[3])
+                if out:
+                    warnings.append(f'{file_name}: goes past the viewBox on the {", ".join(out)}')
+                item = dict(id=passive_id, level=level, file=f'hero/passives/{file_name}', parent=parent, after=after)
+                item.update({key: extra[key] for key in ('pivot', 'side', 'delay', 'replaces', 'viewBox') if key in extra})
+                items.append(item)
+                print(f'{file_name}: parent {parent}, after {after}, {len(A.layers)} layers, room to the viewBox {room:.1f}')
+    path = OUT / 'parts' / 'hero.json'
+    info = json.loads(path.read_text(encoding='utf-8'))
+    info['note'] = HERO_PASSIVES_NOTE
+    info['passives'] = items
+    path.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    print('AVISOS:' if warnings else 'all the passive pieces fit the viewBox of the hero', *warnings, sep='\n  ')
+    print(f'parts/hero: {len(items)} passive pieces, {len(PASSIVES)} passives x 3 levels')
+
+
 # ---------------------------------------------------------------- puppet parts of the enemies
 # Each enemy is cut into pieces that turn on their own pivots. A piece is a slice of the sprite's layers, written with the
 # sprite's full viewBox, so the pieces put back in order rebuild assets/enemy-<type>.svg byte for byte.
@@ -1390,6 +1797,7 @@ def puppet_parts(name, sprite=None):
 if __name__ == '__main__':
     # the hero and the enemies cut into paper puppets: each one writes its sprite and its parts (outlines in PUPPETS)
     puppet_parts('hero', 'hero.svg')
+    passive_parts()   # the 6 passives as pieces on the hero: after puppet_parts('hero'), which writes hero.json
     puppet_parts('crawler')
     puppet_parts('flyer')
     puppet_parts('brute')

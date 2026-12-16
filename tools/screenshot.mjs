@@ -75,14 +75,15 @@ async function playGame(dpr) {
   g.invincible = false;
   g.player.hp = Math.round(g.heroStats.maxHp * 0.72); // show some damage taken
   const names = [
-    'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter',
+    'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch',
     'floor', 'gem-small', 'gem-medium', 'gem-large',
     'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
   ];
   g.view.dpr = dpr;
   const cache = createSpriteCache(await loadSprites(names), dpr);
   const heroRig = await loadRig('hero'); // the hero is a paper puppet too, as in src/main.js
-  const puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig }; // built at this DPR, as main.js does on resize
+  const bossRig = await loadRig('enemy-matriarch'); // and so is the Matriarch (not in RIG_NAMES, as in src/main.js)
+  const puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig, boss: bossRig }; // built at this DPR, as main.js does on resize
   const cam = createCamera();
   cam.x = g.player.x;
   cam.y = g.player.y;

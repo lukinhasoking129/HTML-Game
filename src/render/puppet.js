@@ -43,6 +43,7 @@ export async function loadRig(name) {
     name,
     type: name.replace(/^enemy-/, ''),
     viewBox: info.viewBox,
+    ground: info.ground, // the Matriarch only: the line her sunk body is cut at
     parts,
     byId,
     root: byId[info.root],
@@ -55,11 +56,14 @@ export async function loadRig(name) {
   return rig;
 }
 
-// Turns around a pivot, then moves: the same step as one part of a sprite. A zero pose leaves the matrix alone.
+// Turns around a pivot, then moves, then scales around the same pivot (only the Matriarch's bulb and eye scale).
+// A zero pose leaves the matrix alone.
 function pivot(ctx, at, q) {
-  if (!q || (!q.rot && !q.dx && !q.dy)) return;
+  const scaled = (q?.sx ?? 1) !== 1 || (q?.sy ?? 1) !== 1;
+  if (!q || (!scaled && !q.rot && !q.dx && !q.dy)) return;
   ctx.translate(at[0] + q.dx, at[1] + q.dy);
   ctx.rotate(q.rot);
+  if (scaled) ctx.scale(q.sx ?? 1, q.sy ?? 1);
   ctx.translate(-at[0], -at[1]);
 }
 

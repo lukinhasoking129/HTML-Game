@@ -4,6 +4,7 @@ import { ITEMS } from '../data/items.js';
 import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
 import { heroPuppetPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.js';
+import { bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
 import { frameIndex, FRAMES, windupProgress, drawRig } from './puppet.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE } from '../fx/fxworld.js';
@@ -94,7 +95,8 @@ function drawPuppet(ctx, e, rig, c, x, y, reducedMotion) {
 // Foe sprite at its size (elites are bigger), mirrored by facing, with a per-type motion pose.
 // Spitters blink white during their windup. The pivot is the feet, like the hero's.
 // A type with a puppet rig (puppets.rigs) is drawn as its walk frame instead, and its own pose is in the frame.
-function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion) {
+// The Matriarch (puppets.boss) is drawn live from her pieces; bossState is trackBossTimers' state for this frame.
+function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState) {
   const name = ENEMIES[e.type].sprite;
   const blinkOn = e.windup && Math.floor(t / 0.05) % 2 === 0;
   const white = e.flash > 0 || blinkOn;
@@ -116,6 +118,10 @@ function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reduce
   if (e.elite) drawAura(ctx, e, rig ? Math.max(c.spriteW, c.spriteH) : Math.max(c.width, c.height), x, y, zd, t);
   if (rig) {
     drawPuppet(ctx, e, rig, c, x, y, reducedMotion);
+    return;
+  }
+  if (e.type === 'matriarch' && puppets?.boss && bossState) {
+    drawBossPuppet(ctx, puppets, bossPuppetPose(t, bossState), x, y, e.facing, c, worldH, zoom, white);
     return;
   }
   const pose = enemyPose(e.type, t, e.phase, enemyPoseOut);
@@ -493,6 +499,63 @@ export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+// The Matriarch as a paper puppet, drawn live from the cache's pieces at the sprite's size: the viewBox maps to the sprite's box
+// (c, centred on x, y, its bottom at the feet), as the sprite is drawn; facing mirrors it. With pose.sink > 0 everything
+// below the ground line is cut away, so she sinks into and rises out of the ground.
+export function drawBossPuppet(ctx, puppets, pose, x, y, facing, c, worldH, zoom, white) {
+  const rig = puppets.boss;
+  const [vx, vy, vw, vh] = rig.viewBox;
+  const sx = c.width / vw;
+  const sy = c.height / vh;
+  ctx.setTransform(facing * sx, 0, 0, sy, x + facing * (-vx * sx - c.width / 2), y - c.height / 2 - vy * sy);
+  const sunk = pose.sink > 0;
+  if (sunk) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(vx - vw, rig.ground - 3 * vh, 3 * vw, 3 * vh); // keeps all above the ground line, however far a piece reaches
+    ctx.clip();
+  }
+  drawRig(ctx, rig, pose, (p) => puppets.cache.part(rig, p.id, worldH, zoom, white));
+  if (sunk) ctx.restore();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// The Matriarch's pose timers, kept between frames in render time t, as the hero's are. The stage before the current one
+// is remembered (prevStage, which the pause undoes), and a hp drop starts the hit. A new world, or a t that runs back, starts them over.
+export function createBossTimers() {
+  return { world: null, stage: null, prevStage: null, hp: 0, hitStart: -1, hitSide: 0, last: -1 };
+}
+
+// Writes the state bossPuppetPose reads into out. She walks only in the pause, so moving is the pause itself.
+export function trackBossTimers(s, world, t, out, reducedMotion = false) {
+  const b = world.boss;
+  const ai = b.ai;
+  if (s.world !== world || t < s.last) Object.assign(s, { world, stage: null, prevStage: null, hp: b.hp, hitStart: -1, hitSide: 0 });
+  s.last = t;
+  if (ai.stage !== s.stage) {
+    s.prevStage = s.stage;
+    s.stage = ai.stage;
+  }
+  if (b.hp < s.hp) { // the hit comes from the hero's side, in the sprite's own left and right
+    s.hitStart = t;
+    s.hitSide = Math.sign(world.player.x - b.x) * b.facing;
+  }
+  s.hp = b.hp;
+  out.stage = ai.stage;
+  out.stageT = ai.dur - ai.t;
+  out.stageDur = ai.dur;
+  out.prevStage = s.prevStage;
+  out.emerging = ai.stage === 'slamRing' && s.prevStage === 'burrowWarn';
+  out.moving = ai.stage === 'pause';
+  out.hurtT = s.hitStart >= 0 && t - s.hitStart < HURT_TIME ? HURT_TIME - (t - s.hitStart) : 0;
+  out.hurtSide = s.hitSide;
+  out.reducedMotion = reducedMotion;
+  return out;
+}
+
+const bossTimers = createBossTimers(); // render-only state, like the hero's timers
+const bossTimerOut = { stage: null, stageT: 0, stageDur: 0, prevStage: null, emerging: false, moving: false, hurtT: 0, hurtSide: 0, reducedMotion: false };
+
 // The hero's swipe and hit timers, kept between frames in render time t. A claw effect that was not there last frame
 // starts the swipe, which runs on after the effect is gone (the effect lives 0.18 s, the swipe pose 0.25 s). A hp drop
 // starts the hit pose. A new world (a new run, the title) or a t that runs back starts both over; a heal does not hit.
@@ -523,7 +586,7 @@ const heroTimers = createHeroTimers(); // render-only state, like the blink
 const heroTimerOut = { swipeT: -1, hurtT: 0 }; // reused each frame, filled by trackHeroTimers
 
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
-// opts: shake, numbers, reducedMotion and puppets ({ cache, rigs, hero }; the enemy types and the hero drawn as paper puppets). The shake moves a local camera copy only, never cam.
+// opts: shake, numbers, reducedMotion and puppets ({ cache, rigs, hero, boss }; the enemy types, the hero and the Matriarch drawn as paper puppets). The shake moves a local camera copy only, never cam.
 export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
   const { shake = true, numbers = true, reducedMotion = false } = opts;
   const puppets = opts.puppets ?? null;
@@ -577,16 +640,19 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 4. Hero and enemies, back to front by y.
   actors.length = 0;
-  for (const e of world.enemies.items) if (!e.buried) actors.push(e);
+  // The Matriarch is buried from the start of her sink; her puppet still shows the sink itself.
+  const sinking = (e) => e === world.boss && e.ai.stage === 'burrowSink' && puppets?.boss;
+  for (const e of world.enemies.items) if (!e.buried || sinking(e)) actors.push(e);
   actors.push(p);
   actors.sort((a, b) => a.y - b.y);
 
   // The hero also blinks while invulnerable after a Second Chance (2 s, a flip every 0.1 s).
   const blinking = heroBlinking(t) || (p.invulnT > 0 && Math.floor(p.invulnT / 0.1) % 2 === 0);
+  const bossState = puppets?.boss && world.boss ? trackBossTimers(bossTimers, world, t, bossTimerOut, reducedMotion) : null;
 
   for (const a of actors) {
     if (a !== p) {
-      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion);
+      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState);
       continue;
     }
 

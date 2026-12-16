@@ -4,6 +4,7 @@ import { make } from './dom.js';
 let layer = null;
 let stopListening = null;
 let pressStart = null; // set while the screen is up; cleared on unmount so onStart cannot run twice
+const ACTIVATE_KEYS = new Set(['Enter', 'NumpadEnter', 'Space']);
 
 // coarse = the main pointer is a touch screen, so the prompt says "Tap" instead of "Click".
 export function mount(root, { onStart, coarse = false }) {
@@ -24,10 +25,15 @@ export function mount(root, { onStart, coarse = false }) {
     unmount();
     onStart();
   };
-  document.addEventListener('keydown', start);
+  // Enter and Space would also press the button that has the focus once the title opens, so their default action is cancelled.
+  const startKey = (e) => {
+    if (ACTIVATE_KEYS.has(e.code)) e.preventDefault();
+    start();
+  };
+  document.addEventListener('keydown', startKey);
   document.addEventListener('pointerdown', start);
   stopListening = () => {
-    document.removeEventListener('keydown', start);
+    document.removeEventListener('keydown', startKey);
     document.removeEventListener('pointerdown', start);
   };
   pressStart = start;

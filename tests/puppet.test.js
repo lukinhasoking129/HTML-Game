@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { puppetPose, PUPPET_PERIOD, HURT_TIME } from '../src/render/puppetpose.js';
+import { puppetPose, hurtBody, PUPPET_PERIOD, HURT_TIME } from '../src/render/puppetpose.js';
+import { createFx } from '../src/fx/fxworld.js';
 import { frameIndex, FRAMES, windupProgress } from '../src/render/puppet.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { createWorld } from '../src/game/world.js';
@@ -200,4 +201,70 @@ test('a spitter winding up is drawn from its wind-up frame, at the wind-up progr
   assert.equal(made.length, 1);
   assert.equal(made[0][0], 'windup', 'the wind-up frame was not used');
   assert.ok(Math.abs(made[0][1] - 0.5) < 1e-9, `progress ${made[0][1]} is not 0.5`);
+});
+
+test('hurtBody gives the body of puppetPose, written into the object it is given', () => {
+  const out = { dx: 9, dy: 9, rot: 9 };
+  for (const type of TYPES) {
+    for (const hurtT of [0, HURT_TIME / 3, HURT_TIME, 0.4]) {
+      for (const reducedMotion of [false, true]) {
+        const body = puppetPose(type, 0.3, 0.5, { moving: true, windup: false, hurtT, reducedMotion }).body;
+        assert.equal(hurtBody(type, hurtT, reducedMotion, out), out);
+        assert.deepEqual(out, body, `${type} hurtT=${hurtT} reducedMotion=${reducedMotion}`);
+      }
+    }
+  }
+});
+
+// A fake 2D context that follows the current matrix like a canvas (save and restore included) and logs each draw
+// call with the matrix it was made under.
+function matrixCtx(log) {
+  let m = [1, 0, 0, 1, 0, 0];
+  const stack = [];
+  const mul = (b) => {
+    m = [m[0] * b[0] + m[2] * b[1], m[1] * b[0] + m[3] * b[1], m[0] * b[2] + m[2] * b[3], m[1] * b[2] + m[3] * b[3],
+      m[0] * b[4] + m[2] * b[5] + m[4], m[1] * b[4] + m[3] * b[5] + m[5]];
+  };
+  const target = {
+    canvas: { width: 800, height: 600 },
+    setTransform: (a, b, c, d, e, f) => { m = [a, b, c, d, e, f]; },
+    translate: (x, y) => mul([1, 0, 0, 1, x, y]),
+    rotate: (r) => mul([Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]),
+    scale: (x, y) => mul([x, 0, 0, y, 0, 0]),
+    save: () => stack.push([...m]),
+    restore: () => { m = stack.pop() ?? [1, 0, 0, 1, 0, 0]; },
+    createPattern: () => ({ setTransform() {} }),
+  };
+  for (const name of ['drawImage', 'fillRect', 'fill', 'stroke', 'fillText', 'strokeText']) {
+    target[name] = () => log.push({ name, m: [...m] });
+  }
+  return new Proxy(target, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+}
+
+test('loose pieces leave the identity matrix behind, so the shots and the health bar after them are not turned', () => {
+  globalThis.DOMMatrix ??= class {};
+  const IDENTITY = [1, 0, 0, 1, 0, 0];
+  const info = JSON.parse(readFileSync(rigFile, 'utf8'));
+  const rig = { type: 'crawler', viewBox: info.viewBox, root: info.parts.find((p) => p.id === info.root) };
+  const fakeCanvas = { width: 52, height: 72, spriteW: 40, spriteH: 60, padX: 6, padTop: 6, padBottom: 6 };
+  const log = [];
+  const puppets = {
+    rigs: new Map([['crawler', rig]]),
+    cache: { frame: () => fakeCanvas, part: () => (log.push({ name: 'part' }), fakeCanvas) },
+  };
+  const cache = { worldSize: () => ({ w: 40, h: 60 }), get: () => fakeCanvas };
+  const world = createWorld({ seed: 1 });
+  world.shots.items.push({ x: world.player.x, y: world.player.y + 40 }); // a shot drawn after the pieces
+  const fx = createFx(1);
+  for (const id of info.parts.map((p) => p.id)) {
+    fx.debris.push({ type: 'crawler', id, x: world.player.x + 100, y: world.player.y, rot: 0.7, spin: 0, facing: 1, scale: 1, t: 0 });
+  }
+  drawFrame(matrixCtx(log), world, { x: world.player.x, y: world.player.y }, { zoom: 1, dpr: 1, w: 800, h: 600 },
+    cache, 0.4, fx, { shake: false, numbers: false, puppets });
+  const lastPart = log.findLastIndex((x) => x.name === 'part');
+  assert.ok(lastPart >= 0, 'the pieces were not drawn');
+  assert.notDeepEqual(log[lastPart + 1].m, IDENTITY, 'the piece itself is not turned');
+  const after = log.slice(lastPart + 2);
+  assert.ok(after.length >= 2, 'nothing was drawn after the pieces');
+  for (const x of after) assert.deepEqual(x.m, IDENTITY, `${x.name} after the pieces is turned`);
 });

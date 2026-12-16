@@ -4,19 +4,23 @@
 
 **[Play now](https://lukinhasoking129.github.io/HTML-Game/)**
 
-![Gameplay: The Watcher with four weapons against a swarm and an elite brute, with damage numbers and particles](docs/screenshot-v0.3.png)
+![Gameplay at 3:22: The Watcher with eight weapons and passives against paper-puppet crawlers, flyers, spitters and brutes, with an elite brute and an elite spitter in their auras](docs/screenshot-v0.7.png)
 
 Abyss Gazer is a survival arena game in the style of *Vampire Survivors*, built with plain HTML5 Canvas and ES modules. There are no dependencies and no build step.
 
 You play as **The Watcher**, a hooded creature of the abyss with one enormous eye glowing in the dark of its hood. You only move; your weapons attack on their own. Collect the crystals that enemies drop, pick upgrades when you level up, and stay alive as the swarm grows.
 
-## Features (v0.6)
+## Features (v0.7)
 
+- **Paper-puppet enemies**: every regular enemy is cut into paper pieces (legs, wings, arms, a spout) that turn on their own joints. Crawlers scuttle, flyers flap, brutes stomp and spitters rear their spout before they spit. A hit jolts the whole body, and a kill breaks the foe into its pieces, which tumble away and fade. Elites use the same puppets at their size
+- **Phones in portrait**: portrait is the main layout and landscape still works. The joystick starts anywhere except the pause button, the view zoom follows the screen area, the level-up cards stack, the menus compact on short screens, and the HUD keeps clear of notches
+- **Start screen**: *Tap to start* (or *Click or press any key*), so the music and sound start with the first click, tap or key (browsers do not count a gamepad button as one, so with only a gamepad the sound waits for a key or a tap)
+- **Faster frames**: one transform per enemy, no per-frame allocations in the enemy poses and sprite lookups, and enemies, crystals, pickups, particles and damage numbers off the canvas are skipped. A stress run with 450 enemies averages 72 to 74 FPS on the development laptop when nothing else is running (see [Benchmark](#benchmark))
 - **Upgrade shop**: spend the Ichor you bank at the end of each run on permanent upgrades: Vitality (+10 max HP), Swiftness (+5% speed), Power (+5% damage), Magnetism (+10% pickup radius), Recovery (+0.2 HP per second) and **Second Chance**, which revives you once per run at half health with 2 seconds of invulnerability. *Refund all* gives every Ichor back (it asks for a second tap first)
 - **Records**: best time, most kills and the first victory for normal runs, and the fastest Matriarch kill in Boss Rush. The end screen shows the Ichor gained, damage per weapon and a *New record!* badge; the title shows your bests and your Ichor
 - **Save** in the browser: options, Ichor, shop levels and records under one key, with a version number and a migration from the v0.4 save. A blocked storage (private mode) never stops the game
 - **Gamepad**: left stick or D-pad to move, Start to pause, and full menu navigation (A confirms, B goes back)
-- **Touch**: a floating joystick appears where your finger lands (anywhere in portrait, the left half in landscape), with a pause button on touch screens
+- **Touch**: a floating joystick appears where your finger lands (anywhere on the screen except the pause button), with a pause button on touch screens
 - New title screen with the logo and enemies circling the hero, plus Credits and a one-time *How to play* that shows the controls of the device you are using
 - **The Matriarch**, the boss at 8:00: the spawner stops, she rises from above and every attack is telegraphed first
   - **Sweep**: a red line marks where her eye will fire, then a beam turns 90 degrees
@@ -49,7 +53,6 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Title screen, HUD, pause, game over
 - Auto-pause when the tab loses focus
 - Impact: white hit flash, damage numbers (bigger for hits of 50 or more), a short, eased hit-stop on elite kills, screen shake, death particles and bone chips, ground stains that fade in 4 seconds
-- Each enemy type moves its own way: crawlers jitter, flyers beat their wings, brutes sway, spitters breathe
 - Level-up slow motion (0.3 seconds at a quarter speed, with the hero invulnerable), and a red low-health vignette that pulses when HP is under 25%
 - Level-up cards slide in
 - Settings screen, on the title and pause screens: Master, Music and Effects volumes; Screen shake, Damage numbers and Show FPS toggles; Fullscreen. Saved in the browser. With the system's reduced-motion setting on, the shake and the card slide are off even if their toggles are on
@@ -87,7 +90,7 @@ Every sound effect is synthesized in the browser: 16 effects are rendered once w
 | Pick a level-up card | `1` `2` `3`, or `Left` / `Right` + `Enter`, or click |
 | Mute | `M` |
 
-With a gamepad: left stick or D-pad to move, Start to pause, D-pad to move between buttons, A to confirm, B to go back. On a touch screen, drag to move and tap **II** to pause.
+With a gamepad: left stick or D-pad to move, Start to pause, D-pad to move between buttons, left and right to move the Settings sliders, A to confirm, B to go back. On a touch screen, drag to move and tap **II** to pause.
 
 ## Run locally
 
@@ -133,14 +136,24 @@ With the invincible `circle` bot, her health (1700) is tuned so the fight lasts 
 | 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 85.0 s |
 | 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 54.1 s |
 
+## Benchmark
+
+```bash
+node tools/bench.mjs --seconds 15
+```
+
+It serves the folder, opens the game in a real Chrome window on a stress run (450 enemies kept alive) and reads the game's own frame timing once per second. Options: `--seed N`, `--headless`, and `--profile`, which also prints the functions that take the most time. `CHROME_PATH` sets the browser.
+
+On the development laptop (1584x805 canvas, DPR 1), with nothing else running: 72 to 74 FPS on average (60 to 67 at the lowest), with about 0.06 ms of update and 4.6 to 5.1 ms of drawing per frame. Other busy programs on the same machine bring it down to about 50 FPS, so compare runs made under the same conditions.
+
 ## Debug switches
 
 Add these to the URL:
 
 - `?debug=1` shows a panel with FPS, frame time, entity counts, and buttons for Invincible, +1 minute, Level up, Boss (jumps the clock to 7:59), Elite (spawns an elite next to you) and All weapons (gives every weapon at level 5)
 - `?seed=N` fixes the random seed, so a run can be repeated
-- `?mode=bossrush` opens the title with the Boss Rush button focused (the run starts on a click, because browsers only allow sound after one)
-- `?stress=1` starts a stress run: 450 enemies, spawner off, hero invincible
+- `?mode=bossrush` skips the start screen and opens the title with the Boss Rush button focused (the run starts on a click, because browsers only allow sound after one)
+- `?stress=1` starts a stress run straight away: 450 enemies kept alive, spawner off, hero invincible
 
 ## Project structure
 
@@ -154,14 +167,15 @@ src/
   game/               game rules: world step, player, enemies, combat, pickups, level-up, boss, Boss Rush setup,
                       shop, end-of-run results, title crowd
   game/weapons/       one module per weapon
-  render/             drawing, sprite cache, hero pose
-  ui/                 DOM screens: title, HUD, cards, pause, game over, settings, upgrades, credits, how to play,
+  render/             drawing, sprite cache, hero pose, paper puppets (poses and baked walk frames)
+  ui/                 DOM screens: start, title, HUD, cards, pause, game over, settings, upgrades, credits, how to play,
                       touch joystick, gamepad focus, debug panel
   fx/                 visual effects: time freeze and slow motion, particles, decals, damage numbers, shake
                       (pure and tested; they read world events and never write to the world)
   audio/              sound: cue rules (pure and tested), synthesized effects, live music
-assets/               procedural SVG sprites and logo (generated), plus assets/icons/ (weapon and passive icons)
-tools/                generate_art.py (art generator), screenshot.mjs (README screenshot tool),
+assets/               procedural SVG sprites and logo (generated), assets/icons/ (weapon and passive icons)
+                      and assets/parts/ (the enemies cut into puppet pieces)
+tools/                generate_art.py (art generator), screenshot.mjs (README screenshot tool), bench.mjs (frame-time bench),
                       sim.js (headless balance simulator), simulate.mjs (its CLI)
 tests/                node:test suites
 docs/                 images used in this README
@@ -176,7 +190,9 @@ Every sprite, and the logo, is a procedural SVG generated by:
 python tools/generate_art.py
 ```
 
-The script uses Python 3 and only the standard library, with fixed seeds, so the output is reproducible. Sprites are baked into offscreen canvases the first time they are drawn at a zoom, and rebaked after a resize or DPR change, so each frame only copies them.
+It also cuts each enemy into puppet pieces under `assets/parts/` (one SVG per piece and a JSON with the joints and drawing order), and checks that the pieces, put back in order, rebuild the sprite byte for byte.
+
+The script uses Python 3 and only the standard library, with fixed seeds, so the output is reproducible. Sprites and puppet walk frames are baked into offscreen canvases the first time they are drawn at a zoom, and rebaked after a resize or DPR change, so each frame only copies them.
 
 ## Roadmap
 
@@ -188,7 +204,9 @@ The script uses Python 3 and only the standard library, with fixed seeds, so the
 | v0.4 | Boss and Boss Rush: The Matriarch with telegraphed attacks and phases, victory screen, boss music, Boss Rush mode | Done |
 | v0.5 | Meta progression and platforms: save, shop, records, new title and screens, gamepad, touch joystick | Done |
 | v0.6 | Evolutions, the hunting Matriarch (faster, burrows toward distant heroes), off-screen boss arrow | Done |
-| v1.0 | Polish and release: at least 55 FPS in stress mode, final README with GIF | Planned |
+| v0.7 | Paper-puppet enemies, phones in portrait, start screen, faster frames | Done |
+| v1.0 | The Watcher as a puppet, passives that change its body, installable app, final README with GIF | Planned |
+| v1.1 | Achievements and unlocks, endless mode, a harder difficulty | Planned |
 
 ## License
 

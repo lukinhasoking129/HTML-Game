@@ -76,7 +76,7 @@ function spawnDebris(fx, e, id) {
   const rng = fx.rng;
   const angle = rng.range(0, Math.PI * 2);
   const speed = rng.range(80, 160);
-  pushCapped(fx.debris, DEBRIS_CAP, {
+  fx.debris.push({
     type: e.enemyType,
     id,
     x: e.x,
@@ -91,10 +91,14 @@ function spawnDebris(fx, e, id) {
   });
 }
 
-function onKill(fx, e, pieces) {
+// debris.skip: how many of the batch's first pieces are left out, because the cap would drop them again.
+function onKill(fx, e, pieces, debris) {
   const palette = FX_COLORS[e.enemyType] ?? FX_COLORS.crawler;
   const rng = fx.rng;
-  for (const id of pieces[e.enemyType] ?? []) spawnDebris(fx, e, id);
+  for (const id of pieces[e.enemyType] ?? []) {
+    if (debris.skip > 0) debris.skip -= 1;
+    else spawnDebris(fx, e, id);
+  }
   const dust = rng.int(8, 14);
   for (let i = 0; i < dust; i++) spawnParticle(fx, e.x, e.y, rng.pick(palette), false);
   const chips = rng.int(2, 4);
@@ -112,6 +116,12 @@ function onKill(fx, e, pieces) {
 // Turns this frame's world events into effects. Ignores events it does not draw (gem, chest, shot, ...).
 // pieces: piece ids per enemy type that is drawn as a puppet; a kill of those types leaves them behind as loose pieces.
 export function fxEvents(fx, events, world, { numbers = true, pieces = {} } = {}) {
+  // The pieces this batch makes: the newest DEBRIS_CAP survive, so the first ones are not made, and the oldest pieces
+  // already on the list leave before the new ones come in.
+  let wanted = 0;
+  for (const e of events) if (e.type === 'kill') wanted += (pieces[e.enemyType] ?? []).length;
+  const debris = { skip: Math.max(0, wanted - DEBRIS_CAP) };
+  fx.debris.splice(0, Math.max(0, fx.debris.length + wanted - debris.skip - DEBRIS_CAP));
   for (const e of events) {
     switch (e.type) {
       case 'hit':
@@ -125,7 +135,7 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {} } = {}
         });
         break;
       case 'kill':
-        onKill(fx, e, pieces);
+        onKill(fx, e, pieces, debris);
         break;
       case 'playerHurt':
         addTrauma(fx, TRAUMA_ADD);

@@ -3,7 +3,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
-import { puppetPose, PUPPET_PERIOD } from './puppetpose.js';
+import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
 import { frameIndex, FRAMES, windupProgress } from './puppet.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
@@ -16,6 +16,7 @@ const actors = []; // reused each frame
 const blink = { next: -1, until: -1, last: 0 };
 const enemyPoseOut = {}; // reused each frame, filled by enemyPose
 const heroPoseOut = {}; // reused each frame, filled by heroPose
+const hurtOut = { dx: 0, dy: 0, rot: 0 }; // reused each frame, filled by hurtBody
 
 const randomGap = () => 3 + Math.random() * 2;
 
@@ -71,14 +72,14 @@ function drawAura(ctx, e, size, x, y, zd, t) {
 
 // A puppet is drawn as its baked walk frame at the feet, like a sprite. A hit turns the whole frame around the root
 // pivot and moves it; the head shake of the pose is not baked in, so only the body moves.
-function drawPuppet(ctx, e, rig, c, x, y, t, reducedMotion) {
+function drawPuppet(ctx, e, rig, c, x, y, reducedMotion) {
   // The baked frame has margins around the sprite box (padX each side, padTop above, padBottom below); the feet are at the box's bottom centre.
   ctx.setTransform(e.facing, 0, 0, 1, x, y + c.spriteH / 2);
   if (!(e.hurtT > 0)) {
     ctx.drawImage(c, -c.width / 2, c.padBottom - c.height);
     return;
   }
-  const body = puppetPose(e.type, t, e.phase, { moving: true, hurtT: e.hurtT, windup: false, reducedMotion }).body;
+  const body = hurtBody(e.type, e.hurtT, reducedMotion, hurtOut);
   const [vx, vy, vw, vh] = rig.viewBox;
   const k = c.spriteH / vh; // device px per viewBox unit
   const px = c.padX + (rig.root.pivot[0] - vx) * (c.spriteW / vw); // the root pivot, in the frame's px
@@ -113,7 +114,7 @@ function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reduce
   if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2 + 8 + 4 * zd, cw, ch)) return;
   if (e.elite) drawAura(ctx, e, rig ? Math.max(c.spriteW, c.spriteH) : Math.max(c.width, c.height), x, y, zd, t);
   if (rig) {
-    drawPuppet(ctx, e, rig, c, x, y, t, reducedMotion);
+    drawPuppet(ctx, e, rig, c, x, y, reducedMotion);
     return;
   }
   const pose = enemyPose(e.type, t, e.phase, enemyPoseOut);
@@ -142,6 +143,7 @@ function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
     ctx.drawImage(c, -c.width / 2, -c.height);
   }
   ctx.globalAlpha = 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); // the last piece's turn must not reach the shots and effects drawn after this
 }
 
 const LASH_SEGS = 12; // points per edge of a tentacle

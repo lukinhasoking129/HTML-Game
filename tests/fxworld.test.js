@@ -191,3 +191,18 @@ test('loose pieces are capped at 150 and the oldest go first', () => {
   assert.equal(Math.min(...fx.debris.map((d) => d.x)), 23);
   assert.equal(Math.max(...fx.debris.map((d) => d.x)), 39);
 });
+
+test('a batch of kills past the cap makes only the pieces that stay, the same ones one kill at a time keeps', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+  const events = Array.from({ length: 100 }, (_, i) => ({ type: 'kill', x: i, y: 0, enemyType: 'crawler', elite: false }));
+  const batch = createFx(1);
+  let made = 0; // pieces pushed onto the list, counting the ones that are dropped at once
+  const push = batch.debris.push.bind(batch.debris);
+  batch.debris.push = (...items) => { made += items.length; return push(...items); };
+  fxEvents(batch, events, fakeWorld, { pieces: { crawler: ids } });
+  const serial = createFx(1);
+  for (const ev of events) fxEvents(serial, [ev], fakeWorld, { pieces: { crawler: ids } });
+  assert.equal(batch.debris.length, 150);
+  assert.equal(made, 150, `${made} pieces were made, 750 of them were thrown away`);
+  assert.deepEqual(batch.debris.map((d) => [d.x, d.id]), serial.debris.map((d) => [d.x, d.id]));
+});

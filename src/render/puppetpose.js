@@ -33,6 +33,17 @@ const HURT = {
   spitter: { recoil: 0.04 * 70, shake: 'spout', amp: 12 * DEG },
 };
 
+// The body's push and turn from a hit, written into out (the caller reuses it). A hit moves only the body, so a puppet
+// drawn as a baked frame needs nothing else from the pose.
+export function hurtBody(type, hurtT, reducedMotion, out) {
+  const k = Math.max(0, Math.min(1, hurtT / HURT_TIME)); // 1 at the hit, 0 when it ends
+  const m = reducedMotion ? 0.35 : 1;
+  out.dx = k > 0 ? -HURT[type].recoil * k * m : 0;
+  out.dy = 0;
+  out.rot = k > 0 ? -3 * DEG * k * m : 0;
+  return out;
+}
+
 export function puppetPose(type, t, phase = 0, state = {}) {
   const { moving = false, windup = false, hurtT = 0, reducedMotion = false } = state;
   const pose = { body: { dx: 0, dy: 0, rot: 0 }, parts: {} };
@@ -43,13 +54,12 @@ export function puppetPose(type, t, phase = 0, state = {}) {
   const m = reducedMotion ? 0.35 : 1;
   const w = windup === true ? 1 : Math.max(0, Math.min(1, +windup || 0));
   POSES[type](pose.parts, tt, moving, m, w);
+  hurtBody(type, hurtT, reducedMotion, pose.body);
 
   const k = Math.max(0, Math.min(1, hurtT / HURT_TIME)); // 1 at the hit, 0 when it ends
-  if (k > 0) {
+  if (k > 0 && !reducedMotion) {
     const h = HURT[type];
-    pose.body.dx -= h.recoil * k * m;
-    pose.body.rot -= 3 * DEG * k * m;
-    if (!reducedMotion) pose.parts[h.shake].rot += h.amp * k * Math.sin(TAU * 40 * hurtT + 0.5);
+    pose.parts[h.shake].rot += h.amp * k * Math.sin(TAU * 40 * hurtT + 0.5);
   }
   return pose;
 }

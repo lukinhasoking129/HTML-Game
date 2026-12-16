@@ -1031,6 +1031,13 @@ body {
     width: 70vw;
   }
 
+  /* The record badge stays on the line of its stat: smaller, and its words never wrap apart. */
+  .ag-record {
+    margin-left: 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
   .ag-title-row {
     gap: 6px;
     flex-wrap: nowrap;

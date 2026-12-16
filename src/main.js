@@ -442,7 +442,9 @@ startLoop({
     const bPress = pad.b && !padPrev.b;
     const startPress = pad.start && !padPrev.start;
     padPrev = { a: pad.a, b: pad.b, start: pad.start };
-    if (mode === 'start' && (aPress || bPress || startPress)) startScreen.press();
+    // The press that opens the title is spent here: the title focuses Play, and that press must not also click it in this step.
+    const openedTitle = mode === 'start' && (aPress || bPress || startPress);
+    if (openedTitle) startScreen.press();
     // Repeat state advances every step; show() blocks a direction held across a screen change until it is released.
     const menuSteps = MENU_STEPS.filter(([name]) => repeatFire(padRepeat[name], pad[name], dt));
     // Drain both keys every step so a press made on another screen cannot pause the run later.
@@ -456,7 +458,7 @@ startLoop({
         const changed = mode === 'settings' && (name === 'left' || name === 'right') && nudgeRange(document.activeElement, dir);
         if (!changed) moveFocus(ui, dir);
       }
-      if (aPress) {
+      if (aPress && !openedTitle) {
         const el = document.activeElement;
         if ((el?.tagName === 'BUTTON' || el?.type === 'checkbox') && ui.contains(el)) el.click();
       }

@@ -15,8 +15,8 @@ const EDGE_DEFAULT = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\mse
 // Runs inside the page (serialized with toString): plays a run with the game's loop frozen,
 // then draws one frame by hand so the picture is exactly the chosen moment.
 async function playGame(dpr) {
-  for (let i = 0; i < 100 && !document.querySelector('.ag-start, .ag-btn-big'); i++) {
-    await new Promise((resolve) => setTimeout(resolve, 100)); // opening or title screen still mounting
+  for (let i = 0; i < 100 && !(window.__ui && document.querySelector('.ag-start, .ag-btn-big')); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100)); // opening or title screen still mounting, or the UI handle not set yet
   }
   if (window.__ui.mode === 'start') window.__ui.setMode('title'); // the opening screen (src/ui/start.js) opens the title
   for (let i = 0; i < 100 && !document.querySelector('.ag-btn-big'); i++) {

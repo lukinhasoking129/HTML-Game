@@ -35,8 +35,11 @@ globalThis.document = {
   },
 };
 // Runs the listeners of one event type, as a browser dispatch would.
+// Returns the event object, so a test can read whether a listener cancelled it.
 const fire = (type, ev = {}) => {
-  for (const fn of [...(listeners[type] ?? [])]) fn(ev);
+  const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...ev };
+  for (const fn of [...(listeners[type] ?? [])]) fn(event);
+  return event;
 };
 const listenerCount = (type) => (listeners[type] ?? []).length;
 
@@ -118,6 +121,21 @@ test('start: unmount removes the screen and its listeners', () => {
   assert.equal(listenerCount('pointerdown'), 0);
   fire('keydown', { code: 'KeyA' });
   assert.equal(calls, 0);
+});
+
+test('start: Enter and Space are cancelled, so the same key does not press the Play the title focuses', () => {
+  for (const code of ['Enter', 'NumpadEnter', 'Space']) {
+    startScreen.mount(new FakeEl('div'), { onStart() {} });
+    assert.equal(fire('keydown', { code }).defaultPrevented, true, `${code} keeps its default action`);
+  }
+});
+
+test('start: other keys and pointers are left alone', () => {
+  startScreen.mount(new FakeEl('div'), { onStart() {} });
+  assert.equal(fire('keydown', { code: 'KeyA' }).defaultPrevented, false);
+  startScreen.unmount();
+  startScreen.mount(new FakeEl('div'), { onStart() {} });
+  assert.equal(fire('pointerdown', { pointerType: 'mouse' }).defaultPrevented, false);
 });
 
 test('start: mounting again does not stack listeners', () => {

@@ -104,3 +104,14 @@ export function heroPuppetPose(t, state = {}) {
   }
   return pose;
 }
+
+// Pose of a passive's tentacle tip (its entry in hero.json): it repeats the step of its parent foot, `delay` (a fraction
+// of the cycle) later, and turns around its own pivot. It does not follow the foot.
+export function tipPose(t, state = {}, tip) {
+  const { moving = false, reducedMotion = false } = state;
+  const m = reducedMotion ? 0.35 : 1;
+  const phase = HERO_FEET[tip.parent].step - (tip.delay ?? 0);
+  if (!moving) return { dx: 0, dy: 0, rot: 1.2 * DEG * m * Math.sin(TAU * (t / HERO_PERIOD + phase)) };
+  const { lift, sweep } = step(frac(t / WALK_CYCLE + phase), 0.3);
+  return { dx: 4 * sweep * m, dy: -6.5 * lift * m, rot: (-tip.side * 16 + (tip.side === 0 ? 10 : 0)) * DEG * lift * m };
+}

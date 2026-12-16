@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { heroPuppetPose, HERO_PERIOD, HERO_HURT_TIME, SWIPE_TIME, HERO_PARTS, HERO_FEET } from '../src/render/heropose.js';
+import { heroPuppetPose, tipPose, HERO_PERIOD, HERO_HURT_TIME, SWIPE_TIME, HERO_PARTS, HERO_FEET } from '../src/render/heropose.js';
 
 const DEG = Math.PI / 180;
 const info = JSON.parse(readFileSync(new URL('../assets/parts/hero.json', import.meta.url), 'utf8'));
@@ -124,4 +124,25 @@ test('the head stays in place: it moves a few points at most and turns under 20 
     const c = heroPuppetPose(i * 0.0173, { moving: true, swipeT: (i % 20) * 0.0125, hurtT: (i % 9) * 0.016 }).parts.head;
     assert.ok(Math.hypot(c.dx, c.dy) < 0.03 * H && Math.abs(c.rot) < 20 * DEG, 'the head moved too far');
   }
+});
+
+// A tentacle tip of the left foot, as hero.json lists it.
+const TIP = { parent: 'foot_l', side: -1, delay: 0.12, pivot: [8.93, 71.59] };
+
+test('a tip standing still only sways, without moving across', () => {
+  const p = tipPose(0.3, { moving: false }, TIP);
+  assert.equal(p.dx, 0);
+  assert.equal(p.dy, 0);
+  assert.notEqual(p.rot, 0);
+});
+
+test('a tip with a different delay takes a different pose, walking or not', () => {
+  assert.notDeepEqual(tipPose(0.3, WALK, TIP), tipPose(0.3, WALK, { ...TIP, delay: 0.18 }));
+  assert.notDeepEqual(tipPose(0.3, STILL, TIP), tipPose(0.3, STILL, { ...TIP, delay: 0.18 }));
+});
+
+test('reduced motion makes a walking tip swing less', () => {
+  const full = tipPose(0.1, WALK, TIP);
+  const calm = tipPose(0.1, { ...WALK, reducedMotion: true }, TIP);
+  assert.ok(Math.abs(calm.rot) > 0 && Math.abs(calm.rot) < Math.abs(full.rot), 'reduced motion does not hold the tip back');
 });

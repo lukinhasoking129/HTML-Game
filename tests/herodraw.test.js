@@ -2,15 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { drawHeroPuppet, createHeroTimers, trackHeroTimers } from '../src/render/draw.js';
-import { drawRig } from '../src/render/puppet.js';
-import { heroPuppetPose, HERO_PARTS, HERO_HURT_TIME, SWIPE_TIME } from '../src/render/heropose.js';
+import { drawRig, activePassives } from '../src/render/puppet.js';
+import { heroPuppetPose, tipPose, HERO_PARTS, HERO_HURT_TIME, SWIPE_TIME } from '../src/render/heropose.js';
 
 const IDENTITY = [1, 0, 0, 1, 0, 0];
 const ORDER = ['lining', 'foot_l', 'foot_mid', 'foot_r', 'cloak', 'arm', 'claw', 'head']; // hero.json drawing order
 
 // The hero rig as loadRig builds it, with the real parts file and no images.
 const info = JSON.parse(readFileSync(new URL('../assets/parts/hero.json', import.meta.url), 'utf8'));
-const rig = { name: 'hero', type: 'hero', viewBox: info.viewBox, parts: info.parts, byId: Object.fromEntries(info.parts.map((p) => [p.id, p])) };
+const rig = { name: 'hero', type: 'hero', viewBox: info.viewBox, parts: info.parts, passives: info.passives, byId: Object.fromEntries(info.parts.map((p) => [p.id, p])) };
 rig.root = rig.byId[info.root];
 
 // A context that follows the matrix like a canvas (translate, rotate, save and restore) and logs each draw call with it.
@@ -37,7 +37,7 @@ function fakePuppets() {
   const canvas = (id) => ({ id, width: 40, height: 60 });
   const pieces = Object.fromEntries(info.parts.map((p) => [p.id, canvas(p.id)]));
   const blinkCanvas = canvas('head_blink');
-  return { hero: rig, cache: { part: (r, id) => pieces[id], blink: () => blinkCanvas } };
+  return { hero: rig, cache: { part: (r, id) => pieces[id], blink: () => blinkCanvas, passive: (r, p) => ({ id: 'passive:' + p.file }) } };
 }
 
 const STILL_POSE = { body: { dx: 0, dy: 0, rot: 0 }, parts: Object.fromEntries(HERO_PARTS.map((n) => [n, { dx: 0, dy: 0, rot: 0 }])) };
@@ -132,4 +132,67 @@ test('a heal does not start the hit pose, and a new run does not either', () => 
   const next = { effects: [], player: { hp: 50 } }; // a new run starts below the old hp
   trackHeroTimers(s, next, 3.2, out);
   assert.equal(out.hurtT, 0, 'a new run hit');
+});
+
+// The passive pieces: the fake cache names each one by its file.
+const PASSIVE = (file) => 'passive:' + file;
+const BLADE = 'hero/passives/sharpBone-1-blade.svg';
+const SWIRL_BACK = 'hero/passives/abyssalPull-1-swirl_back.svg';
+const SWIRL_FRONT = 'hero/passives/abyssalPull-1-swirl_front.svg';
+const TIP_L = 'hero/passives/quickTendrils-1-tip_l_out.svg';
+const WALK = { moving: true };
+const WALK_POSE = heroPuppetPose(0.3, WALK);
+const tipOf = (x) => tipPose(0.3, WALK, x);
+
+test('with no passives the hero is drawn in the same order as before', () => {
+  assert.deepEqual(activePassives(rig, {}), []);
+  const ctx = fakeCtx();
+  drawHeroPuppet(ctx, fakePuppets(), WALK_POSE, 100, 200, 1, 60, 1, false, activePassives(rig, {}));
+  assert.deepEqual(ctx.log.map((x) => x.id), ORDER);
+});
+
+test('a passive level picks its set: levels 1-2 use set 1, 3-4 use set 3, 5 uses set 5', () => {
+  const sets = (n) => activePassives(rig, { sharpBone: n }).map((p) => p.level);
+  assert.deepEqual(sets(2), [1]);
+  assert.deepEqual(sets(4), [3]);
+  assert.deepEqual(sets(5), [5]);
+  assert.deepEqual(sets(0), []);
+});
+
+test('Sharp Bone: the claw is not drawn, and the blade comes right after the arm, in the claw\'s matrix', () => {
+  const plain = fakeCtx();
+  drawHeroPuppet(plain, fakePuppets(), WALK_POSE, 100, 200, 1, 60, 1, false, []);
+  const clawM = plain.log.find((x) => x.id === 'claw').m;
+  const ctx = fakeCtx();
+  drawHeroPuppet(ctx, fakePuppets(), WALK_POSE, 100, 200, 1, 60, 1, false, activePassives(rig, { sharpBone: 1 }), tipOf);
+  const ids = ctx.log.map((x) => x.id);
+  assert.ok(!ids.includes('claw'), 'the claw is still drawn');
+  assert.equal(ids.indexOf(PASSIVE(BLADE)), ids.indexOf('arm') + 1, 'the blade is not right after the arm');
+  assert.deepEqual(ctx.log[ids.indexOf(PASSIVE(BLADE))].m, clawM);
+});
+
+test('swirl_back is the first thing drawn, and swirl_front comes right after foot_r', () => {
+  const ctx = fakeCtx();
+  drawHeroPuppet(ctx, fakePuppets(), WALK_POSE, 100, 200, 1, 60, 1, false, activePassives(rig, { abyssalPull: 1 }), tipOf);
+  const ids = ctx.log.map((x) => x.id);
+  assert.equal(ids[0], PASSIVE(SWIRL_BACK));
+  assert.equal(ids.indexOf(PASSIVE(SWIRL_FRONT)), ids.indexOf('foot_r') + 1);
+});
+
+test('a tentacle tip does not take its foot\'s pose, only its own around its pivot', () => {
+  const extras = activePassives(rig, { quickTendrils: 1 });
+  const tipMatrix = (pose) => {
+    const ctx = fakeCtx();
+    drawHeroPuppet(ctx, fakePuppets(), pose, 100, 200, 1, 60, 1, false, extras, tipOf);
+    return ctx.log.find((x) => x.id === PASSIVE(TIP_L)).m;
+  };
+  const footMoved = { ...WALK_POSE, parts: { ...WALK_POSE.parts, foot_l: { dx: 0, dy: 0, rot: 0 } } };
+  assert.notDeepEqual(WALK_POSE.parts.foot_l, footMoved.parts.foot_l);
+  assert.deepEqual(tipMatrix(WALK_POSE), tipMatrix(footMoved));
+});
+
+test('the matrix is the identity again after the passives are drawn', () => {
+  const ctx = fakeCtx();
+  drawRig(ctx, rig, WALK_POSE, (p) => ({ id: p.id }), activePassives(rig, { sharpBone: 5, quickTendrils: 5, abyssalPull: 5 }), tipOf);
+  assert.deepEqual(ctx.m, IDENTITY);
 });

@@ -3,10 +3,10 @@ import { ENEMIES } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
-import { heroPuppetPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.js';
+import { heroPuppetPose, tipPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.js';
 import { bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
-import { frameIndex, FRAMES, windupProgress, drawRig } from './puppet.js';
+import { frameIndex, FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { drawClawSwipe } from './clawfx.js';
@@ -488,14 +488,18 @@ function drawBossArrow(ctx, world, cam, view, t, reducedMotion, coarse = false) 
 
 // The hero as a paper puppet, drawn live from the cache's pieces at the sprite's size. The viewBox maps to the sprite's box,
 // which hangs from the eye pivot with its bottom on the ground, as the sprite is drawn; facing mirrors it.
-export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, zoom, blinking) {
+// extras and tipOf: the passive pieces to draw and the pose of each tentacle tip (see drawRig); none by default.
+export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, zoom, blinking, extras = null, tipOf = null) {
   const rig = puppets.hero;
   const [vx, vy, vw, vh] = rig.viewBox;
   const { width: w, height: h } = puppets.cache.part(rig, rig.parts[0].id, worldH, zoom); // the piece size of this frame
   const sx = w / vw;
   const sy = h / vh;
   ctx.setTransform(facing * sx, 0, 0, sy, eyeX + facing * (-vx * sx - HERO_EYE_X * w), footY - vy * sy - h);
-  drawRig(ctx, rig, pose, (p) => (blinking && p.id === 'head' ? puppets.cache.blink(rig, worldH, zoom) : puppets.cache.part(rig, p.id, worldH, zoom)));
+  drawRig(ctx, rig, pose, (p, passive) => {
+    if (passive) return puppets.cache.passive(rig, p, worldH, zoom);
+    return blinking && p.id === 'head' ? puppets.cache.blink(rig, worldH, zoom) : puppets.cache.part(rig, p.id, worldH, zoom);
+  }, extras, tipOf);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -585,6 +589,18 @@ export function trackHeroTimers(s, world, t, out) {
 const heroTimers = createHeroTimers(); // render-only state, like the blink
 const heroTimerOut = { swipeT: -1, hurtT: 0 }; // reused each frame, filled by trackHeroTimers
 
+// The hero's passive pieces for these levels. The key is the levels, so the list is rebuilt only when one of them changes.
+let heroPassiveKey = null;
+let heroPassiveList = [];
+function heroPassives(rig, levels) {
+  const key = Object.keys(levels).map((id) => id + ':' + levels[id]).join();
+  if (key !== heroPassiveKey) {
+    heroPassiveKey = key;
+    heroPassiveList = activePassives(rig, levels);
+  }
+  return heroPassiveList;
+}
+
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
 // opts: shake, numbers, reducedMotion and puppets ({ cache, rigs, hero, boss }; the enemy types, the hero and the Matriarch drawn as paper puppets). The shake moves a local camera copy only, never cam.
 export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
@@ -663,7 +679,9 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     if (puppets?.hero) {
       trackHeroTimers(heroTimers, world, t, heroTimerOut);
       const pose = heroPuppetPose(p.animT, { moving: p.moving, swipeT: heroTimerOut.swipeT, hurtT: heroTimerOut.hurtT, reducedMotion });
-      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, blinking);
+      const extras = heroPassives(puppets.hero, world.inventory?.passives ?? {}); // the title's world has none
+      const tipState = { moving: p.moving, reducedMotion };
+      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, blinking, extras, (x) => tipPose(p.animT, tipState, x));
       continue;
     }
     // No puppet parts (they did not load): the whole sprite with the breathing and hop pose.

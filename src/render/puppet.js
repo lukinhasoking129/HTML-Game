@@ -53,7 +53,24 @@ export async function loadRig(name) {
     rig.blink.src = base + info.blink;
     await rig.blink.decode();
   }
+  if (info.passives) { // the hero's passive pieces: each set is drawn only while its passive is owned (activePassives)
+    rig.passives = await Promise.all(info.passives.map(async (p) => {
+      const img = new Image();
+      img.src = base + p.file;
+      await img.decode();
+      return { ...p, img };
+    }));
+  }
   return rig;
+}
+
+// The passive pieces to draw for the hero's passive levels: levels 1-2 use set 1, 3-4 set 3, 5 set 5 (each set replaces the last).
+export function activePassives(rig, levels) {
+  if (!rig.passives) return [];
+  return rig.passives.filter((p) => {
+    const lv = levels[p.id] ?? 0;
+    return lv > 0 && p.level === (lv >= 5 ? 5 : lv >= 3 ? 3 : 1);
+  });
 }
 
 // Turns around a pivot, then moves, then scales around the same pivot (only the Matriarch's bulb and eye scale).
@@ -78,16 +95,34 @@ function followParents(ctx, rig, pose, p) {
 // Draws the pieces in drawing order, each turned as its pose says: the body around the root's pivot; then each piece
 // follows all its ancestors' poses (highest first), then turns around its own pivot. piece(p) gives the canvas
 // drawn over the viewBox, so the matrix must map the viewBox. Shared by the baked frames and the live hero.
-export function drawRig(ctx, rig, pose, piece) {
+// extras (optional): the passive pieces to draw (from activePassives). An extra with after null is drawn first; with after X,
+// right after the hero piece X, in list order. An extra with replaces (the claw) takes that piece's place. An extra with a pivot
+// turns only with tipOf(extra), around its own pivot; one with a parent and no pivot follows the parent's chain and pose;
+// one with no parent turns with the body only. piece(extra, true) gives its canvas, drawn over its own viewBox if it has one.
+export function drawRig(ctx, rig, pose, piece, extras = null, tipOf = null) {
   const [vx, vy, vw, vh] = rig.viewBox;
+  const list = extras ?? [];
+  const swapped = new Set(list.filter((x) => x.replaces).map((x) => x.replaces));
+  const drawExtra = (x) => {
+    ctx.save();
+    if (x.pivot) pivot(ctx, x.pivot, tipOf?.(x));
+    else followParents(ctx, rig, pose, x);
+    const [bx, by, bw, bh] = x.viewBox || rig.viewBox;
+    ctx.drawImage(piece(x, true), bx, by, bw, bh);
+    ctx.restore();
+  };
   ctx.save();
   pivot(ctx, rig.root.pivot, pose.body);
+  for (const x of list) if (!x.after) drawExtra(x);
   for (const p of rig.parts) {
-    ctx.save();
-    followParents(ctx, rig, pose, p);
-    pivot(ctx, p.pivot, pose.parts[p.id]);
-    ctx.drawImage(piece(p), vx, vy, vw, vh);
-    ctx.restore();
+    if (!swapped.has(p.id)) {
+      ctx.save();
+      followParents(ctx, rig, pose, p);
+      pivot(ctx, p.pivot, pose.parts[p.id]);
+      ctx.drawImage(piece(p), vx, vy, vw, vh);
+      ctx.restore();
+    }
+    for (const x of list) if (x.after === p.id) drawExtra(x);
   }
   ctx.restore();
 }
@@ -155,6 +190,20 @@ export function createPuppetCache(rigs, dpr) {
     return c;
   };
 
+  // One passive piece at the hero's scale: px per viewBox unit = hPx / the hero's viewBox height, over its own viewBox if it has one.
+  const passivePart = (rig, p, hPx) => {
+    const s = slot(plain, rig, hPx);
+    let c = s.parts.get(p.file);
+    if (!c) {
+      const [, , bw, bh] = p.viewBox || rig.viewBox;
+      const k = hPx / rig.viewBox[3];
+      c = canvasOf(Math.max(1, Math.round(bw * k)), Math.max(1, Math.round(bh * k)));
+      c.getContext('2d').drawImage(p.img, 0, 0, c.width, c.height);
+      s.parts.set(p.file, c);
+    }
+    return c;
+  };
+
   // The whole puppet in one pose. Sprite units map to px like drawImage(img, 0, 0, w, h) does.
   // Swinging limbs reach past the sprite's box, so the frame gets room on every side.
   // The side margins are even, so the feet stay at the centre; draw the frame from (-w / 2, padBottom - h).
@@ -215,6 +264,11 @@ export function createPuppetCache(rigs, dpr) {
       return bakedIn('windups', rig, worldHeight, zoom, white, j, winding);
     },
     part: (rigRef, id, worldHeight, zoom, white = false) => partOf(rigOf(rigRef), id, worldHeight, zoom, white),
+    // A passive piece of the hero (an entry of rig.passives), baked once at the sprite's size.
+    passive: (rigRef, p, worldHeight, zoom) => {
+      const rig = rigOf(rigRef);
+      return passivePart(rig, p, sizeOf(rig, worldHeight, zoom).hPx);
+    },
     // The closed-eye head of the hero (rig.blink), at the same size as its pieces.
     blink: (rigRef, worldHeight, zoom) => {
       const rig = rigOf(rigRef);

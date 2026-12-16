@@ -236,6 +236,22 @@ test('upgrades: Back and Esc both call onBack; unmount removes the Esc listener'
   assert.equal(keydownCount(), 0);
 });
 
+test('upgrades: the notice shows above Refund all, as a status, only when passed', () => {
+  const plain = mountUpgrades(shopSave());
+  assert.equal(findAll(plain.root, hasClass('ag-notice')).length, 0);
+  upgrades.unmount();
+  const text = 'Achievement: Nothing Left to Buy · +50 Ichor';
+  const { root } = mountUpgrades(shopSave({ ichor: 150 }), { notice: text });
+  const notice = find(root, hasClass('ag-notice'));
+  assert.equal(notice._text, text);
+  assert.equal(notice.attrs.role, 'status');
+  // Right before Refund all, in the button stack at the bottom.
+  const stack = root.children[0].children[3];
+  assert.equal(stack.children[0], notice);
+  assert.equal(stack.children[1]._text, 'Refund all');
+  assert.ok(root.children[0].children[1]._text.includes('Ichor: 150'));
+});
+
 // ---------- Credits ----------
 
 test('credits: the three lines and a link to the source in a new tab', () => {

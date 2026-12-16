@@ -8,7 +8,7 @@ import { damagePlayer } from '../src/game/player.js';
 import { rollCards, applyCard } from '../src/game/levelup.js';
 import { setupBossRush } from '../src/game/bossrush.js';
 import { bankRun } from '../src/game/results.js';
-import { checkAchievements } from '../src/game/achievements.js';
+import { checkAchievements, achievementNotice } from '../src/game/achievements.js';
 import { grantAchievement, isShopFull, today } from '../src/core/save.js';
 import { ACHIEVEMENTS } from '../src/data/achievements.js';
 import { WEAPONS } from '../src/data/weapons.js';
@@ -58,6 +58,10 @@ test('grantAchievement stamps today and pays the Ichor once', () => {
   assert.equal(grantAchievement(save, 'firstWin'), false);
   assert.equal(save.achievements.firstWin, today());
   assert.equal(save.ichor, ACHIEVEMENTS.firstWin.ichor);
+});
+
+test('achievementNotice names the achievement and its Ichor from the table', () => {
+  assert.equal(achievementNotice('fullShop'), 'Achievement: Nothing Left to Buy · +50 Ichor');
 });
 
 test('isShopFull is true only when every shop item is at its max', () => {

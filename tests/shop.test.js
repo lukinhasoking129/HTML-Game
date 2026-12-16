@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
 import { setupBossRush } from '../src/game/bossrush.js';
 import { SHOP, SHOP_ORDER } from '../src/data/shop.js';
-import { costOf, buy, refundAll } from '../src/game/shop.js';
+import { costOf, buy, refundAll, buyAndCheck } from '../src/game/shop.js';
 import { computeStats } from '../src/data/passives.js';
 import { damagePlayer, updatePlayer } from '../src/game/player.js';
 import { HERO } from '../src/data/balance.js';
@@ -53,6 +53,41 @@ test('refundAll gives back everything spent and zeroes the levels', () => {
   assert.equal(save.ichor, 235);
   assert.deepEqual(Object.values(save.shop), [0, 0, 0, 0, 0, 0]);
   assert.equal(refundAll(save), 0);
+});
+
+// Every item at its max except Second Chance, the last one to buy.
+const ALMOST_FULL = { vitality: 5, swiftness: 5, power: 5, magnetism: 3, recovery: 3, secondChance: 0 };
+
+test('buyAndCheck grants fullShop when the purchase fills the shop, and pays its Ichor', () => {
+  const save = { ichor: 500, shop: { ...ALMOST_FULL }, achievements: {} };
+  assert.equal(buyAndCheck(save, 'secondChance'), 'fullShop');
+  assert.ok(save.achievements.fullShop);
+  assert.equal(save.ichor, 50);
+});
+
+test('buyAndCheck grants nothing when the purchase does not fill the shop', () => {
+  const save = { ichor: 500, shop: { ...ALMOST_FULL, vitality: 0 }, achievements: {} };
+  assert.equal(buyAndCheck(save, 'vitality'), null); // a real purchase, but Second Chance is still missing
+  assert.deepEqual(save.achievements, {});
+  assert.equal(save.ichor, 450);
+});
+
+test('buyAndCheck grants nothing when the purchase is refused', () => {
+  const save = { ichor: 499, shop: { ...ALMOST_FULL }, achievements: {} };
+  assert.equal(buyAndCheck(save, 'secondChance'), null);
+  assert.deepEqual(save.achievements, {});
+  assert.equal(save.ichor, 499);
+  assert.equal(save.shop.secondChance, 0);
+});
+
+test('buyAndCheck pays fullShop only once, even after Refund all and a second full shop', () => {
+  const save = { ichor: 500, shop: { ...ALMOST_FULL }, achievements: {} };
+  assert.equal(buyAndCheck(save, 'secondChance'), 'fullShop');
+  refundAll(save);
+  save.shop = { ...ALMOST_FULL };
+  const before = save.ichor;
+  assert.equal(buyAndCheck(save, 'secondChance'), null);
+  assert.equal(save.ichor, before - 500);
 });
 
 test('shop levels add to the hero stats, with the passives', () => {

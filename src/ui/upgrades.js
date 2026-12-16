@@ -16,7 +16,8 @@ function spent(save) {
   return total;
 }
 
-export function mount(root, { save, onBuy, onRefund, onBack, focusId }) {
+// notice: an optional line above the bottom buttons, e.g. an achievement that the last purchase earned.
+export function mount(root, { save, onBuy, onRefund, onBack, focusId, notice }) {
   unmount();
   const buys = {};
   const list = make('div', 'ag-shop-list');
@@ -54,15 +55,16 @@ export function mount(root, { save, onBuy, onRefund, onBack, focusId }) {
   refund.disabled = total === 0;
   const back = button('ag-btn', 'Back', onBack);
 
+  // The notice sits at the bottom with the buttons, so it is in view after a purchase even on short screens.
   const stack = make('div', 'ag-stack');
+  if (notice) {
+    const line = make('p', 'ag-notice', notice);
+    line.setAttribute('role', 'status');
+    stack.append(line);
+  }
   stack.append(refund, back);
   layer = make('div', 'ag-layer');
-  layer.append(
-    make('h1', 'ag-h2', 'Upgrades'),
-    make('p', 'ag-tagline', `Ichor: ${save.ichor}`),
-    list,
-    stack,
-  );
+  layer.append(make('h1', 'ag-h2', 'Upgrades'), make('p', 'ag-tagline', `Ichor: ${save.ichor}`), list, stack);
   root.append(layer);
 
   // Focus goes back to the button the player just used (focusId), else the first Buy that works, else Back.

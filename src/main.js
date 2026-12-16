@@ -10,7 +10,8 @@ import { loadSettings, saveSettings } from './core/settings.js';
 import { SAVE_KEY, defaultSave, loadSave, writeSave } from './core/save.js';
 import { spawnEnemy } from './game/enemies.js';
 import { bankRun } from './game/results.js';
-import { buy, refundAll } from './game/shop.js';
+import { buyAndCheck, refundAll } from './game/shop.js';
+import { achievementNotice } from './game/achievements.js';
 import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
 import { applyCard, rollCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
@@ -181,8 +182,8 @@ let hudOn = false;
 let settingsFrom = 'title';
 const HUD_MODES = new Set(['run', 'paused', 'levelup']);
 
-// bossRush and focusId are only read by the How to play screen and the Upgrades screen.
-function show(next, { focusId = null, bossRush = false } = {}) {
+// bossRush is only read by the How to play screen; focusId and notice only by the Upgrades screen.
+function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
   // A direction still held from the last screen waits for a release, so it does not move focus on the new one.
   for (const r of Object.values(padRepeat)) {
     r.wasHeld = true;
@@ -226,9 +227,9 @@ function show(next, { focusId = null, bossRush = false } = {}) {
       save: readSave(),
       onBuy: (id) => {
         const save = readSave();
-        buy(save, id);
+        const granted = buyAndCheck(save, id);
         persist(save);
-        show('upgrades', { focusId: id });
+        show('upgrades', { focusId: id, notice: granted ? achievementNotice(granted) : null });
       },
       onRefund: () => {
         const save = readSave();
@@ -238,6 +239,7 @@ function show(next, { focusId = null, bossRush = false } = {}) {
       },
       onBack: () => show('title'),
       focusId,
+      notice,
     });
   }
   if (next === 'start') startScreen.mount(ui, { onStart: startFromStart, coarse: coarsePointer });

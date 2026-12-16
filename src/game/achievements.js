@@ -4,6 +4,11 @@ import { PASSIVES } from '../data/passives.js';
 import { grantAchievement, isShopFull } from '../core/save.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 
+// The line the Upgrades screen shows when an achievement is granted there.
+export function achievementNotice(id) {
+  return `Achievement: ${ACHIEVEMENTS[id].name} · +${ACHIEVEMENTS[id].ichor} Ichor`;
+}
+
 // run: { won, mode ('normal' | 'bossrush' | 'endless'), hard, kills, time, passives, evolved, shopEmpty, firstHurtAt }.
 // Returns the ids granted by this run, in ACHIEVEMENTS order.
 export function checkAchievements(save, run) {

@@ -1,0 +1,146 @@
+{
+ "sprite": "enemy-matriarch.svg",
+ "viewBox": [
+  -65.45,
+  -55.69,
+  356.69,
+  350
+ ],
+ "root": "bulb",
+ "note": "pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; order is the drawing order; file is relative to parts/",
+ "parts": [
+  {
+   "id": "back_l",
+   "file": "enemy-matriarch/back_l.svg",
+   "pivot": [
+    81.04,
+    173.66
+   ],
+   "parent": null,
+   "order": 0,
+   "side": -1,
+   "step": 0,
+   "foot": [
+    2.32,
+    216.49
+   ]
+  },
+  {
+   "id": "back_r",
+   "file": "enemy-matriarch/back_r.svg",
+   "pivot": [
+    185.23,
+    173.66
+   ],
+   "parent": null,
+   "order": 1,
+   "side": 1,
+   "step": 0,
+   "foot": [
+    263.96,
+    208.39
+   ]
+  },
+  {
+   "id": "crown",
+   "file": "enemy-matriarch/crown.svg",
+   "pivot": [
+    134.29,
+    64.83
+   ],
+   "parent": "bulb",
+   "order": 2,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "sickle",
+   "file": "enemy-matriarch/sickle.svg",
+   "pivot": [
+    60.2,
+    125.03
+   ],
+   "parent": null,
+   "order": 3,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "bulb",
+   "file": "enemy-matriarch/bulb.svg",
+   "pivot": [
+    131.98,
+    120.4
+   ],
+   "parent": null,
+   "order": 4,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "front_l",
+   "file": "enemy-matriarch/front_l.svg",
+   "pivot": [
+    101.88,
+    173.66
+   ],
+   "parent": null,
+   "order": 5,
+   "side": -1,
+   "step": 0.5,
+   "foot": [
+    20.84,
+    250.07
+   ]
+  },
+  {
+   "id": "front_mid",
+   "file": "enemy-matriarch/front_mid.svg",
+   "pivot": [
+    136.61,
+    182.92
+   ],
+   "parent": null,
+   "order": 6,
+   "side": 0,
+   "step": 0,
+   "foot": [
+    164.4,
+    270.91
+   ]
+  },
+  {
+   "id": "front_r",
+   "file": "enemy-matriarch/front_r.svg",
+   "pivot": [
+    173.66,
+    173.66
+   ],
+   "parent": null,
+   "order": 7,
+   "side": 1,
+   "step": 0.5,
+   "foot": [
+    250.07,
+    232.7
+   ]
+  },
+  {
+   "id": "eye",
+   "file": "enemy-matriarch/eye.svg",
+   "pivot": [
+    125.03,
+    97.25
+   ],
+   "parent": "bulb",
+   "order": 8,
+   "side": null,
+   "step": null,
+   "foot": null
+  }
+ ],
+ "ground": 281.35
+}

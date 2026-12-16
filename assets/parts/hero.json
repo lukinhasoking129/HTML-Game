@@ -1,0 +1,126 @@
+{
+ "sprite": "hero.svg",
+ "viewBox": [
+  -5.85,
+  -6.24,
+  110.2,
+  100
+ ],
+ "root": "cloak",
+ "note": "pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; order is the drawing order; file is relative to parts/",
+ "parts": [
+  {
+   "id": "lining",
+   "file": "hero/lining.svg",
+   "pivot": [
+    38.49,
+    55.58
+   ],
+   "parent": "cloak",
+   "order": 0,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "foot_l",
+   "file": "hero/foot_l.svg",
+   "pivot": [
+    24.94,
+    69.74
+   ],
+   "parent": null,
+   "order": 1,
+   "side": -1,
+   "step": 0,
+   "foot": [
+    14.47,
+    85.75
+   ]
+  },
+  {
+   "id": "foot_mid",
+   "file": "hero/foot_mid.svg",
+   "pivot": [
+    42.18,
+    70.35
+   ],
+   "parent": null,
+   "order": 2,
+   "side": 0,
+   "step": 0.3333,
+   "foot": [
+    48.96,
+    86.37
+   ]
+  },
+  {
+   "id": "foot_r",
+   "file": "hero/foot_r.svg",
+   "pivot": [
+    58.81,
+    69.74
+   ],
+   "parent": null,
+   "order": 3,
+   "side": 1,
+   "step": 0.6667,
+   "foot": [
+    70.51,
+    83.29
+   ]
+  },
+  {
+   "id": "cloak",
+   "file": "hero/cloak.svg",
+   "pivot": [
+    38.49,
+    55.58
+   ],
+   "parent": null,
+   "order": 4,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "arm",
+   "file": "hero/arm.svg",
+   "pivot": [
+    61.89,
+    58.65
+   ],
+   "parent": "cloak",
+   "order": 5,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "claw",
+   "file": "hero/claw.svg",
+   "pivot": [
+    75.44,
+    51.88
+   ],
+   "parent": "arm",
+   "order": 6,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "head",
+   "file": "hero/head.svg",
+   "pivot": [
+    38.49,
+    58.04
+   ],
+   "parent": "cloak",
+   "order": 7,
+   "side": null,
+   "step": null,
+   "foot": null
+  }
+ ]
+}

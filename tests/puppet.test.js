@@ -74,24 +74,40 @@ test('a hit changes the pose and pushes the body back', () => {
 
 const rigFile = new URL('../assets/parts/enemy-crawler.json', import.meta.url);
 
+// The parts file of a sprite: each piece once, in drawing order, with a parent and a file that exist, and a root with no parent.
+function checkPartsFile(name) {
+  const info = JSON.parse(readFileSync(new URL(`../assets/parts/${name}.json`, import.meta.url), 'utf8'));
+  assert.equal(info.viewBox.length, 4);
+  const ids = info.parts.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length, 'duplicate piece ids');
+  info.parts.forEach((p, j) => {
+    if (j > 0) assert.ok(p.order > info.parts[j - 1].order, `order not increasing at ${p.id}`);
+    assert.ok(p.parent === null || ids.includes(p.parent), `${p.id} has a parent that does not exist: ${p.parent}`);
+    assert.ok(existsSync(new URL('../assets/parts/' + p.file, import.meta.url)), `missing file ${p.file}`);
+  });
+  assert.ok(ids.includes(info.root), `root ${info.root} is not a piece`);
+  assert.equal(info.parts.find((p) => p.id === info.root).parent, null, 'the root has a parent');
+  return ids;
+}
+
 for (const type of TYPES) {
   const name = `enemy-${type}`;
   test(`${name} parts file lists its pieces once, in drawing order, with parents that exist`, () => {
-    const info = JSON.parse(readFileSync(new URL(`../assets/parts/${name}.json`, import.meta.url), 'utf8'));
-    assert.equal(info.viewBox.length, 4);
-    const ids = info.parts.map((p) => p.id);
-    assert.equal(new Set(ids).size, ids.length, 'duplicate piece ids');
-    info.parts.forEach((p, j) => {
-      if (j > 0) assert.ok(p.order > info.parts[j - 1].order, `order not increasing at ${p.id}`);
-      assert.ok(p.parent === null || ids.includes(p.parent), `${p.id} has a parent that does not exist: ${p.parent}`);
-      assert.ok(existsSync(new URL('../assets/parts/' + p.file, import.meta.url)), `missing file ${p.file}`);
-    });
-    assert.ok(ids.includes(info.root), `root ${info.root} is not a piece`);
-    assert.equal(info.parts.find((p) => p.id === info.root).parent, null, 'the root has a parent');
+    const ids = checkPartsFile(name);
     assert.deepEqual([...ids].sort(), Object.keys(puppetPose(type, 0, 0, STILL).parts).sort(),
       'the pose and the parts file name different pieces');
   });
 }
+
+for (const name of ['hero', 'enemy-matriarch']) {
+  test(`${name} parts file lists its pieces once, in drawing order, with parents that exist`, () => {
+    checkPartsFile(name);
+  });
+}
+
+test('the hero has its closed-eye head file, head_blink.svg', () => {
+  assert.ok(existsSync(new URL('../assets/parts/hero/head_blink.svg', import.meta.url)));
+});
 
 test('the wind-up progress stays in 0..1 and runs from the start of the wind-up to the shot', () => {
   const every = 2.4;

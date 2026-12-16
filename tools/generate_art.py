@@ -6,7 +6,7 @@ from pathlib import Path
 
 # usage: generate_art.py [folder]  -> hero (hero.svg, hero-blink.svg), enemies, floor, gem-*.svg, the spitter, pickups and bone shard,
 #        the 12 weapon/passive icons and the 6 evolved weapon icons in icons/, the boss and the title logo (default: assets/),
-#        plus the puppet parts of the crawler, flyer, brute and spitter in parts/ (each checked against its committed sprite)
+#        plus the puppet parts of the hero, the four enemies and the boss in parts/ (each checked against its committed sprite)
 # ---------------------------------------------------------------- output folder, palette and scale
 ARGS = sys.argv[1:]
 OUT = Path(ARGS[0] if ARGS else Path(__file__).resolve().parent.parent / 'assets')
@@ -1274,6 +1274,7 @@ CRAWLER_LEGS = [('leg_l_low', -1, 0, (46, 52), (19, 72)), ('leg_l_mid', -1, 1, (
                 ('leg_l_high', -1, 0, (42, 33), (5, 33)), ('leg_r_low', 1, 1, (73, 52), (104, 74)),
                 ('leg_r_mid', 1, 0, (80, 41), (118, 58)), ('leg_r_high', 1, 1, (78, 31), (117, 29))]   # (id, side, tripod, hip, foot)
 SIDE_STEP = ('side', 'step', 'foot')
+watcher_at = lambda dx, dy: (50 + dx * 16, 45 + dy * 16)   # the watcher's grid: 16 units a step from (50, 45)
 PUPPETS = {
     'crawler': dict(draw=crawler, target=55, root='shell', marks=21, keys=('side', 'tripod', 'foot'), pieces=[
         ('spikes', 0, 3, (60, 24), 'shell', {}),
@@ -1305,18 +1306,48 @@ PUPPETS = {
         ('sac', 8, 8, (56, 40), None, {}),
         ('head', 9, 10, (40, 63), 'sac', {}),                        # head and eye
     ]),
+    # the hero outline = 2.7% of the drawing's height (viewBox without the margin); the enemies use the whole viewBox
+    'hero': dict(draw=watcher, target=100, d=OUTLINE_PCT * 100 / (1 + 2 * MARGIN), root='cloak', marks=9, keys=SIDE_STEP,
+                 blink=lambda k, d: watcher(k, d, eye='closed'), head='head', pieces=[
+        ('lining', 0, 0, watcher_at(0, 1.7), 'cloak', {}),
+        ('foot_l', 1, 1, watcher_at(-1.1, 2.85), None, dict(side=-1, step=0, foot=watcher_at(-1.95, 4.15))),
+        ('foot_mid', 2, 2, watcher_at(0.3, 2.9), None, dict(side=0, step=1 / 3, foot=watcher_at(0.85, 4.2))),
+        ('foot_r', 3, 3, watcher_at(1.65, 2.85), None, dict(side=1, step=2 / 3, foot=watcher_at(2.6, 3.95))),
+        ('cloak', 4, 4, watcher_at(0, 1.7), None, {}),                # shoulders, shade and folds: the body's root
+        ('arm', 5, 5, watcher_at(1.9, 1.95), 'cloak', {}),            # sleeve and its opening
+        ('claw', 6, 6, watcher_at(3.0, 1.4), 'arm', {}),              # bone palm and 3 sickles
+        ('head', 7, 8, watcher_at(0, 1.9), 'cloak', {}),              # hood, hook, void, eye, light and shade
+    ]),
+    # the boss, 3.5 x the hero; outline 2.7% of the drawing (viewBox / 1.08), like the hero
+    'matriarch': dict(draw=matriarch, target=350, d=OUTLINE_PCT * 350 / (1 + 2 * MARGIN), root='bulb', marks=20,
+                      keys=SIDE_STEP, ground=True, pieces=[
+        ('back_l', 0, 1, (70, 150), None, dict(side=-1, step=0, foot=(2, 187))),
+        ('back_r', 2, 3, (160, 150), None, dict(side=1, step=0, foot=(228, 180))),
+        ('crown', 4, 8, (116, 56), 'bulb', {}),
+        ('sickle', 9, 10, (52, 108), None, {}),
+        ('bulb', 11, 11, (114, 104), None, {}),
+        ('front_l', 12, 13, (88, 150), None, dict(side=-1, step=0.5, foot=(18, 216))),
+        ('front_mid', 14, 15, (118, 158), None, dict(side=0, step=0, foot=(142, 234))),
+        ('front_r', 16, 17, (150, 150), None, dict(side=1, step=0.5, foot=(216, 201))),
+        ('eye', 18, 19, (108, 84), 'bulb', {}),
+    ]),
 }
 
 
-def puppet_parts(name):
-    """Writes parts/enemy-<name>/<id>.svg and parts/enemy-<name>.json (drawing order = list order), after checking that
-    the pieces, in order, rebuild the committed assets/enemy-<name>.svg byte for byte."""
+def puppet_parts(name, sprite=None):
+    """Writes parts/<stem>/<id>.svg and parts/<stem>.json, stem = the sprite's name without .svg (drawing order = list order),
+    after checking that the pieces, in order, rebuild the committed assets/<sprite> byte for byte."""
     cfg = PUPPETS[name]
-    A = generate(cfg['draw'], cfg['target'], f'enemy-{name}.svg')
-    vb, _ = A.frame(f'enemy-{name}.svg', cfg['target'])
+    sprite = sprite or f'enemy-{name}.svg'
+    stem, assets = sprite[:-len('.svg')], Path(__file__).resolve().parent.parent / 'assets'
+    committed = (assets / sprite).read_text(encoding='utf-8')   # read before generate() writes the same file again
+    blink_name = f'{stem}-blink.svg'
+    committed_blink = (assets / blink_name).read_text(encoding='utf-8') if 'blink' in cfg else None
+    A = generate(cfg['draw'], cfg['target'], sprite, cfg.get('d'))
+    vb, _ = A.frame(sprite, cfg['target'])
     M, k = A.marks, A.k
     assert len(M) == cfg['marks'], (name, len(M))
-    span = lambda i, j: list(range(M[i][0], M[j][1]))
+    span = lambda i, j: list(range(M[i][0], M[j][1] if j < len(M) - 1 else len(A.layers)))   # the last mark's piece also takes the layers after it (the eye's shadow)
     u = lambda x, y: [round(x * k, 2), round(y * k, 2)]   # pivots and feet in the path data's coordinates
     value = lambda key, v: None if v is None else u(*v) if key == 'foot' else round(v, 4)
     pieces = [dict(id=pid, layers=span(i, j), pivot=u(*pivot), parent=parent,
@@ -1326,32 +1357,38 @@ def puppet_parts(name):
     assert used == list(range(len(A.layers))), f'{name}: pieces leave out or reorder a layer'
     ids = [p['id'] for p in pieces]
     assert len(set(ids)) == len(ids) and cfg['root'] in ids and all(p['parent'] in (None, *ids) for p in pieces), name
-    committed = (Path(__file__).resolve().parent.parent / 'assets' / f'enemy-{name}.svg').read_text(encoding='utf-8')
-    assert A.markup(vb, [A.layers[c] for c in used]) == committed, f'pieces do not rebuild assets/enemy-{name}.svg'
-    print(f'parts/enemy-{name}: the pieces in order = assets/enemy-{name}.svg, byte for byte')
+    assert A.markup(vb, [A.layers[c] for c in used]) == committed, f'pieces do not rebuild assets/{sprite}'
+    print(f'parts/{stem}: the pieces in order = assets/{sprite}, byte for byte')
 
-    folder = OUT / 'parts' / f'enemy-{name}'
+    folder = OUT / 'parts' / stem
     folder.mkdir(parents=True, exist_ok=True)
     for p in pieces:
         (folder / f"{p['id']}.svg").write_text(A.markup(vb, [A.layers[c] for c in p['layers']]), encoding='utf-8', newline='\n')
-    info = dict(sprite=f'enemy-{name}.svg', viewBox=[round(v, 2) for v in vb], root=cfg['root'],
+    if 'blink' in cfg:   # the closed eye: the same pieces, with the head swapped for head_blink.svg
+        B = generate(cfg['blink'], cfg['target'], blink_name, cfg.get('d'))
+        head = next(p for p in pieces if p['id'] == cfg['head'])
+        c0 = head['layers'][0]
+        assert B.marks[next(t[1] for t in cfg['pieces'] if t[0] == cfg['head'])][0] == c0 and A.layers[:c0] == B.layers[:c0], \
+            f'{name}: the closed eye changes more than the head'
+        blink = [A.layers[c] for p in pieces if p is not head for c in p['layers']] + B.layers[c0:]
+        assert A.markup(vb, blink) == committed_blink, f'pieces with head_blink do not rebuild assets/{blink_name}'
+        (folder / 'head_blink.svg').write_text(A.markup(vb, B.layers[c0:]), encoding='utf-8', newline='\n')
+        print(f'parts/{stem}: the pieces with head_blink.svg = assets/{blink_name}, byte for byte')
+    info = dict(sprite=sprite, viewBox=[round(v, 2) for v in vb], root=cfg['root'],
                 note='pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; '
                      'order is the drawing order; file is relative to parts/',
-                parts=[dict(id=p['id'], file=f"enemy-{name}/{p['id']}.svg", pivot=p['pivot'], parent=p['parent'], order=order,
+                parts=[dict(id=p['id'], file=f"{stem}/{p['id']}.svg", pivot=p['pivot'], parent=p['parent'], order=order,
                             **{key: p[key] for key in cfg['keys']}) for order, p in enumerate(pieces)])
-    (OUT / 'parts' / f'enemy-{name}.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
-    print(f'parts/enemy-{name}: {len(pieces)} pieces written')
+    if cfg.get('ground'):   # the floor line: the bottom of the drawing, where the hooks touch it
+        info['ground'] = round(A.bbox()[3], 2)
+    (OUT / 'parts' / f'{stem}.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    print(f'parts/{stem}: {len(pieces)} pieces written')
 
 
 # ---------------------------------------------------------------- main: writes every file in the output folder
 if __name__ == '__main__':
-    # hero outline = 2.7% of the DRAWING's height (viewBox without the margin); the enemies still use the whole viewBox
-    # (2.9-3.2% measured) and do not change, so the existing assets stay identical
-    d_hero = OUTLINE_PCT * 100 / (1 + 2 * MARGIN)
-    blinking = lambda k, dd: watcher(k, dd, eye='closed')
-    generate(watcher, 100, 'hero.svg', d_hero)
-    generate(blinking, 100, 'hero-blink.svg', d_hero)
-    # the enemies cut into paper puppets: each one also writes its parts
+    # the hero and the enemies cut into paper puppets: each one writes its sprite and its parts (outlines in PUPPETS)
+    puppet_parts('hero', 'hero.svg')
     puppet_parts('crawler')
     puppet_parts('flyer')
     puppet_parts('brute')
@@ -1375,7 +1412,7 @@ if __name__ == '__main__':
     for i, (name, draw) in enumerate(EVOLVED_ICONS):   # the evolved weapons, in the same order as the 6 weapons
         icon(draw, name, 241 + 2 * i, evolved=True)
     # The final boss, 3.5 x the hero; outline 2.7% of the drawing (viewBox / 1.08), like the hero
-    generate(matriarch, 350, 'enemy-matriarch.svg', OUTLINE_PCT * 350 / (1 + 2 * MARGIN))
+    puppet_parts('matriarch')
     # The title logo, a UI piece out of the one scale: viewBox 300 tall (~530 wide, drawn ~400-700 px wide);
     # outline 2.7% of the drawing, like the hero
     generate(logo, 300, 'logo.svg', OUTLINE_PCT * 300 / (1 + 2 * MARGIN))

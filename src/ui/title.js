@@ -9,6 +9,7 @@ export function mount(root, {
   onPlay,
   onBossRush,
   onUpgrades,
+  onAchievements,
   onSettings,
   onCredits,
   focusBossRush = false,
@@ -20,6 +21,7 @@ export function mount(root, {
   const play = button('ag-btn ag-btn-big', 'Play', onPlay);
   const bossRush = button('ag-btn', 'Boss Rush', onBossRush);
   const upgrades = button('ag-btn ag-btn-small', 'Upgrades', onUpgrades);
+  const achievements = button('ag-btn ag-btn-small', 'Achievements', onAchievements);
   const settings = button('ag-btn ag-btn-small', 'Settings', onSettings);
   const credits = button('ag-btn ag-btn-small', 'Credits', onCredits);
 
@@ -34,8 +36,8 @@ export function mount(root, {
     make('p', 'ag-tagline', 'Survive the abyss. Stare back.'),
   );
   const bottom = make('div', 'ag-title-bottom');
-  const small = make('div', 'ag-title-row'); // the three small buttons side by side keep the menu short
-  small.append(upgrades, settings, credits);
+  const small = make('div', 'ag-title-row'); // the four small buttons side by side keep the menu short
+  small.append(upgrades, achievements, settings, credits);
   bottom.append(play, bossRush, small);
   if (best) bottom.append(make('p', 'ag-best', `Best: ${formatTime(best.time)} · ${best.kills.toLocaleString('en-US')} kills`));
   if (bossRushBest != null) bottom.append(make('p', 'ag-best', `Boss Rush best: ${formatTime(bossRushBest)}`));

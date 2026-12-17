@@ -1,6 +1,7 @@
-// Game over and victory screen: the run's numbers, the Ichor it banked, damage per weapon, then Retry (focused) or Title.
+// Game over and victory screen: the run's numbers, the Ichor it banked, achievements unlocked, damage per weapon, then Retry (focused) or Title.
 import { make, button, formatTime } from './dom.js';
 import { WEAPONS } from '../data/weapons.js';
+import { ACHIEVEMENTS } from '../data/achievements.js';
 import { weaponName, weaponIconSrc } from './labels.js';
 
 let layer = null;
@@ -14,6 +15,20 @@ function row(label, value, record = false) {
   if (record) name.append(make('span', 'ag-record', 'New record!'));
   r.append(name, make('span', null, value));
   return r;
+}
+
+// Achievements unlocked this run, one line each; Unlocks only for the ones that open something.
+function achievedBox(ids) {
+  const box = make('div', 'ag-achieved');
+  box.append(make('div', 'ag-achieved-title', 'Achievements unlocked'));
+  for (const id of ids) {
+    const a = ACHIEVEMENTS[id];
+    const line = make('div', 'ag-achieved-row');
+    line.append(make('span', 'ag-achieved-name', a.name));
+    if (a.unlocks) line.append(make('span', 'ag-achieved-unlocks', `Unlocks: ${a.unlocks}`));
+    box.append(line);
+  }
+  return box;
 }
 
 // Weapons that hit something, biggest damage first, with their share of the total.
@@ -44,7 +59,8 @@ function damageBox(damage, weaponLevels) {
 // stats.extra: [label, value] pairs after Kills (Boss Rush adds its mode and fight time here).
 // stats.ichorGained (Ichor banked this run) and stats.damage (weaponId → damage) come from bankRun and world.stats.
 // newRecords: the keys bankRun reports as new ('bestTime', 'bestKills', 'bestFight', 'won').
-export function mount(root, { stats, onRetry, onTitle, victory = false, newRecords = [] }) {
+// achievements: the ids bankRun reports as newly unlocked (empty when none).
+export function mount(root, { stats, onRetry, onTitle, victory = false, newRecords = [], achievements = [] }) {
   unmount();
   const retry = button('ag-btn', 'Retry', onRetry);
   const beats = (label) => newRecords.includes(RECORD_OF[label]);
@@ -58,6 +74,10 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, newRecor
   ];
   panel.append(...standard.map(([label, value]) => row(label, value, beats(label))));
   if (stats.ichorGained !== undefined) panel.append(row('Ichor', `+${stats.ichorGained}`));
+  if (achievements.length > 0) {
+    const reward = achievements.reduce((sum, id) => sum + ACHIEVEMENTS[id].ichor, 0);
+    panel.append(row('Bonus Ichor', `+${reward}`));
+  }
 
   layer = make('div', 'ag-layer');
   layer.append(
@@ -69,6 +89,7 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, newRecor
   layer.append(panel);
   const damage = damageBox(stats.damage, stats.weaponLevels);
   if (damage) layer.append(damage);
+  if (achievements.length > 0) layer.append(achievedBox(achievements));
   const stack = make('div', 'ag-stack');
   stack.append(retry, button('ag-btn', 'Title', onTitle));
   layer.append(stack);

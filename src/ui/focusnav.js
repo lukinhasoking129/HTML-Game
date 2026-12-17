@@ -1,5 +1,5 @@
 // Menu focus for keyboard and gamepad: moves between the usable controls under a screen, wrapping at the ends.
-// Controls are buttons, sliders (range inputs) and checkboxes.
+// Controls are buttons, sliders (range inputs), checkboxes and rows marked tabindex="0".
 
 // A control can take focus when it is enabled and rendered (display:none gives no client rects).
 function usable(b) {
@@ -8,7 +8,7 @@ function usable(b) {
 
 function isControl(c) {
   const tag = c.tagName?.toUpperCase();
-  return tag === 'BUTTON' || (tag === 'INPUT' && (c.type === 'range' || c.type === 'checkbox'));
+  return tag === 'BUTTON' || (tag === 'INPUT' && (c.type === 'range' || c.type === 'checkbox')) || c.getAttribute?.('tabindex') === '0';
 }
 
 // Depth-first walk, so controls inside panels and rows are found.

@@ -41,6 +41,9 @@ class FakeEl {
   setAttribute(name, value) {
     this.attrs[name] = String(value);
   }
+  getAttribute(name) {
+    return this.attrs[name] ?? null;
+  }
   matches() {
     return false;
   }
@@ -70,6 +73,8 @@ const credits = await import('../src/ui/credits.js');
 const howto = await import('../src/ui/howto.js');
 const gameover = await import('../src/ui/gameover.js');
 const title = await import('../src/ui/title.js');
+const achievements = await import('../src/ui/achievements.js');
+const { ACHIEVEMENTS } = await import('../src/data/achievements.js');
 
 function classes(el) {
   return el.className.split(' ').filter(Boolean);
@@ -105,6 +110,7 @@ beforeEach(() => {
   howto.unmount();
   gameover.unmount();
   title.unmount();
+  achievements.unmount();
   for (const k of Object.keys(docListeners)) docListeners[k] = [];
 });
 
@@ -252,6 +258,76 @@ test('upgrades: the notice shows above Refund all, as a status, only when passed
   assert.ok(root.children[0].children[1]._text.includes('Ichor: 150'));
 });
 
+// ---------- Achievements ----------
+
+function achSave(over = {}) {
+  return {
+    ichor: 0,
+    achievements: { firstWin: '2026-12-01' },
+    counters: { eliteKills: 23, evolvedWeapons: [] },
+    ...over,
+  };
+}
+
+function mountAchievements(save) {
+  const root = new FakeEl('div');
+  const calls = { back: 0 };
+  achievements.mount(root, { save, onBack: () => (calls.back += 1) });
+  return { root, calls };
+}
+
+function achRows(root) {
+  return findAll(root, hasClass('ag-ach-row'));
+}
+
+test('achievements: twelve rows in table order, each one reachable with Tab', () => {
+  const { root } = mountAchievements(achSave());
+  const rows = achRows(root);
+  assert.equal(rows.length, 12);
+  Object.keys(ACHIEVEMENTS).forEach((id, i) => {
+    assert.ok(textOf(rows[i]).startsWith(ACHIEVEMENTS[id].name));
+    assert.equal(rows[i].attrs.tabindex, '0');
+  });
+});
+
+test('achievements: header counts the earned ones', () => {
+  const { root } = mountAchievements(achSave());
+  assert.equal(find(root, hasClass('ag-tagline'))._text, '1 of 12');
+});
+
+test('achievements: earned rows say Done, locked rows say Locked and show progress', () => {
+  const { root } = mountAchievements(achSave());
+  const rows = achRows(root);
+  assert.ok(hasClass('ag-ach-done')(rows[0]));
+  assert.ok(textOf(rows[0]).includes('Done\n2026-12-01'));
+  const elite = rows[Object.keys(ACHIEVEMENTS).indexOf('eliteSlayer')];
+  assert.ok(hasClass('ag-ach-locked')(elite));
+  assert.ok(textOf(elite).includes('Locked'));
+  assert.ok(textOf(elite).includes('23/50'));
+});
+
+test('achievements: Unlocks line shows only when the achievement unlocks something', () => {
+  const { root } = mountAchievements(achSave());
+  const rows = achRows(root);
+  assert.ok(textOf(rows[0]).includes('Unlocks: Endless mode'));
+  assert.ok(!textOf(rows[11]).includes('Unlocks:')); // untouched
+});
+
+test('achievements: focus starts on the first row, not on Back', () => {
+  const { root } = mountAchievements(achSave());
+  assert.equal(achRows(root)[0].focused, true);
+  assert.equal(find(root, (el) => el._text === 'Back').focused, false);
+});
+
+test('achievements: Back and Esc call onBack; unmount removes the Esc listener', () => {
+  const { root, calls } = mountAchievements(achSave());
+  find(root, (el) => el._text === 'Back').click();
+  pressEsc();
+  assert.equal(calls.back, 2);
+  achievements.unmount();
+  assert.equal(keydownCount(), 0);
+});
+
 // ---------- Credits ----------
 
 test('credits: the three lines and a link to the source in a new tab', () => {
@@ -394,10 +470,10 @@ function titleButtons(root) {
   return buttons(root).map((b) => b._text);
 }
 
-test('title: buttons in order Play, Boss Rush, Upgrades, Settings, Credits', () => {
+test('title: buttons in order Play, Boss Rush, Upgrades, Achievements, Settings, Credits', () => {
   const root = new FakeEl('div');
-  title.mount(root, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {} });
-  assert.deepEqual(titleButtons(root), ['Play', 'Boss Rush', 'Upgrades', 'Settings', 'Credits']);
+  title.mount(root, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onAchievements() {}, onSettings() {}, onCredits() {} });
+  assert.deepEqual(titleButtons(root), ['Play', 'Boss Rush', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
 });
 
 test('title: each button calls its own callback', () => {
@@ -407,11 +483,12 @@ test('title: each button calls its own callback', () => {
     onPlay: () => hit.push('play'),
     onBossRush: () => hit.push('boss'),
     onUpgrades: () => hit.push('upgrades'),
+    onAchievements: () => hit.push('achievements'),
     onSettings: () => hit.push('settings'),
     onCredits: () => hit.push('credits'),
   });
   for (const b of buttons(root)) b.click();
-  assert.deepEqual(hit, ['play', 'boss', 'upgrades', 'settings', 'credits']);
+  assert.deepEqual(hit, ['play', 'boss', 'upgrades', 'achievements', 'settings', 'credits']);
 });
 
 test('title: best line is formatted and hidden when there is no record', () => {

@@ -147,9 +147,9 @@ function mountTitle(opts) {
   return buttonsOf(root);
 }
 
-test('title: buttons read Play, Boss Rush, Upgrades, Settings, Credits in that order', () => {
+test('title: buttons read Play, Boss Rush, Upgrades, Achievements, Settings, Credits in that order', () => {
   const labels = mountTitle().map((b) => b.textContent);
-  assert.deepEqual(labels, ['Play', 'Boss Rush', 'Upgrades', 'Settings', 'Credits']);
+  assert.deepEqual(labels, ['Play', 'Boss Rush', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
   title.unmount();
 });
 

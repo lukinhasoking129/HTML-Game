@@ -249,3 +249,32 @@ test('firstHurtAt is the time of the first hit that takes hp; invincible hits do
   damagePlayer(world, 5);
   assert.equal(world.stats.firstHurtAt, 42);
 });
+
+test('progress: eliteSlayer counts elite kills up to 50, never past it', () => {
+  const save = freshSave();
+  assert.deepEqual(ACHIEVEMENTS.eliteSlayer.progress(save), [0, 50]);
+  save.counters.eliteKills = 23;
+  assert.deepEqual(ACHIEVEMENTS.eliteSlayer.progress(save), [23, 50]);
+  save.counters.eliteKills = 80;
+  assert.deepEqual(ACHIEVEMENTS.eliteSlayer.progress(save), [50, 50]);
+});
+
+test('progress: allEvolutions counts the evolved weapons out of all of them', () => {
+  const save = freshSave();
+  const ids = Object.keys(WEAPONS);
+  assert.deepEqual(ACHIEVEMENTS.allEvolutions.progress(save), [0, ids.length]);
+  save.counters.evolvedWeapons = ids.slice(0, 2);
+  assert.deepEqual(ACHIEVEMENTS.allEvolutions.progress(save), [2, ids.length]);
+  save.counters.evolvedWeapons = [...ids, 'ghost'];
+  assert.deepEqual(ACHIEVEMENTS.allEvolutions.progress(save), [ids.length, ids.length]);
+});
+
+test('the table has twelve entries with a goal and Ichor; only the two run-count ones have progress', () => {
+  const entries = Object.entries(ACHIEVEMENTS);
+  assert.equal(entries.length, 12);
+  for (const [, a] of entries) {
+    assert.equal(typeof a.goal, 'string');
+    assert.equal(typeof a.ichor, 'number');
+  }
+  assert.deepEqual(entries.filter(([, a]) => a.progress).map(([id]) => id), ['eliteSlayer', 'allEvolutions']);
+});

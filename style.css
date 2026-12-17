@@ -897,6 +897,112 @@ body {
   min-width: 110px;
 }
 
+/* Achievements: earned rows are lit; locked rows are dimmed and say Locked in text. The list scrolls in its own box. */
+.ag-ach-list {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(560px, 100%);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px; /* room for the focus outline, which sits 6 px outside a row */
+}
+
+.ag-ach-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  background: var(--ag-panel);
+  border: 3px solid var(--ag-ink);
+  box-shadow: inset 0 0 0 1px var(--ag-trim);
+}
+
+.ag-ach-row:focus-visible {
+  outline: 3px solid var(--ag-bone);
+  outline-offset: 3px;
+}
+
+.ag-ach-done {
+  border-color: var(--ag-glow);
+}
+
+.ag-ach-locked {
+  opacity: 0.55;
+}
+
+.ag-ach-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ag-ach-name {
+  font-family: var(--ag-title);
+  font-size: 16px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ag-ach-goal,
+.ag-ach-unlocks {
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.ag-ach-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.ag-ach-state {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: pre-line;
+}
+
+.ag-ach-done .ag-ach-state {
+  color: var(--ag-glow);
+}
+
+/* Short windows (height 480 px or less): the list takes the height left over, so it shows about five rows. */
+@media (max-height: 480px) {
+  .ag-achievements {
+    gap: 6px;
+  }
+
+  .ag-achievements .ag-h2 {
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .ag-achievements .ag-tagline {
+    font-size: 14px;
+  }
+
+  .ag-achievements .ag-ach-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+/* Phones: the title fits the width in one line. */
+@media (max-width: 480px) {
+  .ag-achievements .ag-h2 {
+    font-size: 28px;
+    letter-spacing: 0.08em;
+  }
+}
+
 /* Game over: the new-record badge, the first-victory line and the damage table. */
 .ag-record {
   margin-left: 12px;
@@ -958,6 +1064,38 @@ body {
   color: var(--ag-glow);
 }
 
+/* Achievements unlocked at game over: the damage box's style, placed right above the buttons. */
+.ag-achieved {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 300px;
+  padding: 12px 24px;
+  background: var(--ag-panel);
+  border: 3px solid var(--ag-ink);
+  box-shadow: inset 0 0 0 1px var(--ag-trim);
+}
+
+.ag-achieved-title {
+  font-family: var(--ag-title);
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.ag-achieved-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  font-size: 16px;
+}
+
+.ag-achieved-unlocks {
+  color: var(--ag-glow);
+}
+
 /* How to play and Credits: short lines in the same panel style. */
 .ag-howto-line,
 .ag-credit {
@@ -982,7 +1120,8 @@ body {
     padding: 12px 14px;
   }
 
-  .ag-damage {
+  .ag-damage,
+  .ag-achieved {
     min-width: 0;
     width: min(360px, 100%);
   }
@@ -1045,9 +1184,9 @@ body {
     white-space: nowrap;
   }
 
+  /* Four small buttons do not fit one line at 375 px, so the row wraps (its base rule already wraps). */
   .ag-title-row {
     gap: 6px;
-    flex-wrap: nowrap;
   }
 
   .ag-title-row .ag-btn-small {
@@ -1063,6 +1202,16 @@ body {
 
 /* Phones held upright: the Upgrades list is long, so its rows take less height and the list scrolls less. */
 @media (orientation: portrait) and (max-width: 480px) {
+  /* Game over: the stats panel stays inside the screen. */
+  .ag-panel:has(> .ag-row) {
+    max-width: 100%;
+    padding: 16px 20px;
+  }
+
+  .ag-row {
+    gap: 16px;
+  }
+
   .ag-notice {
     font-size: 14px;
     padding: 3px 8px;
@@ -1174,6 +1323,7 @@ body {
 
   .ag-panel {
     gap: 8px;
+    max-width: 100%;
     padding: 12px 20px;
   }
 
@@ -1228,6 +1378,19 @@ body {
     padding: 10px 14px;
   }
 
+  .ag-achieved {
+    gap: 3px;
+    padding: 8px 14px;
+  }
+
+  .ag-achieved-title {
+    font-size: 15px;
+  }
+
+  .ag-achieved-row {
+    font-size: 13px;
+  }
+
   .ag-dmg-title {
     font-size: 15px;
   }
@@ -1243,16 +1406,16 @@ body {
     height: 20px;
   }
 
-  /* Game over: the stats panel and the damage table sit side by side; the title and the buttons take the full row. */
-  .ag-layer:has(> .ag-damage) {
+  /* Game over: the stats panel and the damage or achievements boxes sit side by side; the title and the buttons take the full row. */
+  .ag-layer:has(> .ag-damage, > .ag-achieved) {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-start;
   }
 
-  .ag-layer:has(> .ag-damage) > .ag-h1,
-  .ag-layer:has(> .ag-damage) > .ag-first-win,
-  .ag-layer:has(> .ag-damage) > .ag-stack {
+  .ag-layer:has(> .ag-damage, > .ag-achieved) > .ag-h1,
+  .ag-layer:has(> .ag-damage, > .ag-achieved) > .ag-first-win,
+  .ag-layer:has(> .ag-damage, > .ag-achieved) > .ag-stack {
     width: 100%;
   }
 
@@ -1279,6 +1442,21 @@ body {
   .ag-shop-list {
     max-height: 42vh;
     overflow-y: auto;
+  }
+}
+
+/* Wide screens with achievements unlocked: panel, damage and achievements boxes sit in one row, so Retry and Title stay in view. */
+@media (min-width: 1200px) {
+  .ag-layer:has(> .ag-achieved) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .ag-layer:has(> .ag-achieved) > .ag-h1,
+  .ag-layer:has(> .ag-achieved) > .ag-first-win,
+  .ag-layer:has(> .ag-achieved) > .ag-stack {
+    width: 100%;
   }
 }
 

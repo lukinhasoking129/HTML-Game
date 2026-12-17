@@ -1,5 +1,4 @@
 // Achievements earned by one finished run. No DOM and no storage: the caller banks the run and writes the save.
-import { WEAPONS } from '../data/weapons.js';
 import { PASSIVES } from '../data/passives.js';
 import { grantAchievement, isShopFull } from '../core/save.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
@@ -15,6 +14,10 @@ export function checkAchievements(save, run) {
   const normal = run.mode === 'normal';
   const bossRush = run.mode === 'bossrush';
   const maxed = Object.keys(PASSIVES).filter((id) => (run.passives[id] ?? 0) >= PASSIVES[id].maxLevel).length;
+  const reached = (id) => {
+    const [now, goal] = ACHIEVEMENTS[id].progress(save);
+    return now >= goal;
+  };
   const checks = {
     firstWin: run.won && normal,
     bossRushWin: run.won && bossRush,
@@ -24,8 +27,8 @@ export function checkAchievements(save, run) {
     hardWin: run.won && normal && run.hard,
     fourPassives: run.won && normal && maxed >= 4,
     endless20: run.mode === 'endless' && run.time >= 1200,
-    eliteSlayer: save.counters.eliteKills >= 50,
-    allEvolutions: Object.keys(WEAPONS).every((id) => save.counters.evolvedWeapons.includes(id)),
+    eliteSlayer: reached('eliteSlayer'),
+    allEvolutions: reached('allEvolutions'),
     bareWin: run.won && normal && run.shopEmpty,
     untouched: !bossRush && run.time >= 180 && (run.firstHurtAt === null || run.firstHurtAt >= 180),
   };

@@ -124,6 +124,51 @@ test('no stats.extra: only the three standard rows', () => {
   assert.equal(rows(root).length, 3);
 });
 
+function achievedBox(root) {
+  return find(root, (el) => classes(el).includes('ag-achieved'));
+}
+
+test('no new achievements: no unlocked box and no Bonus Ichor row', () => {
+  const root = new FakeEl('div');
+  mount(root, { stats: { ...STATS, ichorGained: 40 }, onRetry() {}, onTitle() {} });
+  assert.equal(achievedBox(root), null);
+  assert.deepEqual(rows(root).map((r) => r[0]), ['Time', 'Level', 'Kills', 'Ichor']);
+});
+
+test('new achievements: Bonus Ichor sums their rewards, right after Ichor', () => {
+  const root = new FakeEl('div');
+  mount(root, {
+    stats: { ...STATS, ichorGained: 40 },
+    achievements: ['firstWin', 'untouched'],
+    onRetry() {},
+    onTitle() {},
+  });
+  assert.deepEqual(rows(root).slice(3), [['Ichor', '+40'], ['Bonus Ichor', '+175']]);
+});
+
+test('unlocked box lists each name, with Unlocks only when there is one', () => {
+  const root = new FakeEl('div');
+  mount(root, {
+    stats: STATS,
+    achievements: ['firstWin', 'untouched'],
+    onRetry() {},
+    onTitle() {},
+  });
+  const lines = achievedBox(root).children.slice(1).map((line) => line.children.map((c) => c.textContent));
+  assert.deepEqual(lines, [
+    ['Matriarch Slain', 'Unlocks: Endless mode'],
+    ['Untouched'],
+  ]);
+});
+
+test('unlocked box comes right before the Retry and Title buttons', () => {
+  const root = new FakeEl('div');
+  mount(root, { stats: STATS, achievements: ['firstWin'], onRetry() {}, onTitle() {} });
+  const layer = find(root, (el) => classes(el).includes('ag-layer'));
+  const stack = find(root, (el) => classes(el).includes('ag-stack'));
+  assert.equal(layer.children[layer.children.indexOf(achievedBox(root)) + 1], stack);
+});
+
 test('Retry has focus and Title is there, in victory too', () => {
   const root = new FakeEl('div');
   mount(root, { stats: STATS, onRetry() {}, onTitle() {}, victory: true });

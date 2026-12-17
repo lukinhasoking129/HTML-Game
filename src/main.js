@@ -35,6 +35,7 @@ import * as pause from './ui/pause.js';
 import * as settingsScreen from './ui/settings.js';
 import * as gameover from './ui/gameover.js';
 import * as upgrades from './ui/upgrades.js';
+import * as achievements from './ui/achievements.js';
 import * as credits from './ui/credits.js';
 import * as howto from './ui/howto.js';
 import * as debug from './ui/debug.js';
@@ -196,6 +197,7 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
   gameover.unmount();
   settingsScreen.unmount();
   upgrades.unmount();
+  achievements.unmount();
   credits.unmount();
   howto.unmount();
   const wantHud = next === 'settings' ? settingsFrom === 'paused' : HUD_MODES.has(next);
@@ -214,6 +216,7 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
       onPlay: () => beginRun(),
       onBossRush: () => beginRun({ bossRush: true }),
       onUpgrades: () => show('upgrades'),
+      onAchievements: () => show('achievements'),
       onSettings: openSettings,
       onCredits: () => show('credits'),
       focusBossRush: bossRushFocus,
@@ -243,6 +246,7 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
     });
   }
   if (next === 'start') startScreen.mount(ui, { onStart: startFromStart, coarse: coarsePointer });
+  if (next === 'achievements') achievements.mount(ui, { save: readSave(), onBack: () => show('title') });
   if (next === 'credits') credits.mount(ui, { onBack: () => show('title') });
   if (next === 'howto') {
     howto.mount(ui, {
@@ -271,7 +275,7 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
       : [];
     // bankRun counts a run once, so a second visit to this screen adds nothing.
     const save = readSave();
-    const { ichorGained, newRecords } = bankRun(save, world);
+    const { ichorGained, newRecords, newAchievements } = bankRun(save, world);
     persist(save);
     gameover.mount(ui, {
       stats: {
@@ -284,6 +288,7 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
         weaponLevels: { ...world.inventory.weapons },
       },
       newRecords,
+      achievements: newAchievements,
       onRetry: () => startRun({ bossRush: runBossRush }),
       onTitle: toTitle,
       victory: world.state === 'won',
@@ -479,7 +484,7 @@ startLoop({
       }
       if (bPress) {
         if (mode === 'paused') show('run');
-        else if (mode === 'settings' || mode === 'upgrades' || mode === 'credits') pressEscape();
+        else if (mode === 'settings' || mode === 'upgrades' || mode === 'achievements' || mode === 'credits') pressEscape();
       }
     }
     if (keyboard.consume('KeyM')) {

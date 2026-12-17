@@ -20,4 +20,6 @@ export const BOSS = {
     // She sinks (buried: no hits, no contact), then the disc lands on the hero's spot; range and every are the trigger.
     burrow: { range: 600, every: 6, sink: 0.5, warn: 1.1, r: 100, damage: 25 },
   },
+  // Endless: she returns every `every` seconds; each round adds to her hp and to her hits (round n: 1 + rate * (n - 1)).
+  endless: { every: 300, delay: 5, hpPerRound: 0.6, damagePerRound: 0.15 },
 };

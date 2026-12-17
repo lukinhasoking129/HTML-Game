@@ -3,6 +3,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { CONTACT_COOLDOWN } from '../data/balance.js';
 import { BOSS } from '../data/boss.js';
 import { damagePlayer } from './player.js';
+import { nextEndlessBossAt, bossDamageScale } from './endless.js';
 import { dropXp } from './pickups.js';
 import { rollDrops, spawnItem } from './items.js';
 import { HURT_TIME } from '../render/puppetpose.js';
@@ -46,11 +47,18 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
 const BOSS_FX = new Set(['sweepWarn', 'sweep', 'slamWarn', 'slamRing']);
 
 // The Matriarch dies: no drops, her attack effects stop, and everything left dies with her without gems or kills.
+// Endless: she is not a victory; the next due time is set and the run goes on.
 function killBoss(world, boss) {
   world.events.push({ type: 'bossDeath', x: boss.x, y: boss.y });
   world.boss = null;
-  world.bossDiedAt = world.time; // the Boss Rush fight timer ends here
-  world.victoryT = BOSS.victoryDelay;
+  if (world.mode === 'endless') {
+    world.bossKills++;
+    world.bossSpawned = false;
+    world.nextBossAt = nextEndlessBossAt(world, world.time);
+  } else {
+    world.bossDiedAt = world.time; // the Boss Rush fight timer ends here
+    world.victoryT = BOSS.victoryDelay;
+  }
   for (let i = world.effects.length - 1; i >= 0; i--) if (BOSS_FX.has(world.effects[i].type)) world.effects.splice(i, 1);
   for (const e of world.enemies.items.slice()) {
     e.hp = 0; // a weapon still holding this enemy gets 0 back from applyDamage
@@ -65,7 +73,7 @@ export function updateContact(world, dt) {
     e.contactCd = Math.max(0, e.contactCd - dt);
     if (e.contactCd > 0 || e.buried) continue;
     if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius) {
-      damagePlayer(world, e.damage);
+      damagePlayer(world, e.boss ? e.damage * bossDamageScale(world) : e.damage);
       e.contactCd = CONTACT_COOLDOWN;
     }
   }

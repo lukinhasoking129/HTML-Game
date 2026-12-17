@@ -30,7 +30,10 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     nextEliteAt: ELITE.every, // seconds; the director puts an elite here, then every ELITE.every
     waveIndex: 0, // next SPECIAL_WAVES entry
     boss: null, // the Matriarch while alive
-    bossSpawned: false, // she is placed once, at BOSS.at (retried while the pool is full)
+    bossSpawned: false, // she is placed once she is due (retried while the pool is full)
+    nextBossAt: BOSS.at, // seconds when she is due next; the endless mode moves it (src/game/endless.js)
+    bossKills: 0, // endless: deaths so far
+    ichorAt8: null, // endless: the Ichor when the clock reached 8:00
     victoryT: 0, // seconds left before state becomes won after her death
     player: createPlayer(heroStats),
     enemies: createPool(() => ({}), MAX_ALIVE),
@@ -67,7 +70,7 @@ export function stepWorld(world, dt, move, { ignoreLevelUp = false } = {}) {
     updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));
     updateDirector(world, (t, x, y, opts) => spawnEnemy(world, t, x, y, opts));
   }
-  if (!world.bossSpawned && world.time >= BOSS.at) spawnBoss(world);
+  if (!world.bossSpawned && world.time >= world.nextBossAt) spawnBoss(world);
   world.grid.clear();
   for (const e of world.enemies.items) if (!e.buried) world.grid.insert(e); // buried foes are not in the grid, so grid hits skip them
   updateEnemies(world, dt);
@@ -90,4 +93,5 @@ export function stepWorld(world, dt, move, { ignoreLevelUp = false } = {}) {
     }
   }
   world.time += dt;
+  if (world.mode === 'endless' && world.ichorAt8 === null && world.time >= BOSS.at) world.ichorAt8 = world.ichor;
 }

@@ -5,6 +5,7 @@ import { CONTACT_COOLDOWN } from '../data/balance.js';
 import { SPAWN_MARGIN } from '../data/waves.js';
 import { spawnEnemy } from './enemies.js';
 import { damagePlayer } from './player.js';
+import { bossHp, bossDamageScale } from './endless.js';
 
 const A = BOSS.attacks;
 
@@ -14,8 +15,8 @@ export function spawnBoss(world) {
   const rect = visibleRect({ x: p.x, y: p.y }, world.view.w, world.view.h, world.view.zoom);
   const e = spawnEnemy(world, 'matriarch', p.x, rect.y0 - SPAWN_MARGIN - BOSS.height / 2); // whole sprite above the view
   if (e === null) return null;
-  e.hp = BOSS.hp; // no hpScale: her hp is fixed
-  e.maxHp = BOSS.hp;
+  e.hp = bossHp(world); // no hpScale: her hp is fixed (endless rounds add to it)
+  e.maxHp = e.hp;
   e.boss = true;
   e.buried = false; // pooled objects are reused
   // ai: phase; n = attacks started (picks the cycle slot); stage with its time left t and length dur;
@@ -120,7 +121,7 @@ function nextStage(world, b, ai) {
     }
     case 'slamWarn':
       // The blow lands when the warning ends: only a hero still inside the warned disc takes it.
-      if (Math.hypot(p.x - ai.x, p.y - ai.y) < A.slam.r + p.radius) damagePlayer(world, A.slam.damage);
+      if (Math.hypot(p.x - ai.x, p.y - ai.y) < A.slam.r + p.radius) damagePlayer(world, A.slam.damage * bossDamageScale(world));
       world.effects.push({ type: 'slamRing', x: ai.x, y: ai.y, rMax: A.slam.rMax, width: A.slam.width, t: 0, life: start('slamRing', A.slam.time) });
       break;
     case 'slamRing':
@@ -135,7 +136,7 @@ function nextStage(world, b, ai) {
       break;
     case 'burrowWarn':
       // Same rule as the slam: only a hero still inside the disc takes the blow, and only when it ends.
-      if (Math.hypot(p.x - ai.x, p.y - ai.y) < A.burrow.r + p.radius) damagePlayer(world, A.burrow.damage);
+      if (Math.hypot(p.x - ai.x, p.y - ai.y) < A.burrow.r + p.radius) damagePlayer(world, A.burrow.damage * bossDamageScale(world));
       b.x = ai.x;
       b.y = ai.y;
       b.buried = false;
@@ -156,7 +157,7 @@ function hitCheck(world, ai) {
   const tipY = ai.y + A.sweep.len * Math.sin(ang);
   if (distToSegment(p.x, p.y, ai.x, ai.y, tipX, tipY) > A.sweep.reach + p.radius) return;
   ai.hit = true;
-  damagePlayer(world, A.sweep.damage);
+  damagePlayer(world, A.sweep.damage * bossDamageScale(world));
 }
 
 function distToSegment(px, py, ax, ay, bx, by) {

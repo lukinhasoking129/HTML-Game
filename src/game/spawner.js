@@ -1,6 +1,5 @@
 import { visibleRect } from '../core/camera.js';
 import { ELITE } from '../data/enemies.js';
-import { BOSS } from '../data/boss.js';
 import { MAX_ALIVE, SPAWN_MARGIN, SPAWNABLE, SPECIAL_WAVES, spawnRate, pickEnemyType } from '../data/waves.js';
 
 const RING_PAD = 16; // ring enemies sit this far beyond the view's half-diagonal
@@ -24,7 +23,7 @@ export function spawnPoint(rect, rng, margin = SPAWN_MARGIN) {
 
 // Accumulates spawn credit and spawns one enemy per whole unit. `spawn` is injected by stepWorld.
 export function updateSpawner(world, dt, spawn) {
-  if (world.enemies.count >= MAX_ALIVE || world.time >= BOSS.at) return; // the Matriarch takes over at 8:00
+  if (world.enemies.count >= MAX_ALIVE || world.time >= world.nextBossAt) return; // the Matriarch takes over when she is due
   world.spawnAcc += spawnRate(world.time / 60) * dt;
   const rect = visibleRect({ x: world.player.x, y: world.player.y }, world.view.w, world.view.h, world.view.zoom);
   while (world.spawnAcc >= 1) {
@@ -38,7 +37,7 @@ export function updateSpawner(world, dt, spawn) {
 
 // Elites and the scripted waves. `spawn(type, x, y, opts)` is injected by stepWorld and returns the enemy or null.
 export function updateDirector(world, spawn) {
-  if (world.time >= world.nextEliteAt && world.time < BOSS.at) {
+  if (world.time >= world.nextEliteAt && world.time < world.nextBossAt) {
     const rect = visibleRect({ x: world.player.x, y: world.player.y }, world.view.w, world.view.h, world.view.zoom);
     const type = pickEnemyType(world.time / 60, world.rng, SPAWNABLE);
     const { x, y } = spawnPoint(rect, world.rng);

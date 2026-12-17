@@ -9,7 +9,7 @@ export function bankRun(save, world, { quit = false } = {}) {
   world.banked = true;
   const bossRush = world.mode === 'bossrush';
   const won = world.bossDiedAt != null;
-  const ichorGained = bossRush ? Math.floor(world.ichor / 2) : world.ichor;
+  const ichorGained = bossRush ? Math.floor(world.ichor / 2) : bankedIchor(world);
   save.ichor += ichorGained;
   const { counters } = save;
   counters.eliteKills += world.stats.eliteKills;
@@ -29,9 +29,27 @@ export function bankRun(save, world, { quit = false } = {}) {
   return { ichorGained, newRecords, newAchievements };
 }
 
+// Endless: the Ichor from after 8:00 counts half. Never reached 8:00: all of it.
+function bankedIchor(world) {
+  if (world.mode !== 'endless' || world.ichorAt8 === null) return world.ichor;
+  return world.ichorAt8 + Math.floor((world.ichor - world.ichorAt8) / 2);
+}
+
 // Updates the records of the run's mode (only up) and returns the keys that became new records.
 function bankRecords(save, world, won) {
   const newRecords = [];
+  if (world.mode === 'endless') {
+    const best = save.records.endless;
+    if (world.time > best.bestTime) {
+      best.bestTime = world.time;
+      newRecords.push('bestTime');
+    }
+    if (world.bossKills > best.bestBosses) {
+      best.bestBosses = world.bossKills;
+      newRecords.push('bestBosses');
+    }
+    return newRecords;
+  }
   if (world.mode === 'bossrush') {
     const best = save.records.bossRush;
     const fight = world.bossDiedAt - world.bossBornAt;

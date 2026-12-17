@@ -62,6 +62,9 @@ class FakeEl {
   addEventListener(type, fn) {
     (this.listeners[type] ??= []).push(fn);
   }
+  click() {
+    for (const fn of this.listeners.click ?? []) fn({});
+  }
   removeEventListener() {}
   matches() {
     return false;
@@ -129,6 +132,48 @@ test('a card without a hint shows no hint line', () => {
   const card = { kind: 'passiveUp', id: 'sharpBone', from: 1, to: 2, name: 'Sharp Bone', text: 'x' };
   cards.mount(root, { cards: [card], onPick() {} });
   assert.equal(find(root, (el) => el.hasClass('ag-card-hint')), null);
+});
+
+test('a big boon card has the gold frame and a Chest tag; a small boon has neither', () => {
+  const root = new FakeEl('div');
+  const big = { kind: 'boon', id: 'bigHp', name: 'Dark Heart', text: 'x', icon: 'assets/icons/hunger.svg', big: true };
+  const small = { kind: 'boon', id: 'smallHp', name: 'Thick Blood', text: 'x', icon: 'assets/icons/thickHide.svg', big: false };
+  cards.mount(root, { cards: [big, small], onPick() {} });
+  const [bigBtn, smallBtn] = root.children[0].children[1].children;
+  assert.ok(bigBtn.hasClass('ag-card--evolution'));
+  assert.equal(find(bigBtn, (el) => el.hasClass('ag-tag')).textContent, 'Chest');
+  assert.ok(!smallBtn.hasClass('ag-card--evolution'));
+  assert.equal(find(smallBtn, (el) => el.hasClass('ag-tag')), null);
+});
+
+test('the heading defaults to Level Up and can be changed', () => {
+  const heading = (opts) => {
+    const root = new FakeEl('div');
+    cards.mount(root, { cards: [], onPick() {}, ...opts });
+    return find(root, (el) => el.tagName === 'h2').textContent;
+  };
+  assert.equal(heading({}), 'Level Up');
+  assert.equal(heading({ heading: "Matriarch's Chest" }), "Matriarch's Chest");
+});
+
+test('keys 4 (top row and keypad) pick the fourth card', async () => {
+  const realAdd = window.addEventListener;
+  let onKey = null;
+  window.addEventListener = (type, fn) => { if (type === 'keydown') onKey = fn; };
+  try {
+    const picked = [];
+    const root = new FakeEl('div');
+    const four = ['smallDamage', 'smallHp', 'smallSpeed'].map((id) => ({ kind: 'boon', id, name: id, text: 'x', icon: 'a.svg', big: false }));
+    four.push({ kind: 'heal', name: 'Heal', text: 'x' });
+    cards.mount(root, { cards: four, onPick: (c) => picked.push(c) });
+    await new Promise((r) => setTimeout(r, 210)); // the input settles 200 ms after the cards appear
+    onKey({ code: 'Digit4', repeat: false, preventDefault() {} });
+    onKey({ code: 'Numpad4', repeat: false, preventDefault() {} });
+    assert.deepEqual(picked.map((c) => c.kind), ['heal', 'heal']);
+  } finally {
+    window.addEventListener = realAdd;
+    cards.unmount();
+  }
 });
 
 // ---- HUD slots ----

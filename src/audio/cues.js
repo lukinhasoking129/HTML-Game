@@ -43,6 +43,13 @@ const RATE_OF = new Map([
   ['bossDeath', 0.5],
 ]);
 
+// The Matriarch's chest is a bigger pickup, so it gets the chest sound rather than the pickup one.
+function idOf(ev) {
+  if (ev.type === 'bossAttack') return ATTACK_ID.get(ev.attack);
+  if (ev.type === 'item' && ev.kind === 'bigChest') return 'chest';
+  return ID_OF.get(ev.type);
+}
+
 export function createCues() {
   return { recent: {}, step: 0, lastGemAt: null, heartNext: null };
 }
@@ -67,7 +74,7 @@ function gemRate(c, now) {
 export function cuesFor(c, events, now, rand = Math.random) {
   const out = [];
   for (const ev of events) {
-    const id = ev.type === 'bossAttack' ? ATTACK_ID.get(ev.attack) : ID_OF.get(ev.type);
+    const id = idOf(ev);
     if (!id) continue;
     if (ev.type === 'gem') {
       const rate = gemRate(c, now);

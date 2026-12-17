@@ -34,6 +34,9 @@ function collect(world, it) {
     const card = rollCards(world, 1)[0];
     grantCard(world, card);
     world.events.push({ type: 'chest', card });
+  } else if (it.kind === 'bigChest') {
+    world.pendingBossChests++;
+    if (world.state === 'playing') world.state = 'levelup'; // never overrides 'dead' or 'won'
   }
   world.events.push({ type: 'item', kind: it.kind });
 }

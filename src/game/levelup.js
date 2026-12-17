@@ -1,10 +1,17 @@
 // XP, level-ups and the cards offered on each level-up. Pure logic: no DOM, no canvas.
 import { HERO, xpToNext } from '../data/balance.js';
 import { WEAPONS, WEAPON_ORDER, MAX_LEVEL, EVOLVED_LEVEL } from '../data/weapons.js';
-import { PASSIVES, computeStats } from '../data/passives.js';
+import { PASSIVES, BOONS, computeStats } from '../data/passives.js';
 
 const HEAL_AMOUNT = 30;
 const ICHOR_AMOUNT = 15;
+const SMALL_BOONS = ['smallDamage', 'smallHp', 'smallSpeed'];
+const BIG_BOONS = ['bigDamage', 'bigHp', 'bigArea'];
+
+function boonCard(id) {
+  const b = BOONS[id];
+  return { kind: 'boon', id, name: b.name, text: b.text, icon: b.icon, big: b.big };
+}
 
 // Adds XP, runs the level loop and returns how many levels were gained.
 export function addXp(world, amount) {
@@ -152,6 +159,15 @@ export function rollCards(world, count = 3) {
   return picked;
 }
 
+// The cards for the next card screen. A pending Matriarch chest comes first, with its three big boons.
+// Endless: a fully upgraded run gets the three small boons in place of the ichor card.
+export function levelCards(world) {
+  if (world.pendingBossChests > 0) return BIG_BOONS.map(boonCard);
+  const cards = rollCards(world, 3);
+  if (world.mode !== 'endless' || !cards.every((c) => c.kind === 'heal' || c.kind === 'ichor')) return cards;
+  return [...SMALL_BOONS.map(boonCard), cards.find((c) => c.kind === 'heal')];
+}
+
 // Applies a card's effect and recomputes the hero stats. Does not touch the level-up queue.
 export function grantCard(world, card) {
   const inv = world.inventory;
@@ -164,14 +180,19 @@ export function grantCard(world, card) {
     if (card.kind === 'evolution') world.stats.evolved.push(card.id);
   } else if (card.kind === 'newPassive' || card.kind === 'passiveUp') {
     inv.passives[card.id] = card.to;
+  } else if (card.kind === 'boon') {
+    world.boons[card.id] = (world.boons[card.id] ?? 0) + 1;
   }
-  world.heroStats = computeStats(HERO, inv.passives, world.shop);
+  world.heroStats = computeStats(HERO, inv.passives, world.shop, world.boons);
+  if (card.kind === 'boon' && card.id === 'bigHp') world.player.hp = world.heroStats.maxHp;
+  if (card.kind === 'boon' && card.id === 'smallHp') world.player.hp = Math.min(world.heroStats.maxHp, world.player.hp + BOONS.smallHp.per.maxHp);
 }
 
-// Applies a chosen card and closes one pending level-up.
+// Applies a chosen card and closes one pending level-up, or one pending Matriarch chest for a big boon.
 export function applyCard(world, card) {
-  if (world.pendingLevelUps <= 0) return; // a stray pick must not push the queue below zero
+  const queue = card.big ? 'pendingBossChests' : 'pendingLevelUps';
+  if (world[queue] <= 0) return; // a stray pick must not push the queue below zero
   grantCard(world, card);
-  world.pendingLevelUps -= 1;
-  if (world.pendingLevelUps === 0) world.state = 'playing';
+  world[queue] -= 1;
+  if (world.pendingLevelUps === 0 && world.pendingBossChests === 0) world.state = 'playing';
 }

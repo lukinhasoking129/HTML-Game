@@ -34,7 +34,9 @@ export function hudSlots(inventory) {
 }
 
 // Heal and ichor cards have no icon of their own; they use the pickup art. An evolution card uses the evolved icon.
+// A boon card carries its own icon path (from data/passives.js).
 export function cardIconSrc(card) {
+  if (card.kind === 'boon') return card.icon;
   if (card.kind === 'heal') return 'assets/item-heal.svg';
   if (card.kind === 'ichor') return 'assets/item-ichor.svg';
   if (card.kind === 'evolution') return weaponIconSrc(card.id, card.to);

@@ -13,7 +13,7 @@ import { bankRun } from './game/results.js';
 import { buyAndCheck, refundAll } from './game/shop.js';
 import { achievementNotice } from './game/achievements.js';
 import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
-import { applyCard, rollCards } from './game/levelup.js';
+import { applyCard, levelCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { loadRig, createPuppetCache } from './render/puppet.js';
 import { drawFrame } from './render/draw.js';
@@ -267,7 +267,13 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   if (next === 'settings') {
     settingsScreen.mount(ui, { settings, onChange: applySettings, onBack: () => show(settingsFrom) });
   }
-  if (next === 'levelup') cards.mount(ui, { cards: rollCards(world, 3), onPick: pick });
+  if (next === 'levelup') {
+    cards.mount(ui, {
+      cards: levelCards(world),
+      onPick: pick,
+      heading: world.pendingBossChests > 0 ? "Matriarch's Chest" : 'Level Up',
+    });
+  }
   if (next === 'paused') {
     pause.mount(ui, { onResume: () => show('run'), onSettings: openSettings, onQuit: quitRun });
   }
@@ -398,10 +404,10 @@ function applySettings(next) {
   if (settings.showFps && perf.fps > 0) fpsEl.textContent = `${perf.fps} FPS`; // show now, not after the next 1 s sample
 }
 
-// Applies the card, then shows another roll if more level-ups are pending.
+// Applies the card, then shows another card screen while the world is still in 'levelup' (a level-up or a chest is pending).
 function pick(card) {
   applyCard(world, card);
-  show(world.pendingLevelUps > 0 ? 'levelup' : 'run');
+  show(world.state === 'levelup' ? 'levelup' : 'run');
 }
 
 function pauseIfRunning() {

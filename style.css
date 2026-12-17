@@ -383,6 +383,15 @@ body {
 
 .ag-cards > .ag-card:nth-child(2) { animation-delay: 60ms; }
 .ag-cards > .ag-card:nth-child(3) { animation-delay: 120ms; }
+.ag-cards > .ag-card:nth-child(4) { animation-delay: 180ms; }
+
+/* Four cards (endless boons): wrap onto two rows when the width cannot hold four in a row. Phones stack them in one column instead. */
+@media (min-width: 701px) {
+  .ag-cards:has(> .ag-card:nth-child(4)) {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
 
 .ag-reduced-motion .ag-cards > .ag-card {
   animation: none;
@@ -1424,6 +1433,18 @@ body {
   .ag-card-hint {
     font-size: 11px;
     line-height: 1.2;
+  }
+
+  /* Four cards on a landscape phone (812 x 375): share one row, each card narrower than 200 px. */
+  @media (min-width: 701px) {
+    .ag-cards:has(> .ag-card:nth-child(4)) {
+      width: 100%;
+    }
+
+    .ag-cards:has(> .ag-card:nth-child(4)) .ag-card {
+      flex: 1 1 0;
+      width: auto;
+    }
   }
 
   .ag-damage {

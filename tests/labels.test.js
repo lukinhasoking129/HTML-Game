@@ -56,3 +56,7 @@ test('cardIconSrc uses the item icons for heal and ichor, and the id icon for th
   assert.equal(cardIconSrc({ kind: 'weaponUp', id: 'boneOrbit' }), 'assets/icons/boneOrbit.svg');
   assert.equal(cardIconSrc({ kind: 'newPassive', id: 'hunger' }), 'assets/icons/hunger.svg');
 });
+
+test('cardIconSrc of a boon card uses the icon the boon carries', () => {
+  assert.equal(cardIconSrc({ kind: 'boon', id: 'smallHp', icon: 'assets/icons/thickHide.svg' }), 'assets/icons/thickHide.svg');
+});

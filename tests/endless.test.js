@@ -157,6 +157,7 @@ function hits(world) {
     p.hp = world.heroStats.maxHp;
     p.invulnT = 0;
     world.events.length = 0;
+    resume(world); // a big chest dropped under the hero opens the card screen, which blocks damage
   };
   const amount = () => world.events.find((e) => e.type === 'playerHurt').amount;
   const out = {};

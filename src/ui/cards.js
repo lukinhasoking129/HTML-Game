@@ -1,28 +1,32 @@
-// Level-up screen: one card per option from rollCards. Keys 1-3, Left/Right to move focus, Enter or click to pick.
+// Card screen (level-up or Matriarch's chest): one card per option from levelCards. Keys 1-4, Left/Right to move focus, Enter or click to pick.
 import { make, button } from './dom.js';
 import { cardIconSrc } from './labels.js';
 
-const DIGIT_INDEX = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 };
+const DIGIT_INDEX = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 };
 const SETTLE_MS = 200; // ignore input this long after the cards appear, so a fast double-click cannot pick the next roll
 
 let layer = null;
 let onKey = null;
 let shownAt = 0;
 
-// The corner tag: NEW for new items, "LV from → to" for upgrades, nothing for heal and ichor.
+// The corner tag: NEW for new items, "LV from → to" for upgrades, Evolution, Chest for a big boon, nothing for heal, ichor and small boons.
 function tagFor(card) {
   if (card.kind === 'newWeapon' || card.kind === 'newPassive') return 'NEW';
   if (card.kind === 'weaponUp' || card.kind === 'passiveUp') return `LV ${card.from} → ${card.to}`;
   if (card.kind === 'evolution') return 'Evolution';
+  if (card.big) return 'Chest';
   return null;
 }
 
-export function mount(root, { cards, onPick }) {
+// Gold frame for the evolution and the big boons (the Matriarch's chest). The class name is kept from the evolution card.
+const isGold = (card) => card.kind === 'evolution' || card.big === true;
+
+export function mount(root, { cards, onPick, heading = 'Level Up' }) {
   unmount();
   shownAt = performance.now();
   const settled = () => performance.now() - shownAt >= SETTLE_MS;
   const buttons = cards.map((card, i) => {
-    const cls = card.kind === 'evolution' ? 'ag-btn ag-card ag-card--evolution' : 'ag-btn ag-card';
+    const cls = isGold(card) ? 'ag-btn ag-card ag-card--evolution' : 'ag-btn ag-card';
     const b = button(cls, undefined, () => { if (settled()) onPick(card); });
     b.append(make('span', 'ag-card-key', String(i + 1)));
     const tag = tagFor(card);
@@ -55,7 +59,7 @@ export function mount(root, { cards, onPick }) {
   window.addEventListener('keydown', onKey);
 
   layer = make('div', 'ag-layer');
-  layer.append(make('h2', 'ag-h2', 'Level Up'), make('div', 'ag-cards'));
+  layer.append(make('h2', 'ag-h2', heading), make('div', 'ag-cards'));
   layer.lastChild.append(...buttons);
   root.append(layer);
   buttons[0]?.focus();

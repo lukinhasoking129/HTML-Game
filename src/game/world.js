@@ -53,6 +53,8 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     heroStats,
     ichor: 0,
     pendingLevelUps: 0,
+    boons: {}, // endless: boon id → count, stacked into heroStats
+    pendingBossChests: 0, // endless: Matriarch chests collected and not yet opened
     level: 1,
     xp: 0,
     state: 'playing',

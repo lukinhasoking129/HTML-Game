@@ -12,12 +12,24 @@ export const PASSIVES = {
   hunger: { id: 'hunger', name: 'Hunger', blurb: 'Regenerate 0.3 HP per second.', maxLevel: 5, per: { regen: 0.3 } },
 };
 
-// Full hero stats from the base HERO, the owned passive levels and the shop levels (shop: id → level).
-export function computeStats(hero, passives, shop = {}) {
+// Endless rewards: they stack without limit. big ones come from the Matriarch's chest, small ones from level-ups.
+export const BOONS = {
+  smallDamage: { id: 'smallDamage', name: 'Whetted Bone', text: '+3% damage.', icon: 'assets/icons/sharpBone.svg', big: false, per: { damageMul: 0.03 } },
+  smallHp: { id: 'smallHp', name: 'Thick Blood', text: '+5 max HP.', icon: 'assets/icons/thickHide.svg', big: false, per: { maxHp: 5 } },
+  smallSpeed: { id: 'smallSpeed', name: 'Restless Limbs', text: 'Move 2% faster.', icon: 'assets/icons/quickTendrils.svg', big: false, per: { speed: 0.02 } },
+  bigDamage: { id: 'bigDamage', name: 'Abyssal Wrath', text: '+15% damage.', icon: 'assets/icons/sharpBone.svg', big: true, per: { damageMul: 0.15 } },
+  bigHp: { id: 'bigHp', name: 'Dark Heart', text: '+30 max HP and full heal.', icon: 'assets/icons/hunger.svg', big: true, per: { maxHp: 30 } },
+  bigArea: { id: 'bigArea', name: 'Wide Gaze', text: 'Weapons hit 10% wider.', icon: 'assets/icons/manyEyes.svg', big: true, per: { areaMul: 0.1 } },
+};
+
+// Full hero stats from the base HERO, the owned passive levels, the shop levels (shop: id → level)
+// and the endless boons (boons: id → count).
+export function computeStats(hero, passives, shop = {}, boons = {}) {
   const total = (key) => {
     let sum = 0;
     for (const id in passives) sum += (PASSIVES[id].per[key] ?? 0) * passives[id];
     for (const id of SHOP_ORDER) sum += (SHOP[id].per[key] ?? 0) * (shop[id] ?? 0);
+    for (const id in boons) sum += (BOONS[id].per[key] ?? 0) * boons[id];
     return sum;
   };
   return {

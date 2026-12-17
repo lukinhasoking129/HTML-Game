@@ -46,8 +46,9 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
 
 const BOSS_FX = new Set(['sweepWarn', 'sweep', 'slamWarn', 'slamRing']);
 
-// The Matriarch dies: no drops, her attack effects stop, and everything left dies with her without gems or kills.
-// Endless: she is not a victory; the next due time is set and the run goes on.
+// The Matriarch dies: her attack effects stop, and everything left dies with her without gems or kills.
+// Endless: she is not a victory; she drops a big chest that is never lost (a full pool gives up its oldest item),
+// the next due time is set and the run goes on. Normal and Boss Rush drop nothing.
 function killBoss(world, boss) {
   world.events.push({ type: 'bossDeath', x: boss.x, y: boss.y });
   world.boss = null;
@@ -55,6 +56,10 @@ function killBoss(world, boss) {
     world.bossKills++;
     world.bossSpawned = false;
     world.nextBossAt = nextEndlessBossAt(world, world.time);
+    if (!spawnItem(world, 'bigChest', boss.x, boss.y)) {
+      world.items.release(world.items.items.find((i) => i.kind !== 'bigChest'));
+      spawnItem(world, 'bigChest', boss.x, boss.y);
+    }
   } else {
     world.bossDiedAt = world.time; // the Boss Rush fight timer ends here
     world.victoryT = BOSS.victoryDelay;

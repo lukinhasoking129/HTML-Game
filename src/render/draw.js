@@ -646,7 +646,8 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   }
   for (const it of world.items.items) {
     const name = ITEMS[it.kind].sprite;
-    const c = cache.get(name, cache.worldSize(name).h, zoom);
+    const scale = it.kind === 'bigChest' ? 2 : 1; // the Matriarch's chest is twice the chest pickup
+    const c = cache.get(name, cache.worldSize(name).h * scale, zoom);
     const x = toX(it.x);
     const y = toY(it.y);
     if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;

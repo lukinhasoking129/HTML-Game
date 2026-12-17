@@ -80,6 +80,7 @@ let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
 let slowStarted = false; // level-up slow motion already started for the current level-up
 let victorySlow = false; // the Matriarch's slow motion already started for this run
 let runMode = 'normal'; // 'normal', 'bossrush' or 'endless'; Retry keeps the mode
+let hardOn = false; // the title's Hard switch: session only, not saved; applies to normal runs
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
 const coarsePointer = matchMedia('(pointer: coarse)').matches; // touch screen: the opening prompt says "Tap"
 // Options are read each frame, so the settings screen can change them live.
@@ -227,6 +228,10 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
       bossRushBest: save.records.bossRush.bestFight,
       endlessUnlocked: Boolean(save.achievements.firstWin),
       endlessBest: endless.bestTime > 0 ? { time: endless.bestTime, bosses: endless.bestBosses } : null,
+      hardUnlocked: Boolean(save.achievements.bossRushWin),
+      hard: hardOn,
+      onHardToggle: (next) => { hardOn = next; },
+      hardBest: save.records.hard.bestTime > 0 ? { time: save.records.hard.bestTime, kills: save.records.hard.bestKills } : null,
       ichor: save.ichor,
     });
   }
@@ -285,7 +290,9 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
       ? [['Mode', 'Boss Rush'], ['Fight', formatTime(fightEnd - fightStart)]]
       : runMode === 'endless'
         ? [['Mode', 'Endless'], ['Matriarchs', String(world.bossKills)]]
-        : [];
+        : world.hard
+          ? [['Mode', 'Hard']]
+          : [];
     // bankRun counts a run once, so a second visit to this screen adds nothing.
     const save = readSave();
     const { ichorGained, newRecords, newAchievements } = bankRun(save, world);
@@ -343,6 +350,7 @@ function startRun({ mode = 'normal' } = {}) {
     seed: fixedSeed ?? ((Date.now() % 2147483647) || 1),
     view: world.view,
     shop: readSave().shop,
+    hard: mode === 'normal' && hardOn,
   });
   if (mode === 'bossrush') setupBossRush(world);
   if (mode === 'endless') setupEndless(world);

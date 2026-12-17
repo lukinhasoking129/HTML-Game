@@ -1,10 +1,13 @@
 // CLI: node tools/simulate.mjs --bot circle --seeds 1,2,3 [--mortal] [--shop none|max]
 //      node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5 [--mortal] [--shop none|max]
 //      node tools/simulate.mjs --endless --bot dodger --seeds 1,2 [--minutes 20] [--mortal] [--shop none|max]
+//      node tools/simulate.mjs --full [--hard] --bot survivor --seeds 1,2,3 [--mortal] [--shop none|max]
 // --shop max buys every shop item to its SHOP_MAX level; none (default) plays without the shop.
 // --endless prints one row per seed (rows appear as each seed finishes); --minutes sets its length (default 20).
+// --full plays a normal run from 0:00 to the Matriarch's death (or the hero's death, or 15 minutes); one row per seed
+// as each finishes, then "won X of Y seeds". --hard plays it on Hard (only with --full).
 // Prints one table per seed. Headless only; no files are written.
-import { runSim, runBossRush, runEndless, BOTS } from './sim.js';
+import { runSim, runBossRush, runEndless, runFull, BOTS } from './sim.js';
 import { SHOP_MAX } from '../src/core/save.js';
 
 const args = process.argv.slice(2);
@@ -17,6 +20,8 @@ const rawSeeds = (opt('--seeds') ?? '1').split(',');
 const mortal = args.includes('--mortal');
 const bossrush = args.includes('--bossrush');
 const endless = args.includes('--endless');
+const full = args.includes('--full');
+const hard = args.includes('--hard');
 const shopMode = opt('--shop') ?? 'none';
 const minutesArg = Number(opt('--minutes') ?? '20');
 
@@ -50,6 +55,22 @@ const clock = (s) => {
   const t = Math.floor(s);
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
+
+function printFull() {
+  const mode = mortal ? 'mortal' : 'invincible';
+  const pct = (r) => `${Math.round(r * 100)}%`;
+  let won = 0;
+  console.log(`\n### Full run | ${hard ? 'hard' : 'normal'} | bot ${bot} | ${mode}${shopTag}\n`);
+  console.log(`| Seed | Result | Time | Fight | HP left | Lowest HP | Level | Kills |`);
+  console.log(`|---|---|---|---|---|---|---|---|`);
+  for (const seed of seeds) {
+    const r = runFull({ seed, bot, hard, mortal, dt: 1 / 60, shop });
+    if (r.result === 'won') won++;
+    const fight = r.fight === null ? '-' : fmtSec(r.fight);
+    console.log(`| ${seed} | ${r.result} | ${clock(r.time)} | ${fight} | ${pct(r.hpLeft)} | ${pct(r.lowestHp)} | ${r.level} | ${r.kills} |`);
+  }
+  console.log(`\nwon ${won} of ${seeds.length} seeds`);
+}
 
 function printEndless() {
   const mode = mortal ? 'mortal' : 'invincible';
@@ -112,6 +133,7 @@ function printSeeds() {
   }
 }
 
-if (endless) printEndless();
+if (full) printFull();
+else if (endless) printEndless();
 else if (bossrush) printBossRush();
 else printSeeds();

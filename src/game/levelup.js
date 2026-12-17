@@ -2,6 +2,7 @@
 import { HERO, xpToNext } from '../data/balance.js';
 import { WEAPONS, WEAPON_ORDER, MAX_LEVEL, EVOLVED_LEVEL } from '../data/weapons.js';
 import { PASSIVES, BOONS, computeStats } from '../data/passives.js';
+import { HARD } from '../data/waves.js';
 
 const HEAL_AMOUNT = 30;
 const ICHOR_AMOUNT = 15;
@@ -15,7 +16,7 @@ function boonCard(id) {
 
 // Adds XP, runs the level loop and returns how many levels were gained.
 export function addXp(world, amount) {
-  world.xp += amount;
+  world.xp += world.hard ? amount * HARD.xp : amount;
   let gained = 0;
   while (world.xp >= xpToNext(world.level)) {
     world.xp -= xpToNext(world.level);

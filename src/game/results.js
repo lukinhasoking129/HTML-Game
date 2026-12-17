@@ -60,7 +60,7 @@ function bankRecords(save, world, won) {
     return newRecords;
   }
 
-  const best = save.records.normal;
+  const best = world.hard ? save.records.hard : save.records.normal; // a Hard run never touches the normal bests
   const time = won ? BOSS.at : Math.min(world.time, BOSS.at); // a victory counts as the full 8:00, a later death at 8:00 at most
   if (time > best.bestTime) {
     best.bestTime = time;

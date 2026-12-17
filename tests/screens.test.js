@@ -471,10 +471,10 @@ function titleButtons(root) {
   return buttons(root).map((b) => b._text);
 }
 
-test('title: buttons in order Play, Boss Rush, Endless, Upgrades, Achievements, Settings, Credits', () => {
+test('title: buttons in order Play, Hard, Boss Rush, Endless, Upgrades, Achievements, Settings, Credits', () => {
   const root = new FakeEl('div');
   title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onAchievements() {}, onSettings() {}, onCredits() {} });
-  assert.deepEqual(titleButtons(root), ['Play', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
+  assert.deepEqual(titleButtons(root), ['Play', 'Hard', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
 });
 
 test('title: each button calls its own callback', () => {
@@ -511,7 +511,50 @@ test('title: Endless is a normal button once unlocked, and the hint goes', () =>
   assert.ok(!endless.disabled);
   endless.click();
   assert.deepEqual(hit, ['endless']);
-  assert.ok(!textOf(root).includes('to unlock'));
+  assert.ok(!textOf(root).includes('Endless: defeat the Matriarch to unlock'));
+});
+
+test('title: Hard is locked until the Boss Rush win, with the padlock and its hint', () => {
+  const root = new FakeEl('div');
+  title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onSettings() {}, onCredits() {} });
+  const hard = buttons(root).find((b) => b._text === 'Hard');
+  assert.equal(hard.disabled, true);
+  assert.ok(find(hard, (el) => el.tagName === 'svg'), 'padlock icon');
+  assert.ok(textOf(root).includes('Hard: beat the Matriarch in Boss Rush to unlock'));
+});
+
+test('title: Hard switch toggles its label and aria-pressed, calls onHardToggle, and is not remounted', () => {
+  const root = new FakeEl('div');
+  const seen = [];
+  title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, hardUnlocked: true, hard: false, onHardToggle: (next) => seen.push(next) });
+  assert.equal(buttons(root)[0]._text, 'Play');
+  assert.equal(buttons(root)[0].focused, true, 'Play keeps the initial focus');
+  const hard = buttons(root).find((b) => b._text === 'Hard: Off');
+  assert.equal(hard.getAttribute('aria-pressed'), 'false');
+  assert.ok(!textOf(root).includes('Hard: beat the Matriarch'));
+
+  hard.click();
+  assert.deepEqual(seen, [true]);
+  assert.equal(hard._text, 'Hard: On');
+  assert.equal(hard.getAttribute('aria-pressed'), 'true');
+  assert.ok(find(root, (el) => el === hard), 'same element: the screen was not remounted');
+
+  hard.click();
+  assert.deepEqual(seen, [true, false]);
+  assert.equal(hard._text, 'Hard: Off');
+  assert.equal(hard.getAttribute('aria-pressed'), 'false');
+});
+
+test('title: Hard best line under the normal best, hidden without a record', () => {
+  const root = new FakeEl('div');
+  title.mount(root, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, hardUnlocked: true, best: { time: 60, kills: 5 }, hardBest: { time: 480, kills: 1234 } });
+  const text = textOf(root);
+  assert.ok(text.includes('Hard best: 8:00 · 1,234 kills'));
+  assert.ok(text.indexOf('Best: 1:00') < text.indexOf('Hard best'));
+
+  const none = new FakeEl('div');
+  title.mount(none, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, hardUnlocked: true, hardBest: null });
+  assert.ok(!textOf(none).includes('Hard best'));
 });
 
 test('title: Endless best line, singular and plural Matriarchs, hidden without a record', () => {

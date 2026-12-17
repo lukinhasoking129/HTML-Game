@@ -3,9 +3,9 @@ import { xpToNext } from '../data/balance.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { SPAWNABLE, SPECIAL_WAVES } from '../data/waves.js';
 import { BOSS } from '../data/boss.js';
-import { ELITE } from '../data/enemies.js';
 import { addXp } from '../game/levelup.js';
 import { spawnEnemy } from '../game/enemies.js';
+import { eliteInterval } from '../game/spawner.js';
 import { make, button } from './dom.js';
 
 let panel = null;
@@ -53,7 +53,8 @@ export function jumpToBoss(w) {
   w.time = t;
   const first = SPECIAL_WAVES.findIndex((wave) => wave.at >= t);
   w.waveIndex = first < 0 ? SPECIAL_WAVES.length : first;
-  w.nextEliteAt = (Math.floor(t / ELITE.every) + 1) * ELITE.every;
+  const every = eliteInterval(w);
+  w.nextEliteAt = (Math.floor(t / every) + 1) * every;
 }
 
 export function unmount() {

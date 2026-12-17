@@ -329,3 +329,34 @@ export function runBossRush({ seed, bot, mortal = false, dt = 1 / 60, limit = 60
     build,
   };
 }
+
+// Normal-mode run from 0:00 until the Matriarch dies (state 'won'), the hero dies or the clock reaches `limit` seconds.
+// fight is her birth to her death (or to the end of the run while she lives); null if she never spawned.
+// hpLeft and lowestHp are hero hp over max hp: now, and the lowest seen during the run.
+export function runFull({ seed, bot, hard = false, mortal = false, dt = 1 / 60, shop = {}, limit = 900 }) {
+  if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
+  const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop, hard });
+  world.invincible = !mortal;
+  const move = BOTS[bot]({ x: world.player.x, y: world.player.y });
+  const ratio = () => world.player.hp / world.heroStats.maxHp;
+  let lowestHp = ratio();
+  let bossSpawnAt = null;
+
+  while (world.time < limit - 1e-9 && world.state !== 'won' && world.state !== 'dead') {
+    stepWorld(world, dt, move(world));
+    world.events.length = 0;
+    if (bossSpawnAt === null && world.boss) bossSpawnAt = world.time;
+    resolveLevelUps(world);
+    lowestHp = Math.min(lowestHp, ratio());
+  }
+
+  return {
+    result: world.state === 'won' ? 'won' : world.state === 'dead' ? 'dead' : 'timeout',
+    time: world.time,
+    fight: bossSpawnAt === null ? null : (world.bossDiedAt ?? world.time) - bossSpawnAt,
+    hpLeft: ratio(),
+    lowestHp,
+    level: world.level,
+    kills: world.stats.kills,
+  };
+}

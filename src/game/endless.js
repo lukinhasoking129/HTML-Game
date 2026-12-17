@@ -16,7 +16,9 @@ export function bossRound(world) {
 const TRICKS = ['doubleSweep', 'bruteBrood', 'doubleBurrow'];
 
 // The trick of the round that starts now: none outside endless and in round 1, then the three in turn.
+// Hard (normal mode) gives the double sweep in every fight.
 export function bossTrick(world) {
+  if (world.hard && world.mode === 'normal') return 'doubleSweep';
   if (world.mode !== 'endless') return null;
   const n = bossRound(world);
   return n === 1 ? null : TRICKS[(n - 2) % 3];

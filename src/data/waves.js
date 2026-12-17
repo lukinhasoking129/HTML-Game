@@ -16,6 +16,10 @@ export const SPECIAL_WAVES = [
 // Enemies per second at a given minute.
 export const spawnRate = (minute) => 1.5 + 0.6 * minute;
 
+// Hard (normal mode only): many more enemies, and elites come twice as often. Enemy hp, damage and speed are unchanged.
+// Each crystal is worth `xp` of its value, or the bigger horde would level the hero faster and make Hard easier.
+export const HARD = { spawn: 2.2, eliteEvery: 45, xp: 0.556 };
+
 // Composition bands (table 5.8). A band applies while minute < until; the last one is open-ended.
 export const COMPOSITION = [
   { until: 1, mix: { crawler: 100 } },

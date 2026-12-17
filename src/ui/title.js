@@ -17,6 +17,8 @@ function lockIcon() {
 // focusBossRush (URL ?mode=bossrush) puts the focus on Boss Rush instead of Play; nothing starts by itself.
 // best = { time, kills } or null; bossRushBest = seconds or null; ichor = number (shown in the corner, if given).
 // endlessUnlocked: false until the first win; endlessBest = { time, bosses } or null.
+// hardUnlocked: false until the Boss Rush win; hard = the switch's state (kept by main.js); onHardToggle(next) is told each change;
+// hardBest = { time, kills } or null.
 export function mount(root, {
   onPlay,
   onBossRush,
@@ -30,10 +32,33 @@ export function mount(root, {
   bossRushBest = null,
   endlessUnlocked = false,
   endlessBest = null,
+  hardUnlocked = false,
+  hard = false,
+  onHardToggle = () => {},
+  hardBest = null,
   ichor = null,
 }) {
   unmount();
   const play = button('ag-btn ag-btn-big', 'Play', onPlay);
+  const hardCol = make('div', 'ag-mode');
+  let hardBtn;
+  if (hardUnlocked) {
+    let on = hard;
+    hardBtn = button('ag-btn ag-hard', '', () => {
+      on = !on;
+      hardBtn.textContent = on ? 'Hard: On' : 'Hard: Off';
+      hardBtn.setAttribute('aria-pressed', String(on));
+      onHardToggle(on);
+    });
+    hardBtn.textContent = on ? 'Hard: On' : 'Hard: Off';
+    hardBtn.setAttribute('aria-pressed', String(on));
+    hardCol.append(hardBtn);
+  } else {
+    hardBtn = button('ag-btn ag-hard', 'Hard', () => {});
+    hardBtn.disabled = true;
+    hardBtn.append(lockIcon());
+    hardCol.append(hardBtn, make('p', 'ag-unlock', 'Hard: beat the Matriarch in Boss Rush to unlock'));
+  }
   const bossRush = button('ag-btn', 'Boss Rush', onBossRush);
   const endless = button('ag-btn', 'Endless', onEndless);
   const upgrades = button('ag-btn ag-btn-small', 'Upgrades', onUpgrades);
@@ -63,14 +88,18 @@ export function mount(root, {
     endlessCol.append(make('p', 'ag-unlock', 'Endless: defeat the Matriarch to unlock'));
   }
   modes.append(bossRush, endlessCol);
-  bottom.append(play, modes, small);
-  if (best) bottom.append(make('p', 'ag-best', `Best: ${formatTime(best.time)} · ${best.kills.toLocaleString('en-US')} kills`));
-  if (bossRushBest != null) bottom.append(make('p', 'ag-best', `Boss Rush best: ${formatTime(bossRushBest)}`));
+  const playRow = make('div', 'ag-title-row ag-title-play'); // Play and the Hard switch share a line
+  playRow.append(play, hardCol);
+  bottom.append(playRow, modes, small);
+  const bests = make('div', 'ag-bests'); // two records per line where they fit, so the menu stays on screen
+  if (best) bests.append(make('p', 'ag-best', `Best: ${formatTime(best.time)} · ${best.kills.toLocaleString('en-US')} kills`));
+  if (hardBest) bests.append(make('p', 'ag-best', `Hard best: ${formatTime(hardBest.time)} · ${hardBest.kills.toLocaleString('en-US')} kills`));
+  if (bossRushBest != null) bests.append(make('p', 'ag-best', `Boss Rush best: ${formatTime(bossRushBest)}`));
   if (endlessBest) {
     const n = endlessBest.bosses;
-    bottom.append(make('p', 'ag-best', `Endless best: ${formatTime(endlessBest.time)} · ${n} Matriarch${n === 1 ? '' : 's'}`));
+    bests.append(make('p', 'ag-best', `Endless best: ${formatTime(endlessBest.time)} · ${n} Matriarch${n === 1 ? '' : 's'}`));
   }
-  bottom.append(make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
+  bottom.append(bests, make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
 
   layer = make('div', 'ag-layer ag-title');
   layer.append(top, make('div'), bottom); // the empty middle row keeps the hero visible

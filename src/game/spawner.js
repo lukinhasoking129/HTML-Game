@@ -1,9 +1,12 @@
 import { visibleRect } from '../core/camera.js';
 import { ELITE } from '../data/enemies.js';
-import { MAX_ALIVE, SPAWN_MARGIN, SPAWNABLE, SPECIAL_WAVES, spawnRate, pickEnemyType } from '../data/waves.js';
+import { MAX_ALIVE, SPAWN_MARGIN, SPAWNABLE, SPECIAL_WAVES, HARD, spawnRate, pickEnemyType } from '../data/waves.js';
 
 const RING_PAD = 16; // ring enemies sit this far beyond the view's half-diagonal
 const SIDE_JITTER = 8; // side enemies are scattered this far along their edge
+
+// Seconds between elites: the Hard interval in Hard, else ELITE.every. Shared with debug.js and the elite reset below.
+export const eliteInterval = (world) => (world.hard ? HARD.eliteEvery : ELITE.every);
 
 // Random point on the border of `rect` grown by `margin`, so it is always outside `rect`.
 // Each side is weighted by its length, which keeps the density even around the perimeter.
@@ -24,7 +27,7 @@ export function spawnPoint(rect, rng, margin = SPAWN_MARGIN) {
 // Accumulates spawn credit and spawns one enemy per whole unit. `spawn` is injected by stepWorld.
 export function updateSpawner(world, dt, spawn) {
   if (world.enemies.count >= MAX_ALIVE || world.time >= world.nextBossAt) return; // the Matriarch takes over when she is due
-  world.spawnAcc += spawnRate(world.time / 60) * dt;
+  world.spawnAcc += spawnRate(world.time / 60) * dt * (world.hard ? HARD.spawn : 1);
   const rect = visibleRect({ x: world.player.x, y: world.player.y }, world.view.w, world.view.h, world.view.zoom);
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
@@ -42,7 +45,8 @@ export function updateDirector(world, spawn) {
     const type = pickEnemyType(world.time / 60, world.rng, SPAWNABLE);
     const { x, y } = spawnPoint(rect, world.rng);
     // A full pool returns null: keep nextEliteAt so the elite is retried on the next step.
-    if (spawn(type, x, y, { elite: true })) world.nextEliteAt = (Math.floor(world.time / ELITE.every) + 1) * ELITE.every;
+    const every = eliteInterval(world);
+    if (spawn(type, x, y, { elite: true })) world.nextEliteAt = (Math.floor(world.time / every) + 1) * every;
   }
   while (world.waveIndex < SPECIAL_WAVES.length && SPECIAL_WAVES[world.waveIndex].at <= world.time) {
     for (const group of SPECIAL_WAVES[world.waveIndex].groups) spawnGroup(world, group, spawn);

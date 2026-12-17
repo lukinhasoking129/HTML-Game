@@ -148,17 +148,17 @@ function mountTitle(opts) {
   return buttonsOf(root);
 }
 
-test('title: buttons read Play, Boss Rush, Endless, Upgrades, Achievements, Settings, Credits in that order', () => {
+test('title: buttons read Play, Hard, Boss Rush, Endless, Upgrades, Achievements, Settings, Credits in that order', () => {
   const labels = mountTitle().map((b) => b.textContent);
-  assert.deepEqual(labels, ['Play', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
+  assert.deepEqual(labels, ['Play', 'Hard', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
   title.unmount();
 });
 
 test('title: Play has focus by default, Boss Rush with focusBossRush', () => {
-  let [play, bossRush] = mountTitle();
+  let [play, , bossRush] = mountTitle();
   assert.ok(play.focused && !bossRush.focused);
   title.unmount();
-  [play, bossRush] = mountTitle({ focusBossRush: true });
+  [play, , bossRush] = mountTitle({ focusBossRush: true });
   assert.ok(bossRush.focused && !play.focused);
   title.unmount();
 });

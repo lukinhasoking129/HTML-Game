@@ -14,20 +14,22 @@ import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
 import { updateGems } from './pickups.js';
 import { updateItems } from './items.js';
-import { MAX_ALIVE } from '../data/waves.js';
+import { MAX_ALIVE, HARD } from '../data/waves.js';
 
 // shop: the save's shop levels (id → level); secondChance is the only one that changes the rules here.
-export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop = {} } = {}) {
+// hard: the Hard difficulty (normal mode only; see HARD in src/data/waves.js).
+export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop = {}, hard = false } = {}) {
   const heroStats = computeStats(HERO, {}, shop);
   return {
     seed,
     shop,
+    hard,
     secondChance: shop.secondChance > 0, // one revive per run (damagePlayer in player.js)
     mode: 'normal', // 'bossrush' after setupBossRush (src/game/bossrush.js)
     rng: createRng(seed),
     time: 0,
     spawnAcc: 0,
-    nextEliteAt: ELITE.every, // seconds; the director puts an elite here, then every ELITE.every
+    nextEliteAt: hard ? HARD.eliteEvery : ELITE.every, // seconds; the director puts an elite here, then every interval (src/game/spawner.js)
     waveIndex: 0, // next SPECIAL_WAVES entry
     boss: null, // the Matriarch while alive
     bossSpawned: false, // she is placed once she is due (retried while the pool is full)

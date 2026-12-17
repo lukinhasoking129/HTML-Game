@@ -1,7 +1,9 @@
 // Headless balance run: plays a bot through createWorld/stepWorld and reports the numbers. Pure logic, no DOM.
 import { createWorld, stepWorld } from '../src/game/world.js';
-import { rollCards, applyCard } from '../src/game/levelup.js';
+import { levelCards, applyCard } from '../src/game/levelup.js';
 import { setupBossRush } from '../src/game/bossrush.js';
+import { setupEndless } from '../src/game/endless.js';
+import { BOSS } from '../src/data/boss.js';
 
 const CARD_ORDER = ['evolution', 'newWeapon', 'weaponUp', 'passiveUp', 'newPassive', 'heal', 'ichor'];
 const RADIUS = 200; // circle bot's orbit, around the start point
@@ -13,6 +15,8 @@ const SKIRMISH_ENGAGE_RANGE = 75; // ...and stops walking once it is this close 
 const SKIRMISH_BACKOFF_RANGE = 35; // ...and steps back when closer than this
 const DODGE_RANGE = 140; // dodger reacts to a spit this close to the hero...
 const DODGE_CLOSING = 0.8; // ...that is heading at it (closing speed above this share of the distance)
+const SURVIVOR_DIRS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 8), y: Math.sin((i * Math.PI) / 8) }));
+SURVIVOR_DIRS.push({ x: 0, y: 0 }); // standing still, last
 
 // A bot is a factory: given the start point it returns a function (world) -> move vector.
 export const BOTS = {
@@ -97,6 +101,69 @@ export const BOTS = {
       return { x: px, y: py };
     };
   },
+  // Keeps the safest of 16 directions (foes, spits, warning discs), collects gems, holds a distance from the Matriarch
+  // and faces the nearest foe.
+  survivor: () => {
+    let last = { x: 1, y: 0 };
+    return (world) => {
+      const p = world.player;
+      const near = world.enemies.items.filter((e) => e.hp > 0 && !e.buried && Math.abs(e.x - p.x) < 320 && Math.abs(e.y - p.y) < 320);
+      let gem = null;
+      let gd = 500;
+      for (const g of world.gems.items) {
+        const d = Math.hypot(g.x - p.x, g.y - p.y);
+        if (d < gd) {
+          gd = d;
+          gem = g;
+        }
+      }
+      let foe = null;
+      let fd = Infinity;
+      for (const e of near) {
+        const d = Math.hypot(e.x - p.x, e.y - p.y);
+        if (d < fd) {
+          fd = d;
+          foe = e;
+        }
+      }
+      let best = SURVIVOR_DIRS[16];
+      let bestScore = -Infinity;
+      for (const d of SURVIVOR_DIRS) {
+        let score = 0;
+        for (const step of [30, 75]) {
+          const qx = p.x + d.x * step;
+          const qy = p.y + d.y * step;
+          for (const e of near) {
+            const gap = Math.max(6, Math.hypot(e.x - qx, e.y - qy) - e.radius - p.radius);
+            score -= (e.damage * (e.boss ? 6 : 1) * 60) / (gap * gap);
+          }
+          for (const s of world.shots.items) {
+            const gap = Math.max(6, Math.hypot(s.x + s.vx * 0.3 - qx, s.y + s.vy * 0.3 - qy) - p.radius);
+            score -= 3000 / (gap * gap);
+          }
+          for (const f of world.effects) {
+            if ((f.type === 'slamWarn' || f.type === 'burrowWarn') && Math.hypot(f.x - qx, f.y - qy) < (f.r ?? BOSS.attacks.slam.r) + p.radius) score -= 60;
+          }
+        }
+        if (gem) score += (((gem.x - p.x) * d.x + (gem.y - p.y) * d.y) / (gd || 1)) * 1.2;
+        if (world.boss) {
+          const bx = world.boss.x - p.x;
+          const by = world.boss.y - p.y;
+          const bd = Math.hypot(bx, by) || 1;
+          const want = bd > 190 ? 1 : -1; // hold about 190 from her
+          score += want * ((bx * d.x + by * d.y) / bd) * 3 + Math.abs((bx * d.y - by * d.x) / bd) * 1.5;
+        }
+        if (foe && Math.sign(d.x) === Math.sign(foe.x - p.x)) score += 0.6; // face the nearest foe
+        score += (d.x * last.x + d.y * last.y) * 0.4;
+        if (score > bestScore) {
+          bestScore = score;
+          best = d;
+        }
+      }
+      last = best;
+      return best;
+    };
+  },
   flee: () => () => ({ x: 1, y: 0 }),
   still: () => () => ({ x: 0, y: 0 }),
   // Stand-in for a human: run away from nearby enemies (1/d² weighted), else walk to the nearest gem.
@@ -131,13 +198,29 @@ export const BOTS = {
   },
 };
 
-// Resolves every pending level-up the way the UI does, picking the first card by CARD_ORDER.
-function resolveLevelUps(world) {
-  while (world.state === 'levelup') {
-    const cards = rollCards(world, 3);
-    const pick = cards.slice().sort((a, b) => CARD_ORDER.indexOf(a.kind) - CARD_ORDER.indexOf(b.kind))[0];
-    applyCard(world, pick);
+// The card the bot takes from a card screen. Matriarch chest: bigHp below half HP, else the big damage or area boon the
+// run has fewer of (tie: damage). Endless small cards: the heal card below half HP, else the small boon the run has
+// fewest of (ties: the order given). Anything else: the first card by CARD_ORDER.
+export function pickCard(world, cards) {
+  const hurt = world.player.hp < world.heroStats.maxHp / 2;
+  if (cards.length > 0 && cards.every((c) => c.kind === 'boon' && c.big)) {
+    if (hurt) return cards.find((c) => c.id === 'bigHp');
+    const damage = world.boons.bigDamage ?? 0;
+    const area = world.boons.bigArea ?? 0;
+    return cards.find((c) => c.id === (area < damage ? 'bigArea' : 'bigDamage'));
   }
+  const smalls = cards.filter((c) => c.kind === 'boon' && !c.big);
+  if (smalls.length > 0) {
+    const heal = cards.find((c) => c.kind === 'heal');
+    if (hurt && heal) return heal;
+    return smalls.reduce((best, c) => ((world.boons[c.id] ?? 0) < (world.boons[best.id] ?? 0) ? c : best));
+  }
+  return cards.slice().sort((a, b) => CARD_ORDER.indexOf(a.kind) - CARD_ORDER.indexOf(b.kind))[0];
+}
+
+// Resolves every pending level-up or Matriarch chest the way the UI does, with pickCard.
+function resolveLevelUps(world) {
+  while (world.state === 'levelup') applyCard(world, pickCard(world, levelCards(world)));
 }
 
 // Returns levelAt (level at the end of each minute; after a death, the level at death), firstLevelUp and diedAt (seconds or null), kills,
@@ -170,6 +253,44 @@ export function runSim({ seed, bot, minutes = 8, mortal = false, dt = 1 / 60, sh
     kills: world.stats.kills,
     damageByWeapon: { ...world.stats.damageByWeapon },
     heroMaxHp: world.heroStats.maxHp,
+  };
+}
+
+// Endless run from the start until `minutes` pass or the hero dies. A player walks to each Matriarch chest, so the
+// bot pulls every chest to the hero. fights: one entry per Matriarch; died is null while she is alive (or at the end).
+export function runEndless({ seed, bot, minutes = 20, mortal = false, dt = 1 / 60, shop = {} }) {
+  if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
+  const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop });
+  world.invincible = !mortal;
+  setupEndless(world);
+  const move = BOTS[bot]({ x: world.player.x, y: world.player.y });
+  const end = minutes * 60;
+  const fights = [];
+  let killsSeen = 0;
+
+  while (world.time < end - 1e-9 && world.state !== 'dead') {
+    stepWorld(world, dt, move(world));
+    world.events.length = 0;
+    for (const it of world.items.items) if (it.kind === 'bigChest') it.pulled = true;
+    resolveLevelUps(world);
+    if (world.bossSpawned && fights.length === world.bossKills) {
+      fights.push({ round: world.bossKills + 1, born: world.bossBornAt, died: null });
+    }
+    if (world.bossKills > killsSeen) {
+      fights[killsSeen].died = world.time;
+      killsSeen = world.bossKills;
+    }
+  }
+
+  return {
+    reached: world.state !== 'dead',
+    time: world.time,
+    diedAt: world.state === 'dead' ? world.time : null,
+    bossKills: world.bossKills,
+    fights,
+    level: world.level,
+    kills: world.stats.kills,
+    boons: { ...world.boons },
   };
 }
 

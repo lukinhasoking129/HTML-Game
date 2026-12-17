@@ -2,6 +2,7 @@ import { ENEMIES, ELITE, hpScale } from '../data/enemies.js';
 import { visibleRect } from '../core/camera.js';
 import { spawnPoint } from './spawner.js';
 import { fireShot } from './shots.js';
+import { hordeScale } from './endless.js';
 
 const SEP_MAX = 60; // max separation speed per enemy, in units/s
 const WAVE_AMP = 0.6; // sideways bend of the 'wave' movement, relative to the direction to the hero
@@ -19,7 +20,9 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   if (e === null) return null;
   const def = ENEMIES[type];
   const scale = elite ? ELITE.scale : 1;
-  const hp = def.hp * hpScale(world.time / 60) * (elite ? ELITE.hp : 1);
+  // The Matriarch keeps her own hp and hits (endless rounds scale her in game/endless.js, not here).
+  const horde = (key) => (type === 'matriarch' ? 1 : hordeScale(world, key));
+  const hp = def.hp * hpScale(world.time / 60) * (elite ? ELITE.hp : 1) * horde('hpPerMinute');
   e.type = type;
   e.x = x;
   e.y = y;
@@ -41,7 +44,7 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.orbitHitAt = -Infinity;
   e.facing = 1;
   e.phase = world.rng.range(0, 2 * Math.PI);
-  e.damage = elite ? def.damage * ELITE.damage : def.damage;
+  e.damage = (elite ? def.damage * ELITE.damage : def.damage) * horde('damagePerMinute');
   e.shotT = def.shot ? world.rng.range(0, def.shot.every) : 0; // staggered, so a flock does not fire together
   e.windup = false;
   return e;

@@ -1,8 +1,10 @@
 // CLI: node tools/simulate.mjs --bot circle --seeds 1,2,3 [--mortal] [--shop none|max]
 //      node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5 [--mortal] [--shop none|max]
+//      node tools/simulate.mjs --endless --bot dodger --seeds 1,2 [--minutes 20] [--mortal] [--shop none|max]
 // --shop max buys every shop item to its SHOP_MAX level; none (default) plays without the shop.
+// --endless prints one row per seed (rows appear as each seed finishes); --minutes sets its length (default 20).
 // Prints one table per seed. Headless only; no files are written.
-import { runSim, runBossRush, BOTS } from './sim.js';
+import { runSim, runBossRush, runEndless, BOTS } from './sim.js';
 import { SHOP_MAX } from '../src/core/save.js';
 
 const args = process.argv.slice(2);
@@ -14,7 +16,9 @@ const bot = opt('--bot') ?? 'circle';
 const rawSeeds = (opt('--seeds') ?? '1').split(',');
 const mortal = args.includes('--mortal');
 const bossrush = args.includes('--bossrush');
+const endless = args.includes('--endless');
 const shopMode = opt('--shop') ?? 'none';
+const minutesArg = Number(opt('--minutes') ?? '20');
 
 if (!BOTS[bot]) {
   console.error(`unknown bot "${bot}". Use one of: ${Object.keys(BOTS).join(', ')}`);
@@ -35,7 +39,33 @@ if (badSeed !== undefined) {
 }
 const seeds = rawSeeds.map(Number);
 
+if (!(Number.isFinite(minutesArg) && minutesArg > 0)) {
+  console.error(`invalid --minutes "${opt('--minutes')}": use a positive number like 20`);
+  process.exit(1);
+}
+const minutes = minutesArg;
+
 const fmtSec = (s) => (s === null ? '-' : `${s.toFixed(1)} s`);
+const clock = (s) => {
+  const t = Math.floor(s);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
+
+function printEndless() {
+  const mode = mortal ? 'mortal' : 'invincible';
+  let reached = 0;
+  console.log(`\n### Endless | bot ${bot} | ${mode}${shopTag} | ${clock(minutes * 60)} run\n`);
+  console.log(`| Seed | Reached | Died at | Matriarchs killed | Fight lengths (s) | Level |`);
+  console.log(`|---|---|---|---|---|---|`);
+  for (const seed of seeds) {
+    const r = runEndless({ seed, bot, minutes, mortal, dt: 1 / 60, shop });
+    if (r.reached) reached++;
+    const lengths = r.fights.map((f) => (f.died === null ? '-' : Math.round(f.died - f.born))).join(', ');
+    const died = r.diedAt === null ? '-' : clock(r.diedAt);
+    console.log(`| ${seed} | ${r.reached ? 'yes' : 'no'} | ${died} | ${r.bossKills} | ${lengths || '-'} | ${r.level} |`);
+  }
+  console.log(`\nreached ${clock(minutes * 60)}: ${reached} of ${seeds.length} seeds`);
+}
 
 function printBossRush() {
   const mode = mortal ? 'mortal' : 'invincible';
@@ -82,5 +112,6 @@ function printSeeds() {
   }
 }
 
-if (bossrush) printBossRush();
+if (endless) printEndless();
+else if (bossrush) printBossRush();
 else printSeeds();

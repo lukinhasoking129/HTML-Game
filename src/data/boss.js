@@ -22,5 +22,10 @@ export const BOSS = {
   },
   // Endless: she returns every `every` seconds; each round adds to her hp and to her hits (round n: 1 + rate * (n - 1)).
   // The tricks from round 2 (game/endless.js): the short warning before doubleSweep's second pass, and the brutes of bruteBrood.
-  endless: { every: 300, delay: 5, hpPerRound: 0.6, damagePerRound: 0.15, sweepAgainWarn: 0.5, broodBrutes: 4 },
+  endless: {
+    every: 300, delay: 5, hpPerRound: 1.4, damagePerRound: 0.15, sweepAgainWarn: 0.5, broodBrutes: 4,
+    // Extra multiplier of the horde per minute past BOSS.at (game/endless.js hordeScale), tuned with
+    // `node tools/simulate.mjs --endless`: a full-shop run reaches 20:00 about half of the time.
+    horde: { hpPerMinute: 0.6, damagePerMinute: 0.4 },
+  },
 };

@@ -31,6 +31,13 @@ export function bossDamageScale(world) {
   return 1 + BOSS.endless.damagePerRound * (bossRound(world) - 1);
 }
 
+// Endless only: the horde's multiplier (hp or damage, by key) grows each minute past BOSS.at. 1 otherwise,
+// and 1 while the Matriarch lives, so her brood stays as her fight defines it.
+export function hordeScale(world, key) {
+  if (world.mode !== 'endless' || world.boss) return 1;
+  return 1 + BOSS.endless.horde[key] * Math.max(0, (world.time - BOSS.at) / 60);
+}
+
 // Next time she is due after a death at `now`. Slots are BOSS.at + every * k. If the fight ran past
 // the slot that came after her spawn, she returns `delay` seconds after the death instead.
 export function nextEndlessBossAt(world, now) {

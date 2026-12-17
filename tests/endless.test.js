@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, stepWorld } from '../src/game/world.js';
-import { setupEndless } from '../src/game/endless.js';
+import { setupEndless, hordeScale } from '../src/game/endless.js';
+import { spawnEnemy } from '../src/game/enemies.js';
 import { updateBoss } from '../src/game/boss.js';
 import { applyDamage, updateContact } from '../src/game/combat.js';
 import { bankRun } from '../src/game/results.js';
 import { defaultSave } from '../src/core/save.js';
 import { BOSS } from '../src/data/boss.js';
-import { ENEMIES } from '../src/data/enemies.js';
+import { ENEMIES, hpScale } from '../src/data/enemies.js';
 
 const DT = 1 / 60;
 const NO_MOVE = { x: 0, y: 0 };
@@ -476,4 +477,61 @@ test('endless round 1: the distance rule still starts a burrow after 6 s', () =>
     bursts += world.events.filter((e) => e.type === 'bossBurrow').length;
   }
   assert.equal(bursts, 1);
+});
+
+// Sets BOSS.endless.horde rates for the call and restores them after, even when the test fails.
+function withHorde(rates, fn) {
+  const saved = { ...BOSS.endless.horde };
+  Object.assign(BOSS.endless.horde, rates);
+  try {
+    fn();
+  } finally {
+    Object.assign(BOSS.endless.horde, saved);
+  }
+}
+
+test('hordeScale: 1 in normal mode and before 8:00, then grows per minute in endless', () => {
+  withHorde({ hpPerMinute: 0.5 }, () => {
+    const at = (seconds, mode) => {
+      const world = createWorld({ seed: 16 });
+      world.time = seconds;
+      if (mode) world.mode = mode;
+      return hordeScale(world, 'hpPerMinute');
+    };
+    assert.equal(at(1080), 1, 'normal mode');
+    assert.equal(at(400, 'endless'), 1, 'before 8:00');
+    assert.equal(at(BOSS.at, 'endless'), 1, 'at 8:00');
+    close(at(BOSS.at + 60, 'endless'), 1.5);
+    close(at(BOSS.at + 120, 'endless'), 2);
+
+    const fight = endlessWorld(16);
+    firstBoss(fight);
+    fight.time = BOSS.at + 120;
+    assert.equal(hordeScale(fight, 'hpPerMinute'), 1, 'while she lives');
+  });
+});
+
+test('spawnEnemy: at 18:00 in endless a crawler gets the horde hp and damage, normal mode does not, the Matriarch never does', () => {
+  withHorde({ hpPerMinute: 0.1, damagePerMinute: 0.05 }, () => {
+    const spawnAt18 = (mode, type) => {
+      const world = createWorld({ seed: 17 });
+      world.time = 18 * 60;
+      if (mode) world.mode = mode;
+      return spawnEnemy(world, type, 0, 0);
+    };
+    const minutesPast8 = 10;
+    const crawler = ENEMIES.crawler;
+
+    const normal = spawnAt18(undefined, 'crawler');
+    close(normal.hp, crawler.hp * hpScale(18));
+    close(normal.damage, crawler.damage);
+
+    const endless = spawnAt18('endless', 'crawler');
+    close(endless.hp, crawler.hp * hpScale(18) * (1 + 0.1 * minutesPast8));
+    close(endless.damage, crawler.damage * (1 + 0.05 * minutesPast8));
+
+    const matriarch = spawnAt18('endless', 'matriarch');
+    close(matriarch.hp, ENEMIES.matriarch.hp * hpScale(18));
+    close(matriarch.damage, ENEMIES.matriarch.damage);
+  });
 });

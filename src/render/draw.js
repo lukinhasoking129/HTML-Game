@@ -516,11 +516,13 @@ export function drawHeroPreview(canvas, puppets, cache, t, reducedMotion, dpr) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const size = cache.worldSize('hero');
-  const zoom = (canvas.clientHeight * 0.8) / size.h;
-  const eyeX = w / 2 - (0.5 - HERO_EYE_X) * ((h * 0.8 * size.w) / size.h);
-  const footY = h * 0.92;
+  // The hero's box fills 70% of the height and stands on 95%, so the top 25% is free for a crown or horns (about 15% of the box).
+  const zoom = (canvas.clientHeight * 0.7) / size.h;
+  const eyeX = w / 2 - (0.5 - HERO_EYE_X) * ((h * 0.7 * size.w) / size.h);
+  const footY = h * 0.95;
   if (puppets?.hero) {
-    drawHeroPuppet(ctx, puppets, heroPuppetPose(t, { moving: false, reducedMotion }), eyeX, footY, 1, size.h, zoom, false);
+    const extras = heroExtras(puppets.hero, {}, puppets.accessory);
+    drawHeroPuppet(ctx, puppets, heroPuppetPose(t, { moving: false, reducedMotion }), eyeX, footY, 1, size.h, zoom, false, extras);
   } else {
     const c = cache.get('hero', size.h, zoom);
     ctx.drawImage(c, eyeX - HERO_EYE_X * c.width, footY - c.height);
@@ -614,16 +616,19 @@ export function trackHeroTimers(s, world, t, out) {
 const heroTimers = createHeroTimers(); // render-only state, like the blink
 const heroTimerOut = { swipeT: -1, hurtT: 0 }; // reused each frame, filled by trackHeroTimers
 
-// The hero's passive pieces for these levels. The key is the levels, so the list is rebuilt only when one of them changes.
-let heroPassiveKey = null;
-let heroPassiveList = [];
-function heroPassives(rig, levels) {
-  const key = Object.keys(levels).map((id) => id + ':' + levels[id]).join();
-  if (key !== heroPassiveKey) {
-    heroPassiveKey = key;
-    heroPassiveList = activePassives(rig, levels);
+// The hero's extra pieces: the passive pieces for these levels, then the equipped accessory (its id, or null; a rig without
+// that piece gives none). The list is rebuilt only when the rig, the levels or the accessory change.
+let heroExtrasRig = null;
+let heroExtrasKey = null;
+let heroExtrasList = [];
+function heroExtras(rig, levels, accessory) {
+  const key = Object.keys(levels).map((id) => id + ':' + levels[id]).join() + '|' + accessory;
+  if (rig !== heroExtrasRig || key !== heroExtrasKey) {
+    heroExtrasRig = rig;
+    heroExtrasKey = key;
+    heroExtrasList = [...activePassives(rig, levels), ...(rig.accessories ?? []).filter((a) => a.id === accessory)];
   }
-  return heroPassiveList;
+  return heroExtrasList;
 }
 
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
@@ -705,7 +710,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     if (puppets?.hero) {
       trackHeroTimers(heroTimers, world, t, heroTimerOut);
       const pose = heroPuppetPose(p.animT, { moving: p.moving, swipeT: heroTimerOut.swipeT, hurtT: heroTimerOut.hurtT, reducedMotion });
-      const extras = heroPassives(puppets.hero, world.inventory?.passives ?? {}); // the title's world has none
+      const extras = heroExtras(puppets.hero, world.inventory?.passives ?? {}, puppets.accessory); // the title's world has none
       const tipState = { moving: p.moving, reducedMotion };
       drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, blinking, extras, (x) => tipPose(p.animT, tipState, x));
       continue;

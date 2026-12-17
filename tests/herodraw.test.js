@@ -208,3 +208,67 @@ test('the matrix is the identity again after the passives are drawn', () => {
   drawRig(ctx, rig, WALK_POSE, (p) => ({ id: p.id }), activePassives(rig, { sharpBone: 5, quickTendrils: 5, abyssalPull: 5 }), tipOf);
   assert.deepEqual(ctx.m, IDENTITY);
 });
+
+// The accessories: a crown after the head, and horns after the cloak; both hang from the head. The fake cache names each by its file.
+const CROWN = 'passive:hero/accessories/bone-crown.svg';
+const HORNS = 'passive:hero/accessories/horns.svg';
+const withAccessories = {
+  ...rig,
+  accessories: [
+    { id: 'boneCrown', file: 'hero/accessories/bone-crown.svg', parent: 'head', after: 'head' },
+    { id: 'horns', file: 'hero/accessories/horns.svg', parent: 'head', after: 'cloak' },
+  ],
+};
+
+// The Wardrobe preview drawn with this accessory worn, on this rig; returns the draw log.
+function previewLog(accessory, hero = withAccessories) {
+  const ctx = fakeCtx();
+  ctx.clearRect = () => {};
+  const canvas = { clientWidth: 70, clientHeight: 50, width: 0, height: 0, getContext: () => ctx };
+  const cache = { worldSize: () => ({ w: 40, h: 60 }), get: () => ({ width: 40, height: 60 }) };
+  drawHeroPreview(canvas, { ...fakePuppets(), hero, accessory }, cache, 0.3, false, 1);
+  return ctx.log;
+}
+
+test('the crown is drawn right after the head, in the head\'s matrix', () => {
+  const log = previewLog('boneCrown');
+  const ids = log.map((x) => x.id);
+  assert.equal(ids.indexOf(CROWN), ids.indexOf('head') + 1);
+  assert.deepEqual(log.find((x) => x.id === CROWN).m, log.find((x) => x.id === 'head').m);
+});
+
+test('horns are drawn right after the cloak, in the head\'s matrix, and the crown is not drawn', () => {
+  const log = previewLog('horns');
+  const ids = log.map((x) => x.id);
+  assert.equal(ids.indexOf(HORNS), ids.indexOf('cloak') + 1);
+  assert.deepEqual(log.find((x) => x.id === HORNS).m, log.find((x) => x.id === 'head').m);
+  assert.ok(!ids.includes(CROWN));
+});
+
+test('no accessory, an id the rig does not have, or a rig without accessories draws only the hero', () => {
+  assert.deepEqual(previewLog(null).map((x) => x.id), ORDER);
+  assert.deepEqual(previewLog('neon').map((x) => x.id), ORDER);
+  assert.deepEqual(previewLog('boneCrown', rig).map((x) => x.id), ORDER);
+});
+
+test('the Wardrobe preview leaves at least 20% of the hero height above its box, so a crown is not clipped', () => {
+  const ctx = fakeCtx();
+  const sets = [];
+  const setTransform = ctx.setTransform;
+  ctx.setTransform = (...m) => {
+    sets.push(m);
+    setTransform(...m);
+  };
+  ctx.clearRect = () => {};
+  const canvas = { clientWidth: 70, clientHeight: 50, width: 0, height: 0, getContext: () => ctx };
+  const cache = { worldSize: () => ({ w: 40, h: 60 }), get: () => ({ width: 40, height: 60 }) };
+  const base = fakePuppets();
+  // Every piece is as tall as the hero's box at this zoom, so the transform of the hero shows where the box top is.
+  const puppets = { ...base, cache: { ...base.cache, part: (r, id, worldH, zoom) => ({ id, width: 40 * zoom, height: 60 * zoom }) } };
+  drawHeroPreview(canvas, puppets, cache, 0.3, false, 1);
+  const [, , , sy, , f] = sets[1]; // sets[0] is the reset to identity; sets[1] is the hero
+  const [, vy, , vh] = rig.viewBox;
+  const boxH = sy * vh;
+  const boxTop = f + vy * sy;
+  assert.ok(boxTop >= 0.2 * boxH, `box top ${boxTop} is under 20% of the hero height ${boxH}`);
+});

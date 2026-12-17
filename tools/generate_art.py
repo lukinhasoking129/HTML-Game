@@ -1671,6 +1671,79 @@ def passive_parts():
     print(f'parts/hero: {len(items)} passive pieces, {len(PASSIVES)} passives x 3 levels')
 
 
+# ---------------------------------------------------------------- hero accessories: a bone crown and a pair of horns
+# Worn pieces, always on (no levels). They use the watcher's grid and the hero's scale, like the passives: the crown is
+# drawn over the hood, the horns behind it. The shapes are the hero's bone (BONE, DARK_BONE) and the same outline.
+def grid_pts(lst):
+    return [grid_pt(*q) for q in lst]
+
+
+def horn(A, ctrl, widths, rings=()):
+    """a bone horn or fang: bone, a darker belly (the inner half of the body) and a few short ring slivers."""
+    body = tentacle(grid_pts(ctrl), [w * GRID for w in widths], 9)
+    core = tentacle(grid_pts(ctrl), [w * GRID * 0.45 for w in widths], 9)
+    lines = [A.sliver(grid_pts(r), 0.6) for r in rings]
+    A.group([(jitter(body, 0.25, A.rnd), BONE, 1.0)], [(DARK_BONE, [(x, y + 0.1 * GRID) for x, y in core])] + lines)
+
+
+def band(A, ctrl, widths):
+    """the strip of the crown that wraps around the hood."""
+    body = tentacle(grid_pts(ctrl), [w * GRID for w in widths], 11)
+    A.group([(jitter(body, 0.2, A.rnd), DARK_BONE, 1.0)])
+
+
+def bone_crown():
+    """a crown of 4 bone teeth (a jaw turned upside down) on a bone band over the hood."""
+    A = new_art(302)
+    for x, y, alt, inc in [(-1.15, -1.85, 1.35, -0.4), (-0.3, -2.1, 1.25, -0.1), (0.6, -2.1, 1.75, 0.15), (1.45, -1.75, 1.3, 0.45)]:
+        A.group([(jitter(grid_pts([(x - 0.42, y), (x + inc, y - alt), (x + 0.42, y)]), 0.2, A.rnd), BONE, 1.0)])
+    band(A, [(-1.85, -0.95), (-1.5, -1.8), (-0.4, -2.12), (0.8, -2.1), (1.75, -1.7), (2.0, -0.85)], [0.2, 0.36, 0.4, 0.4, 0.36, 0.2])
+    return A
+
+
+def horns():
+    """a pair of bone horns curving up and out from behind the hood, the right one higher."""
+    A = new_art(312)
+    horn(A, [(1.1, -1.5), (2.45, -2.1), (2.85, -3.15), (2.35, -4.0)], [0.9, 0.68, 0.42, 0],
+         [[(2.05, -2.35), (2.55, -1.75)], [(2.5, -3.0), (3.05, -2.85)]])
+    horn(A, [(-1.3, -1.25), (-2.5, -1.65), (-3.05, -2.5), (-2.8, -3.15)], [0.82, 0.6, 0.38, 0],
+         [[(-2.2, -1.9), (-2.55, -1.25)]])
+    return A
+
+
+ACCESSORIES = [('boneCrown', 'bone-crown.svg', 'head', 'head', bone_crown), ('horns', 'horns.svg', 'head', 'cloak', horns)]
+ACCESSORIES_NOTE = ('accessories: worn pieces that are always on (no levels), each one with id, file, parent, after and '
+                    'viewBox (optional, as for the passives).')
+
+
+def accessory_parts():
+    """Writes parts/hero/accessories/<file>.svg for the bone crown and the horns, and the list "accessories" (and the note)
+    into parts/hero.json. Run after passive_parts(), which writes the note that this one extends."""
+    folder = OUT / 'parts' / 'hero' / 'accessories'
+    folder.mkdir(parents=True, exist_ok=True)
+    items = []
+    for accessory_id, file_name, parent, after, draw in ACCESSORIES:
+        A = draw()
+        b = box(A)
+        vb, own = VIEWBOX, b[0] < VIEWBOX[0] or b[1] < VIEWBOX[1] or b[2] > VIEWBOX[0] + VIEWBOX[2] or b[3] > VIEWBOX[1] + VIEWBOX[3]
+        if own:   # the piece goes past the hero's viewBox: a bigger one, written in the json (as the passives do)
+            vb = [min(VIEWBOX[0], b[0] - 3), min(VIEWBOX[1], b[1] - 3)]
+            vb += [max(VIEWBOX[0] + VIEWBOX[2], b[2] + 3) - vb[0], max(VIEWBOX[1] + VIEWBOX[3], b[3] + 3) - vb[1]]
+        (folder / file_name).write_text(Art.markup(vb, A.layers), encoding='utf-8', newline='\n')
+        item = dict(id=accessory_id, file=f'hero/accessories/{file_name}', parent=parent, after=after)
+        if own:
+            item['viewBox'] = [round(v, 2) for v in vb]
+        items.append(item)
+        print(f'{file_name}: parent {parent}, after {after}, {len(A.layers)} layers, viewBox {vb[2]:.1f} x {vb[3]:.1f}'
+              f'{" (own)" if own else ""}')
+    path = OUT / 'parts' / 'hero.json'
+    info = json.loads(path.read_text(encoding='utf-8'))
+    info['note'] = HERO_PASSIVES_NOTE + ' ' + ACCESSORIES_NOTE
+    info['accessories'] = items
+    path.write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    print(f'parts/hero: {len(items)} accessories')
+
+
 # ---------------------------------------------------------------- puppet parts of the enemies
 # Each enemy is cut into pieces that turn on their own pivots. A piece is a slice of the sprite's layers, written with the
 # sprite's full viewBox, so the pieces put back in order rebuild assets/enemy-<type>.svg byte for byte.
@@ -1798,6 +1871,7 @@ if __name__ == '__main__':
     # the hero and the enemies cut into paper puppets: each one writes its sprite and its parts (outlines in PUPPETS)
     puppet_parts('hero', 'hero.svg')
     passive_parts()   # the 6 passives as pieces on the hero: after puppet_parts('hero'), which writes hero.json
+    accessory_parts()   # the bone crown and the horns: after passive_parts(), which writes the note this one extends
     puppet_parts('crawler')
     puppet_parts('flyer')
     puppet_parts('brute')

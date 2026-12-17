@@ -77,7 +77,7 @@ const title = await import('../src/ui/title.js');
 const achievements = await import('../src/ui/achievements.js');
 const { ACHIEVEMENTS } = await import('../src/data/achievements.js');
 const wardrobe = await import('../src/ui/wardrobe.js');
-const { COLORS } = await import('../src/data/cosmetics.js');
+const { COLORS, ACCESSORIES } = await import('../src/data/cosmetics.js');
 
 function classes(el) {
   return el.className.split(' ').filter(Boolean);
@@ -335,29 +335,79 @@ test('achievements: Back and Esc call onBack; unmount removes the Esc listener',
 // ---------- Wardrobe ----------
 
 function wardrobeSave(over = {}) {
-  return { achievements: {}, cosmetics: { color: null }, ...over };
+  return { achievements: {}, cosmetics: { color: null, accessory: null }, ...over };
 }
 
+// The first wardrobe row is the colours, the second the accessories.
 function mountWardrobe(save) {
   const root = new FakeEl('div');
-  const calls = { back: 0, picks: [] };
-  wardrobe.mount(root, { save, onPick: (id) => calls.picks.push(id), onBack: () => (calls.back += 1) });
-  const swatches = buttons(root).filter((b) => classes(b).includes('ag-btn-small'));
-  return { root, calls, swatches };
+  const calls = { back: 0, picks: [], accessoryPicks: [] };
+  wardrobe.mount(root, {
+    save,
+    onPick: (id) => calls.picks.push(id),
+    onPickAccessory: (id) => calls.accessoryPicks.push(id),
+    onBack: () => (calls.back += 1),
+  });
+  const [colourRow, accessoryRow] = findAll(root, hasClass('ag-wardrobe-row'));
+  return { root, calls, swatches: buttons(colourRow), accessorySwatches: buttons(accessoryRow) };
 }
 
 const pressed = (b) => b.attrs['aria-pressed'];
 
-test('wardrobe: with no colour earned, only None is offered, with a hint', () => {
-  const { root, swatches } = mountWardrobe(wardrobeSave());
+test('wardrobe: with nothing earned, only None is offered in both rows, with one hint for both', () => {
+  const { root, swatches, accessorySwatches } = mountWardrobe(wardrobeSave());
   assert.deepEqual(swatches.map((b) => b._text), ['None']);
-  assert.equal(find(root, hasClass('ag-unlock'))._text, 'Earn achievements to unlock colors.');
+  assert.deepEqual(accessorySwatches.map((b) => b._text), ['None']);
+  assert.equal(find(root, hasClass('ag-unlock'))._text, 'Earn achievements to unlock colors and accessories.');
 });
 
 test('wardrobe: earned colours follow the COLORS order after None, with no hint', () => {
   const { root, swatches } = mountWardrobe(wardrobeSave({ achievements: { hardWin: 'x', firstEvolution: 'x' } }));
   assert.deepEqual(swatches.map((b) => b._text), ['None', COLORS.bone.name, COLORS.oldGold.name]);
   assert.equal(find(root, hasClass('ag-unlock')), null);
+});
+
+test('wardrobe: the accessory row offers None and the earned accessories in ACCESSORIES order', () => {
+  const { root, accessorySwatches } = mountWardrobe(wardrobeSave({ achievements: { endless20: 'x', fourPassives: 'x' } }));
+  assert.deepEqual(accessorySwatches.map((b) => b._text), ['None', ACCESSORIES.boneCrown.name, ACCESSORIES.horns.name]);
+  assert.equal(find(root, hasClass('ag-unlock')), null);
+  assert.equal(findAll(root, (el) => el._text === 'Accessory').length, 1);
+});
+
+test('wardrobe: an earned accessory alone hides the hint, and a colour is still None', () => {
+  const { root, swatches, accessorySwatches } = mountWardrobe(wardrobeSave({ achievements: { endless20: 'x' } }));
+  assert.deepEqual(swatches.map((b) => b._text), ['None']);
+  assert.deepEqual(accessorySwatches.map((b) => b._text), ['None', ACCESSORIES.horns.name]);
+  assert.equal(find(root, hasClass('ag-unlock')), null);
+});
+
+test('wardrobe: the worn accessory is pressed; an unknown or locked one marks None', () => {
+  const worn = mountWardrobe(wardrobeSave({ achievements: { endless20: 'x' }, cosmetics: { accessory: 'horns' } })).accessorySwatches;
+  assert.deepEqual(worn.map(pressed), ['false', 'true']);
+  const locked = mountWardrobe(wardrobeSave({ achievements: {}, cosmetics: { accessory: 'horns' } })).accessorySwatches;
+  assert.deepEqual(locked.map(pressed), ['true']);
+  const unknown = mountWardrobe(wardrobeSave({ achievements: { endless20: 'x' }, cosmetics: { accessory: 'wine' } })).accessorySwatches;
+  assert.deepEqual(unknown.map(pressed), ['true', 'false']);
+});
+
+test('wardrobe: clicking an accessory calls onPickAccessory only, and None calls it with null', () => {
+  const { accessorySwatches, calls } = mountWardrobe(wardrobeSave({ achievements: { endless20: 'x', fourPassives: 'x' }, cosmetics: { accessory: 'horns' } }));
+  accessorySwatches[1].click();
+  assert.deepEqual(calls.accessoryPicks, ['boneCrown']);
+  assert.deepEqual(accessorySwatches.map(pressed), ['false', 'true', 'false']);
+  accessorySwatches[0].click();
+  assert.deepEqual(calls.accessoryPicks, ['boneCrown', null]);
+  assert.deepEqual(accessorySwatches.map(pressed), ['true', 'false', 'false']);
+  assert.deepEqual(calls.picks, []);
+});
+
+test('wardrobe: with a colour and an accessory worn, the focus stays on the colour', () => {
+  const { swatches, accessorySwatches } = mountWardrobe(wardrobeSave({
+    achievements: { thousandKills: 'x', endless20: 'x' },
+    cosmetics: { color: 'wine', accessory: 'horns' },
+  }));
+  assert.equal(swatches[1].focused, true);
+  assert.equal(accessorySwatches[1].focused, false);
 });
 
 test('wardrobe: an unknown colour id in the save marks None', () => {

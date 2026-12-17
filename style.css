@@ -1093,7 +1093,14 @@ body {
   }
 
   .ag-wardrobe-preview {
-    height: 110px;
+    height: 104px;
+  }
+}
+
+/* Phones held upright: with every colour and accessory earned the buttons wrap, so the preview gives up some height. */
+@media (orientation: portrait) and (max-width: 480px) {
+  .ag-wardrobe-preview {
+    height: 220px;
   }
 }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { COLORS, equippedColor, recolor } from '../src/data/cosmetics.js';
+import { COLORS, ACCESSORIES, equippedColor, equippedAccessory, recolor } from '../src/data/cosmetics.js';
 import { ACHIEVEMENTS } from '../src/data/achievements.js';
 
 const HEX = /#[0-9a-f]{6}\b/gi;
@@ -79,5 +79,35 @@ test('equippedColor gives an earned colour and leaves the save unchanged', () =>
   const save = { cosmetics: { color: 'wine', accessory: null, effect: null }, achievements: { thousandKills: '2026-01-01' } };
   const copy = structuredClone(save);
   assert.equal(equippedColor(save), 'wine');
+  assert.deepEqual(save, copy);
+});
+
+test('each accessory unlocks through an existing achievement that names it', () => {
+  for (const [id, accessory] of Object.entries(ACCESSORIES)) {
+    assert.ok(Object.hasOwn(ACHIEVEMENTS, accessory.unlock), `${id} unlock ${accessory.unlock}`);
+    assert.equal(ACHIEVEMENTS[accessory.unlock].unlocks, accessory.name, id);
+  }
+});
+
+test('equippedAccessory gives nothing when no accessory is chosen, or the save has no cosmetics', () => {
+  assert.equal(equippedAccessory({ cosmetics: { accessory: null }, achievements: EARNED }), null);
+  assert.equal(equippedAccessory({ achievements: EARNED }), null);
+});
+
+test('equippedAccessory rejects ids that are not accessories, including colours and inherited names', () => {
+  for (const id of ['nope', 'wine', 'toString', '__proto__', 'constructor']) {
+    assert.equal(equippedAccessory({ cosmetics: { accessory: id }, achievements: EARNED }), null, id);
+  }
+});
+
+test('equippedAccessory withholds an accessory whose achievement is not earned', () => {
+  assert.equal(equippedAccessory({ cosmetics: { accessory: 'horns' }, achievements: {} }), null);
+  assert.equal(equippedAccessory({ cosmetics: { accessory: 'boneCrown' }, achievements: { endless20: '2026-01-01' } }), null);
+});
+
+test('equippedAccessory gives an earned accessory and leaves the save unchanged', () => {
+  const save = { cosmetics: { color: null, accessory: 'boneCrown', effect: null }, achievements: { fourPassives: '2026-01-01' } };
+  const copy = structuredClone(save);
+  assert.equal(equippedAccessory(save), 'boneCrown');
   assert.deepEqual(save, copy);
 });

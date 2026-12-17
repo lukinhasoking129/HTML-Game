@@ -8,7 +8,7 @@
  ],
  "root": "cloak",
  "blink": "hero/head_blink.svg",
- "note": "pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; order is the drawing order; file is relative to parts/. passives: each passive has levels 1, 3 and 5, and each level is a complete set that replaces the previous one (it does not add to it). The game uses set 1 for levels 1-2, set 3 for levels 3-4 and set 5 for level 5. Each item: id = the passive; level; file (relative to parts/); parent = the hero piece it moves with (null = it stays on the ground, only the body moves it); after = the hero piece drawn just behind it (null = drawn at the back, before all the others); pivot, side and delay (optional) = a tentacle tip that takes its own step: pivot = where it is anchored, side = the foot it follows (-1 left, 0 middle, 1 right), delay = how far it lags behind that foot, as a fraction of the step cycle; replaces (optional) = the hero piece it takes the place of (same order and pose); viewBox (optional) = its own viewBox, when the piece goes past the hero's.",
+ "note": "pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; order is the drawing order; file is relative to parts/. passives: each passive has levels 1, 3 and 5, and each level is a complete set that replaces the previous one (it does not add to it). The game uses set 1 for levels 1-2, set 3 for levels 3-4 and set 5 for level 5. Each item: id = the passive; level; file (relative to parts/); parent = the hero piece it moves with (null = it stays on the ground, only the body moves it); after = the hero piece drawn just behind it (null = drawn at the back, before all the others); pivot, side and delay (optional) = a tentacle tip that takes its own step: pivot = where it is anchored, side = the foot it follows (-1 left, 0 middle, 1 right), delay = how far it lags behind that foot, as a fraction of the step cycle; replaces (optional) = the hero piece it takes the place of (same order and pose); viewBox (optional) = its own viewBox, when the piece goes past the hero's. accessories: worn pieces that are always on (no levels), each one with id, file, parent, after and viewBox (optional, as for the passives).",
  "parts": [
   {
    "id": "lining",
@@ -448,6 +448,32 @@
    "file": "hero/passives/hunger-5-veins.svg",
    "parent": "cloak",
    "after": "cloak"
+  }
+ ],
+ "accessories": [
+  {
+   "id": "boneCrown",
+   "file": "hero/accessories/bone-crown.svg",
+   "parent": "head",
+   "after": "head",
+   "viewBox": [
+    -5.85,
+    -21.77,
+    110.2,
+    115.53
+   ]
+  },
+  {
+   "id": "horns",
+   "file": "hero/accessories/horns.svg",
+   "parent": "head",
+   "after": "cloak",
+   "viewBox": [
+    -7.25,
+    -21.67,
+    111.59,
+    115.42
+   ]
   }
  ]
 }

@@ -25,15 +25,14 @@ export function windupProgress(shotT, every, windup) {
 
 // Loads a rig: the piece list and the piece images. The enemy type comes from the name (enemy-crawler -> crawler).
 // info.root names the piece the body turns around; it is not always the first piece without a parent (legs have none).
-// swap (optional) recolours every piece, the blink and the passives the same way (see loadImage in sprites.js).
+// swap (optional) recolours every piece, the blink, the passives and the accessories the same way (see loadImage in sprites.js).
 export async function loadRig(name, swap = null) {
   const base = 'assets/parts/';
   const res = await fetch(base + name + '.json');
   if (!res.ok) throw new Error('Could not load ' + base + name + '.json');
   const info = await res.json();
-  const parts = await Promise.all(
-    info.parts.map(async (p) => ({ ...p, img: await loadImage(base + p.file, swap) })),
-  );
+  const load = (list) => Promise.all(list.map(async (p) => ({ ...p, img: await loadImage(base + p.file, swap) })));
+  const parts = await load(info.parts);
   const byId = Object.fromEntries(parts.map((p) => [p.id, p]));
   if (!byId[info.root]) throw new Error('No root piece ' + info.root + ' in ' + name);
   const rig = {
@@ -49,7 +48,10 @@ export async function loadRig(name, swap = null) {
     rig.blink = await loadImage(base + info.blink, swap);
   }
   if (info.passives) { // the hero's passive pieces: each set is drawn only while its passive is owned (activePassives)
-    rig.passives = await Promise.all(info.passives.map(async (p) => ({ ...p, img: await loadImage(base + p.file, swap) })));
+    rig.passives = await load(info.passives);
+  }
+  if (info.accessories) { // the hero's accessories: drawn only while equipped (see draw.js heroExtras)
+    rig.accessories = await load(info.accessories);
   }
   return rig;
 }

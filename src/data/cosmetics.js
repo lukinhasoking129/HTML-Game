@@ -32,6 +32,19 @@ export function equippedColor(save) {
   return Object.hasOwn(save.achievements, COLORS[id].unlock) ? id : null;
 }
 
+// Hero accessories: pieces drawn on the head (their files are listed in assets/parts/hero.json). unlock is the achievement that opens it.
+export const ACCESSORIES = Object.freeze({
+  boneCrown: { name: 'Bone Crown', unlock: 'fourPassives' },
+  horns: { name: 'Horns', unlock: 'endless20' },
+});
+
+// The accessory id saved as equipped, when it is a known accessory and its achievement is earned; otherwise null.
+export function equippedAccessory(save) {
+  const id = save.cosmetics?.accessory;
+  if (typeof id !== 'string' || !Object.hasOwn(ACCESSORIES, id)) return null;
+  return Object.hasOwn(save.achievements, ACCESSORIES[id].unlock) ? id : null;
+}
+
 // Replaces each #rrggbb that swap lists (any letter case) in one pass; the rest of the text stays as it is.
 export function recolor(svgText, swap) {
   if (!swap) return svgText;

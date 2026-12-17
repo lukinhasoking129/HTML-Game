@@ -19,7 +19,7 @@ import { loadRig, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
 import { snapshotPrev, lerpIn, lerpOut } from './render/interp.js';
 import { MAX_ALIVE } from './data/waves.js';
-import { COLORS, equippedColor } from './data/cosmetics.js';
+import { COLORS, equippedColor, equippedAccessory } from './data/cosmetics.js';
 import { createAudio } from './audio/engine.js';
 import { createCues, cuesFor, heartDue } from './audio/cues.js';
 import { createMusic } from './audio/music.js';
@@ -140,7 +140,7 @@ function resize() {
   world.view.zoom = computeZoom(window.innerWidth, window.innerHeight);
   world.view.dpr = dpr;
   if (sprites) cache = createSpriteCache(sprites, dpr);
-  if (puppets) puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig, boss: bossRig };
+  if (puppets) puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig, boss: bossRig, accessory: puppets.accessory };
 }
 
 window.addEventListener('resize', resize);
@@ -184,7 +184,7 @@ try {
   console.error('The Matriarch paper puppet did not load; she is drawn as a sprite.', err);
 }
 cache = createSpriteCache(sprites, dpr);
-puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig, boss: bossRig };
+puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig, boss: bossRig, accessory: equippedAccessory(readSave()) };
 debrisPieces = Object.fromEntries([...rigs].map(([type, rig]) => [type, rig.parts.map((part) => part.id)]));
 
 // The hero in a cape colour (a COLORS id, or null for the plain hero). Each colour is loaded once and kept; when calls
@@ -300,6 +300,12 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
         save.cosmetics.color = id;
         persist(save);
         applyHeroColor(id);
+      },
+      onPickAccessory: (id) => {
+        const save = readSave();
+        save.cosmetics.accessory = id;
+        persist(save);
+        puppets.accessory = equippedAccessory(save);
       },
     });
   }

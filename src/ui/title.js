@@ -25,6 +25,7 @@ export function mount(root, {
   onEndless,
   onUpgrades,
   onAchievements,
+  onWardrobe,
   onSettings,
   onCredits,
   focusBossRush = false,
@@ -63,6 +64,7 @@ export function mount(root, {
   const endless = button('ag-btn', 'Endless', onEndless);
   const upgrades = button('ag-btn ag-btn-small', 'Upgrades', onUpgrades);
   const achievements = button('ag-btn ag-btn-small', 'Achievements', onAchievements);
+  const wardrobe = button('ag-btn ag-btn-small', 'Wardrobe', onWardrobe);
   const settings = button('ag-btn ag-btn-small', 'Settings', onSettings);
   const credits = button('ag-btn ag-btn-small', 'Credits', onCredits);
 
@@ -78,7 +80,7 @@ export function mount(root, {
   );
   const bottom = make('div', 'ag-title-bottom');
   const small = make('div', 'ag-title-row'); // the four small buttons side by side keep the menu short
-  small.append(upgrades, achievements, settings, credits);
+  small.append(upgrades, achievements, wardrobe, settings, credits);
   const modes = make('div', 'ag-title-row ag-title-modes'); // Boss Rush and Endless share a line
   const endlessCol = make('div', 'ag-mode');
   endlessCol.append(endless);

@@ -1,6 +1,7 @@
 // Paper-puppet rendering of an enemy. The pieces listed in assets/parts/<name>.json are drawn with the poses from
 // puppetpose.js. Each walk frame and each wind-up frame is baked once per size, on canvas, and then drawn like a sprite.
 import { puppetPose, PUPPET_PERIOD } from './puppetpose.js';
+import { loadImage } from './sprites.js';
 
 export const FRAMES = 10; // frames in one walk cycle; each one is baked once
 export const WINDUP_FRAMES = 4; // frames of a shot's wind-up, from calm (0) to full (1); each one is baked once
@@ -24,18 +25,14 @@ export function windupProgress(shotT, every, windup) {
 
 // Loads a rig: the piece list and the piece images. The enemy type comes from the name (enemy-crawler -> crawler).
 // info.root names the piece the body turns around; it is not always the first piece without a parent (legs have none).
-export async function loadRig(name) {
+// swap (optional) recolours every piece, the blink and the passives the same way (see loadImage in sprites.js).
+export async function loadRig(name, swap = null) {
   const base = 'assets/parts/';
   const res = await fetch(base + name + '.json');
   if (!res.ok) throw new Error('Could not load ' + base + name + '.json');
   const info = await res.json();
   const parts = await Promise.all(
-    info.parts.map(async (p) => {
-      const img = new Image();
-      img.src = base + p.file;
-      await img.decode();
-      return { ...p, img };
-    }),
+    info.parts.map(async (p) => ({ ...p, img: await loadImage(base + p.file, swap) })),
   );
   const byId = Object.fromEntries(parts.map((p) => [p.id, p]));
   if (!byId[info.root]) throw new Error('No root piece ' + info.root + ' in ' + name);
@@ -49,17 +46,10 @@ export async function loadRig(name) {
     root: byId[info.root],
   };
   if (info.blink) { // the closed-eye head (the hero only): drawn in place of the head while it blinks
-    rig.blink = new Image();
-    rig.blink.src = base + info.blink;
-    await rig.blink.decode();
+    rig.blink = await loadImage(base + info.blink, swap);
   }
   if (info.passives) { // the hero's passive pieces: each set is drawn only while its passive is owned (activePassives)
-    rig.passives = await Promise.all(info.passives.map(async (p) => {
-      const img = new Image();
-      img.src = base + p.file;
-      await img.decode();
-      return { ...p, img };
-    }));
+    rig.passives = await Promise.all(info.passives.map(async (p) => ({ ...p, img: await loadImage(base + p.file, swap) })));
   }
   return rig;
 }

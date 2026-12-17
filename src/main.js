@@ -16,9 +16,10 @@ import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
 import { applyCard, levelCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { loadRig, createPuppetCache } from './render/puppet.js';
-import { drawFrame } from './render/draw.js';
+import { drawFrame, drawHeroPreview } from './render/draw.js';
 import { snapshotPrev, lerpIn, lerpOut } from './render/interp.js';
 import { MAX_ALIVE } from './data/waves.js';
+import { COLORS, equippedColor } from './data/cosmetics.js';
 import { createAudio } from './audio/engine.js';
 import { createCues, cuesFor, heartDue } from './audio/cues.js';
 import { createMusic } from './audio/music.js';
@@ -37,15 +38,17 @@ import * as settingsScreen from './ui/settings.js';
 import * as gameover from './ui/gameover.js';
 import * as upgrades from './ui/upgrades.js';
 import * as achievements from './ui/achievements.js';
+import * as wardrobe from './ui/wardrobe.js';
 import * as credits from './ui/credits.js';
 import * as howto from './ui/howto.js';
 import * as debug from './ui/debug.js';
 
 const SPRITE_NAMES = [
-  'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch',
+  'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch',
   'floor', 'gem-small', 'gem-medium', 'gem-large',
   'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
 ];
+const HERO_SPRITES = ['hero', 'hero-blink']; // take the chosen cape colour; the other sprites and rigs are never recoloured
 const RIG_NAMES = ['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter']; // paper puppets: the enemy types listed here are drawn from their parts, not their sprite
 // URL switches: ?debug=1 shows the debug panel, ?seed=N fixes the seed (N >= 0), ?stress=1 starts stress runs,
 // ?mode=bossrush puts the focus on the Boss Rush button of the title and skips the opening screen (it does not start the run by itself).
@@ -153,8 +156,14 @@ joystick.mount(document.body, canvas); // reacts to touch only; the run reads it
 const padRepeat = { up: createRepeat(), down: createRepeat(), left: createRepeat(), right: createRepeat() };
 const MENU_STEPS = [['up', 'prev'], ['down', 'next'], ['left', 'prev'], ['right', 'next']];
 let padPrev = { a: false, b: false, start: false }; // last frame's buttons, so a press fires once
+// The cape colour's swap table, or null for the plain hero.
+function swapOf(colorId) {
+  return colorId ? COLORS[colorId].swap : null;
+}
+const startSwap = swapOf(equippedColor(readSave()));
 try {
-  sprites = await loadSprites(SPRITE_NAMES);
+  const others = await loadSprites(SPRITE_NAMES);
+  sprites = new Map([...others, ...(await loadSprites(HERO_SPRITES, startSwap))]);
 } catch (err) {
   ui.append(make('p', 'ag-load-error', 'Could not load the game files. Serve the folder over HTTP (see README).'));
   throw err; // stops here: no screens, no loop
@@ -165,7 +174,7 @@ try {
   console.error('Paper puppets did not load; the enemies are drawn as sprites.', err); // the game runs on sprites
 }
 try {
-  heroRig = await loadRig('hero');
+  heroRig = await loadRig('hero', startSwap);
 } catch (err) {
   console.error('The hero paper puppet did not load; the hero is drawn as a sprite.', err);
 }
@@ -177,6 +186,29 @@ try {
 cache = createSpriteCache(sprites, dpr);
 puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig, boss: bossRig };
 debrisPieces = Object.fromEntries([...rigs].map(([type, rig]) => [type, rig.parts.map((part) => part.id)]));
+
+// The hero in a cape colour (a COLORS id, or null for the plain hero). Each colour is loaded once and kept; when calls
+// overlap, the last one asked for wins. If the files fail to load, the hero stays as it was.
+const heroFilesByColor = new Map(); // colour id -> { heroSprites: Map of the hero sprites, rig }
+let heroRequest = 0;
+async function applyHeroColor(colorId) {
+  const request = ++heroRequest;
+  try {
+    if (!heroFilesByColor.has(colorId)) {
+      const swap = swapOf(colorId);
+      const [heroSprites, rig] = await Promise.all([loadSprites(HERO_SPRITES, swap), loadRig('hero', swap)]);
+      heroFilesByColor.set(colorId, { heroSprites, rig });
+    }
+    if (request !== heroRequest) return;
+    const { heroSprites, rig } = heroFilesByColor.get(colorId);
+    heroRig = rig;
+    puppets.hero = rig;
+    for (const name of HERO_SPRITES) sprites.set(name, heroSprites.get(name));
+    cache.clear();
+  } catch (err) {
+    console.error('The hero colour did not load; the hero keeps its colour.', err);
+  }
+}
 
 // Screens: start -> title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
@@ -200,6 +232,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   settingsScreen.unmount();
   upgrades.unmount();
   achievements.unmount();
+  wardrobe.unmount();
   credits.unmount();
   howto.unmount();
   const wantHud = next === 'settings' ? settingsFrom === 'paused' : HUD_MODES.has(next);
@@ -221,6 +254,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
       onEndless: () => beginRun({ mode: 'endless' }),
       onUpgrades: () => show('upgrades'),
       onAchievements: () => show('achievements'),
+      onWardrobe: () => show('wardrobe'),
       onSettings: openSettings,
       onCredits: () => show('credits'),
       focusBossRush: bossRushFocus,
@@ -257,6 +291,18 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   }
   if (next === 'start') startScreen.mount(ui, { onStart: startFromStart, coarse: coarsePointer });
   if (next === 'achievements') achievements.mount(ui, { save: readSave(), onBack: () => show('title') });
+  if (next === 'wardrobe') {
+    wardrobe.mount(ui, {
+      save: readSave(),
+      onBack: () => show('title'),
+      onPick: (id) => {
+        const save = readSave();
+        save.cosmetics.color = id;
+        persist(save);
+        applyHeroColor(id);
+      },
+    });
+  }
   if (next === 'credits') credits.mount(ui, { onBack: () => show('title') });
   if (next === 'howto') {
     howto.mount(ui, {
@@ -508,7 +554,7 @@ startLoop({
       }
       if (bPress) {
         if (mode === 'paused') show('run');
-        else if (mode === 'settings' || mode === 'upgrades' || mode === 'achievements' || mode === 'credits') pressEscape();
+        else if (mode === 'settings' || mode === 'upgrades' || mode === 'achievements' || mode === 'wardrobe' || mode === 'credits') pressEscape();
       }
     }
     if (keyboard.consume('KeyM')) {
@@ -521,7 +567,7 @@ startLoop({
       audio.setVolumes(settings);
     }
 
-    if (mode === 'title') {
+    if (mode === 'title' || mode === 'wardrobe') {
       world.player.animT += dt; // the hero breathes behind the title
       if (!settings.reducedMotion) updateTitleCrowd(world, dt); // still with reduced motion
     } else if (mode === 'run') {
@@ -565,6 +611,8 @@ startLoop({
       coarse: coarsePointer,
       puppets,
     });
+    const previewCanvas = wardrobe.preview();
+    if (mode === 'wardrobe' && previewCanvas) drawHeroPreview(previewCanvas, puppets, cache, world.player.animT, settings.reducedMotion, dpr);
     lerpOut(world, cam);
     // Sounds for this frame's events and the low-hp heartbeat; both run before the events are cleared.
     const soundNow = performance.now() / 1000;

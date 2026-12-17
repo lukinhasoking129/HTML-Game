@@ -1,0 +1,83 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { COLORS, equippedColor, recolor } from '../src/data/cosmetics.js';
+import { ACHIEVEMENTS } from '../src/data/achievements.js';
+
+const HEX = /#[0-9a-f]{6}\b/gi;
+const heroFiles = [
+  'assets/hero.svg',
+  'assets/hero-blink.svg',
+  ...readdirSync(new URL('../assets/parts/hero', import.meta.url), { recursive: true })
+    .filter((f) => f.endsWith('.svg'))
+    .map((f) => 'assets/parts/hero/' + f.replaceAll('\\', '/')),
+];
+const heroText = Object.fromEntries(heroFiles.map((f) => [f, readFileSync(new URL('../' + f, import.meta.url), 'utf8')]));
+const tokens = (text) => text.match(HEX) ?? [];
+const stripColours = (text) => text.replace(HEX, '#');
+
+for (const [id, color] of Object.entries(COLORS)) {
+  test(`${id}: recolour changes only the listed colours and keeps the rest of each hero SVG`, () => {
+    for (const file of heroFiles) {
+      const before = heroText[file];
+      const after = recolor(before, color.swap);
+      const orig = tokens(before);
+      const out = tokens(after);
+      assert.equal(out.length, orig.length, file);
+      orig.forEach((hex, i) => {
+        const key = hex.toLowerCase();
+        const expected = Object.hasOwn(color.swap, key) ? color.swap[key] : key;
+        assert.equal(out[i].toLowerCase(), expected, `${file}, colour ${i}`);
+      });
+      assert.equal(stripColours(after), stripColours(before), file);
+    }
+  });
+
+  test(`${id}: no original colour of the table is left in the hero SVGs`, () => {
+    for (const file of heroFiles) {
+      const out = tokens(recolor(heroText[file], color.swap)).map((t) => t.toLowerCase());
+      for (const key of Object.keys(color.swap)) assert.ok(!out.includes(key), `${file} still has ${key}`);
+    }
+  });
+
+  test(`${id}: every colour of the table appears in some hero SVG`, () => {
+    const all = heroFiles.map((f) => heroText[f].toLowerCase()).join('\n');
+    for (const key of Object.keys(color.swap)) assert.ok(all.includes(key), `${key} is not in the hero SVGs`);
+  });
+}
+
+test('each colour unlocks through an existing achievement that names it', () => {
+  for (const [id, color] of Object.entries(COLORS)) {
+    assert.ok(Object.hasOwn(ACHIEVEMENTS, color.unlock), `${id} unlock ${color.unlock}`);
+    assert.equal(ACHIEVEMENTS[color.unlock].unlocks, `${color.name} color`, id);
+  }
+});
+
+test('recolor matches colours in any letter case and does not chain swaps', () => {
+  const swap = { '#aaaaaa': '#bbbbbb', '#bbbbbb': '#cccccc' };
+  assert.equal(recolor('#AAAAAA #bbbbbb', swap), '#bbbbbb #cccccc');
+  assert.equal(recolor('<svg fill="#AbCdEf"/>', null), '<svg fill="#AbCdEf"/>');
+});
+
+const EARNED = Object.fromEntries(Object.keys(ACHIEVEMENTS).map((id) => [id, '2026-01-01']));
+
+test('equippedColor gives nothing when no colour is chosen', () => {
+  assert.equal(equippedColor({ cosmetics: { color: null }, achievements: EARNED }), null);
+});
+
+test('equippedColor rejects ids that are not colours, including inherited property names', () => {
+  for (const id of ['nope', 'toString', '__proto__', 'constructor']) {
+    assert.equal(equippedColor({ cosmetics: { color: id }, achievements: EARNED }), null, id);
+  }
+});
+
+test('equippedColor withholds a colour whose achievement is not earned', () => {
+  assert.equal(equippedColor({ cosmetics: { color: 'wine' }, achievements: {} }), null);
+});
+
+test('equippedColor gives an earned colour and leaves the save unchanged', () => {
+  const save = { cosmetics: { color: 'wine', accessory: null, effect: null }, achievements: { thousandKills: '2026-01-01' } };
+  const copy = structuredClone(save);
+  assert.equal(equippedColor(save), 'wine');
+  assert.deepEqual(save, copy);
+});

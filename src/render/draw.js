@@ -503,6 +503,31 @@ export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+// The hero alone on its own canvas (the Wardrobe), idle, at the size the canvas is shown.
+export function drawHeroPreview(canvas, puppets, cache, t, reducedMotion, dpr) {
+  const w = Math.round(canvas.clientWidth * dpr);
+  const h = Math.round(canvas.clientHeight * dpr);
+  if (w === 0 || h === 0) return;
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const size = cache.worldSize('hero');
+  const zoom = (canvas.clientHeight * 0.8) / size.h;
+  const eyeX = w / 2 - (0.5 - HERO_EYE_X) * ((h * 0.8 * size.w) / size.h);
+  const footY = h * 0.92;
+  if (puppets?.hero) {
+    drawHeroPuppet(ctx, puppets, heroPuppetPose(t, { moving: false, reducedMotion }), eyeX, footY, 1, size.h, zoom, false);
+  } else {
+    const c = cache.get('hero', size.h, zoom);
+    ctx.drawImage(c, eyeX - HERO_EYE_X * c.width, footY - c.height);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 // The Matriarch as a paper puppet, drawn live from the cache's pieces at the sprite's size: the viewBox maps to the sprite's box
 // (c, centred on x, y, its bottom at the feet), as the sprite is drawn; facing mirrors it. With pose.sink > 0 everything
 // below the ground line is cut away, so she sinks into and rises out of the ground.

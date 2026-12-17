@@ -76,6 +76,8 @@ const gameover = await import('../src/ui/gameover.js');
 const title = await import('../src/ui/title.js');
 const achievements = await import('../src/ui/achievements.js');
 const { ACHIEVEMENTS } = await import('../src/data/achievements.js');
+const wardrobe = await import('../src/ui/wardrobe.js');
+const { COLORS } = await import('../src/data/cosmetics.js');
 
 function classes(el) {
   return el.className.split(' ').filter(Boolean);
@@ -112,6 +114,7 @@ beforeEach(() => {
   gameover.unmount();
   title.unmount();
   achievements.unmount();
+  wardrobe.unmount();
   for (const k of Object.keys(docListeners)) docListeners[k] = [];
 });
 
@@ -329,6 +332,98 @@ test('achievements: Back and Esc call onBack; unmount removes the Esc listener',
   assert.equal(keydownCount(), 0);
 });
 
+// ---------- Wardrobe ----------
+
+function wardrobeSave(over = {}) {
+  return { achievements: {}, cosmetics: { color: null }, ...over };
+}
+
+function mountWardrobe(save) {
+  const root = new FakeEl('div');
+  const calls = { back: 0, picks: [] };
+  wardrobe.mount(root, { save, onPick: (id) => calls.picks.push(id), onBack: () => (calls.back += 1) });
+  const swatches = buttons(root).filter((b) => classes(b).includes('ag-btn-small'));
+  return { root, calls, swatches };
+}
+
+const pressed = (b) => b.attrs['aria-pressed'];
+
+test('wardrobe: with no colour earned, only None is offered, with a hint', () => {
+  const { root, swatches } = mountWardrobe(wardrobeSave());
+  assert.deepEqual(swatches.map((b) => b._text), ['None']);
+  assert.equal(find(root, hasClass('ag-unlock'))._text, 'Earn achievements to unlock colors.');
+});
+
+test('wardrobe: earned colours follow the COLORS order after None, with no hint', () => {
+  const { root, swatches } = mountWardrobe(wardrobeSave({ achievements: { hardWin: 'x', firstEvolution: 'x' } }));
+  assert.deepEqual(swatches.map((b) => b._text), ['None', COLORS.bone.name, COLORS.oldGold.name]);
+  assert.equal(find(root, hasClass('ag-unlock')), null);
+});
+
+test('wardrobe: an unknown colour id in the save marks None', () => {
+  const { swatches } = mountWardrobe(wardrobeSave({ achievements: { firstEvolution: 'x' }, cosmetics: { color: 'neon' } }));
+  assert.equal(pressed(swatches[0]), 'true');
+  assert.equal(pressed(swatches[1]), 'false');
+  assert.equal(swatches[0].focused, true);
+});
+
+test('wardrobe: the worn colour is pressed and gets the focus', () => {
+  const { swatches } = mountWardrobe(wardrobeSave({ achievements: { thousandKills: 'x' }, cosmetics: { color: 'wine' } }));
+  assert.deepEqual(swatches.map(pressed), ['false', 'true']);
+  assert.equal(swatches[1].focused, true);
+  assert.equal(swatches[0].focused, false);
+});
+
+// A browser ignores focus() on an element that is not in the page yet.
+test('wardrobe: the focus is set after the screen is on the page', () => {
+  const plain = FakeEl.prototype.focus;
+  const onPage = [];
+  FakeEl.prototype.focus = function () {
+    let el = this;
+    while (el.parent) el = el.parent;
+    onPage.push(el === root);
+  };
+  const root = new FakeEl('div');
+  try {
+    wardrobe.mount(root, { save: wardrobeSave(), onPick() {}, onBack() {} });
+  } finally {
+    FakeEl.prototype.focus = plain;
+  }
+  assert.deepEqual(onPage, [true]);
+});
+
+test('wardrobe: clicking a colour calls onPick with its id and moves aria-pressed', () => {
+  const { swatches, calls } = mountWardrobe(wardrobeSave({ achievements: { firstEvolution: 'x', thousandKills: 'x' } }));
+  swatches[2].click();
+  assert.deepEqual(calls.picks, ['wine']);
+  assert.deepEqual(swatches.map(pressed), ['false', 'false', 'true']);
+});
+
+test('wardrobe: None calls onPick(null)', () => {
+  const { swatches, calls } = mountWardrobe(wardrobeSave({ achievements: { firstEvolution: 'x' }, cosmetics: { color: 'bone' } }));
+  swatches[0].click();
+  assert.deepEqual(calls.picks, [null]);
+  assert.deepEqual(swatches.map(pressed), ['true', 'false']);
+});
+
+test('wardrobe: Back and Esc call onBack; unmount removes the Esc listener', () => {
+  const { root, calls } = mountWardrobe(wardrobeSave());
+  find(root, (el) => el._text === 'Back').click();
+  pressEsc();
+  assert.equal(calls.back, 2);
+  wardrobe.unmount();
+  assert.equal(keydownCount(), 0);
+});
+
+test('wardrobe: preview is the hero canvas while the screen is up, null after unmount', () => {
+  const { root } = mountWardrobe(wardrobeSave());
+  const canvas = find(root, hasClass('ag-wardrobe-preview'));
+  assert.equal(canvas.attrs['aria-label'], 'Hero preview');
+  assert.equal(wardrobe.preview(), canvas);
+  wardrobe.unmount();
+  assert.equal(wardrobe.preview(), null);
+});
+
 // ---------- Credits ----------
 
 test('credits: the three lines and a link to the source in a new tab', () => {
@@ -471,10 +566,10 @@ function titleButtons(root) {
   return buttons(root).map((b) => b._text);
 }
 
-test('title: buttons in order Play, Hard, Boss Rush, Endless, Upgrades, Achievements, Settings, Credits', () => {
+test('title: buttons in order Play, Hard, Boss Rush, Endless, Upgrades, Achievements, Wardrobe, Settings, Credits', () => {
   const root = new FakeEl('div');
-  title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onAchievements() {}, onSettings() {}, onCredits() {} });
-  assert.deepEqual(titleButtons(root), ['Play', 'Hard', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
+  title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onAchievements() {}, onWardrobe() {}, onSettings() {}, onCredits() {} });
+  assert.deepEqual(titleButtons(root), ['Play', 'Hard', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Wardrobe', 'Settings', 'Credits']);
 });
 
 test('title: each button calls its own callback', () => {
@@ -486,12 +581,13 @@ test('title: each button calls its own callback', () => {
     onEndless: () => hit.push('endless'),
     onUpgrades: () => hit.push('upgrades'),
     onAchievements: () => hit.push('achievements'),
+    onWardrobe: () => hit.push('wardrobe'),
     onSettings: () => hit.push('settings'),
     onCredits: () => hit.push('credits'),
     endlessUnlocked: true,
   });
   for (const b of buttons(root)) b.click();
-  assert.deepEqual(hit, ['play', 'boss', 'endless', 'upgrades', 'achievements', 'settings', 'credits']);
+  assert.deepEqual(hit, ['play', 'boss', 'endless', 'upgrades', 'achievements', 'wardrobe', 'settings', 'credits']);
 });
 
 test('title: Endless is locked until the first win, with a hint under it', () => {

@@ -139,8 +139,9 @@ body {
   align-items: flex-start;
 }
 
-/* The Hard switch shows its state by a lit border (aria-pressed), not by the label alone. */
-.ag-hard[aria-pressed="true"] {
+/* The Hard switch and the worn Wardrobe colour show their state by a lit border (aria-pressed), not by the label alone. */
+.ag-hard[aria-pressed="true"],
+.ag-wardrobe-row .ag-btn[aria-pressed="true"] {
   border-color: var(--ag-glow);
   background: var(--ag-trim);
   box-shadow: inset 0 0 0 1px var(--ag-bone), 0 0 12px rgba(63, 196, 192, 0.45);
@@ -1060,6 +1061,39 @@ body {
   .ag-achievements .ag-h2 {
     font-size: 28px;
     letter-spacing: 0.08em;
+  }
+}
+
+/* Wardrobe: the hero preview on top, the colour buttons in one centred row, Back under them. */
+.ag-wardrobe-preview {
+  height: clamp(120px, 30vh, 240px);
+  aspect-ratio: 7 / 5;
+  max-width: 100%;
+}
+
+.ag-wardrobe-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ag-wardrobe-row .ag-btn-small {
+  min-width: 110px; /* beats .ag-btn-small's min-width: 0 */
+}
+
+@media (max-height: 480px) {
+  .ag-wardrobe {
+    gap: 8px;
+  }
+
+  .ag-wardrobe .ag-h2 {
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .ag-wardrobe-preview {
+    height: 110px;
   }
 }
 

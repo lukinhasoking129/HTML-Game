@@ -144,13 +144,13 @@ function buttonsOf(el, out = []) {
 
 function mountTitle(opts) {
   const root = new FakeEl('div');
-  title.mount(root, { onPlay() {}, onBossRush() {}, onSettings() {}, ...opts });
+  title.mount(root, { onPlay() {}, onBossRush() {}, onWardrobe() {}, onSettings() {}, ...opts });
   return buttonsOf(root);
 }
 
-test('title: buttons read Play, Hard, Boss Rush, Endless, Upgrades, Achievements, Settings, Credits in that order', () => {
+test('title: buttons read Play, Hard, Boss Rush, Endless, Upgrades, Achievements, Wardrobe, Settings, Credits in that order', () => {
   const labels = mountTitle().map((b) => b.textContent);
-  assert.deepEqual(labels, ['Play', 'Hard', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
+  assert.deepEqual(labels, ['Play', 'Hard', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Wardrobe', 'Settings', 'Credits']);
   title.unmount();
 });
 

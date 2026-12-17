@@ -1,7 +1,23 @@
 // Loads the SVG sprites and pre-renders them at the exact pixel size they are drawn at.
+import { recolor } from '../data/cosmetics.js';
+
 export const WORLD_SCALE = 0.64; // world height of a sprite = viewBox height x this
 
-export async function loadSprites(names) {
+// One SVG file as an image. With swap, its colours are changed in the text first and it loads from a data URL.
+export async function loadImage(url, swap = null) {
+  let src = url;
+  if (swap) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Could not load ' + url);
+    src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(recolor(await res.text(), swap));
+  }
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  return img;
+}
+
+export async function loadSprites(names, swap = null) {
   const loaded = await Promise.all(
     names.map(async (name) => {
       const url = 'assets/' + name + '.svg';
@@ -9,10 +25,7 @@ export async function loadSprites(names) {
       if (!res.ok) throw new Error('Could not load ' + url);
       const text = await res.text();
       const [, , vbW, vbH] = text.match(/viewBox="([^"]+)"/)[1].trim().split(/\s+/).map(Number);
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      return [name, { img, vbW, vbH }];
+      return [name, { img: await loadImage(url, swap), vbW, vbH }];
     }),
   );
   return new Map(loaded);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drawHeroPuppet, createHeroTimers, trackHeroTimers } from '../src/render/draw.js';
+import { drawHeroPuppet, drawHeroPreview, createHeroTimers, trackHeroTimers } from '../src/render/draw.js';
 import { drawRig, activePassives } from '../src/render/puppet.js';
 import { heroPuppetPose, tipPose, HERO_PARTS, HERO_HURT_TIME, SWIPE_TIME } from '../src/render/heropose.js';
 
@@ -57,6 +57,18 @@ test('drawing the hero puppet draws its 8 pieces in the drawing order of hero.js
   const ctx = fakeCtx();
   drawHeroPuppet(ctx, fakePuppets(), heroPuppetPose(0.3, { moving: true }), 100, 200, 1, 60, 1, false);
   assert.deepEqual(ctx.log.map((x) => x.id), ORDER);
+});
+
+test('the Wardrobe preview sizes its canvas, draws the hero and ends with the identity matrix', () => {
+  const ctx = fakeCtx();
+  ctx.clearRect = () => {};
+  const canvas = { clientWidth: 70, clientHeight: 50, width: 0, height: 0, getContext: () => ctx };
+  const cache = { worldSize: () => ({ w: 40, h: 60 }), get: () => ({ width: 40, height: 60 }) };
+  drawHeroPreview(canvas, fakePuppets(), cache, 0.3, false, 1);
+  assert.equal(canvas.width, 70);
+  assert.equal(canvas.height, 50);
+  assert.deepEqual(ctx.log.map((x) => x.id), ORDER);
+  assert.deepEqual(ctx.m, IDENTITY);
 });
 
 test('drawing the hero puppet ends with the identity matrix', () => {

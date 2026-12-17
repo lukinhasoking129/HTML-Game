@@ -310,3 +310,11 @@ test('writeSave stores a clean save, not the bad values it was given', () => {
   assert.equal(stored.ichor, 0);
   assert.equal(stored.shop.power, SHOP_MAX.power);
 });
+
+test('a version 2 save gets the Boss Rush and 1,000 kills achievements its records prove', () => {
+  const records = { normal: { bestKills: 1000 }, bossRush: { bestFight: 80 } };
+  const loaded = loadSave(withSave({ version: 2, ichor: 0, records }));
+  assert.deepEqual(loaded.achievements, { bossRushWin: today(), thousandKills: today() });
+  assert.equal(loaded.ichor, 175);
+  assert.deepEqual(loadSave(withSave({ version: 2, records: { normal: { bestKills: 999 } } })).achievements, {});
+});

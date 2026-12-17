@@ -53,7 +53,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Weapon and passive icons on the level-up cards and in the HUD slots
 - Continuous spawner that ramps up over time
 - Contact damage and HP, with XP crystals that fly to you; old crystals merge into bigger ones to keep the map readable
-- Level-up cards: choose 1 of 3 upgrades (a new weapon, a weapon level or a passive)
+- Level-up cards: choose 1 of 3 upgrades (a new weapon, a weapon level or a passive); in Endless, once everything is maxed, 1 of 4 small bonuses
 - Title screen, HUD, pause, game over
 - Auto-pause when the tab loses focus
 - Impact: white hit flash, damage numbers (bigger for hits of 50 or more), a short, eased hit-stop on elite kills, screen shake, death particles and bone chips, ground stains that fade in 4 seconds

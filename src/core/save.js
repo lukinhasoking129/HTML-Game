@@ -163,6 +163,8 @@ export function isShopFull(shop) {
 function grantOlderAchievements(save) {
   if (save.records.normal.won) grantAchievement(save, 'firstWin');
   if (isShopFull(save.shop)) grantAchievement(save, 'fullShop');
+  if (save.records.bossRush.bestFight !== null) grantAchievement(save, 'bossRushWin'); // only a win records a fight
+  if (save.records.normal.bestKills >= 1000) grantAchievement(save, 'thousandKills');
   return save;
 }
 

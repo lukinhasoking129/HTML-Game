@@ -85,7 +85,8 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, newRecor
       ? make('h1', 'ag-h1 ag-win', 'The Abyss Blinks')
       : make('h1', 'ag-h1 ag-lose', 'Consumed'),
   );
-  if (newRecords.includes('won')) layer.append(make('p', 'ag-first-win', 'First victory!'));
+  const hard = stats.extra?.some(([label, value]) => label === 'Mode' && value === 'Hard'); // Hard keeps its own records
+  if (newRecords.includes('won')) layer.append(make('p', 'ag-first-win', hard ? 'First Hard victory!' : 'First victory!'));
   layer.append(panel);
   const damage = damageBox(stats.damage, stats.weaponLevels);
   if (damage) layer.append(damage);

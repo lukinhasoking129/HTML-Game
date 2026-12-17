@@ -780,3 +780,9 @@ test('title: Play has the focus, or Boss Rush with focusBossRush', () => {
   title.mount(b, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, focusBossRush: true });
   assert.equal(find(b, (el) => el._text === 'Boss Rush').focused, true);
 });
+
+test('gameover: a first win on Hard says so', () => {
+  const root = new FakeEl('div');
+  gameover.mount(root, { stats: { ...STATS, extra: [['Mode', 'Hard']] }, onRetry() {}, onTitle() {}, victory: true, newRecords: ['won'] });
+  assert.ok(find(root, (el) => el._text === 'First Hard victory!'));
+});

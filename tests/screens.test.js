@@ -77,7 +77,7 @@ const title = await import('../src/ui/title.js');
 const achievements = await import('../src/ui/achievements.js');
 const { ACHIEVEMENTS } = await import('../src/data/achievements.js');
 const wardrobe = await import('../src/ui/wardrobe.js');
-const { COLORS, ACCESSORIES } = await import('../src/data/cosmetics.js');
+const { COLORS, ACCESSORIES, EFFECTS } = await import('../src/data/cosmetics.js');
 
 function classes(el) {
   return el.className.split(' ').filter(Boolean);
@@ -338,27 +338,28 @@ function wardrobeSave(over = {}) {
   return { achievements: {}, cosmetics: { color: null, accessory: null }, ...over };
 }
 
-// The first wardrobe row is the colours, the second the accessories.
+// The first wardrobe row is the colours, the second the accessories, the third the effects.
 function mountWardrobe(save) {
   const root = new FakeEl('div');
-  const calls = { back: 0, picks: [], accessoryPicks: [] };
+  const calls = { back: 0, picks: [], accessoryPicks: [], effectPicks: [] };
   wardrobe.mount(root, {
     save,
     onPick: (id) => calls.picks.push(id),
     onPickAccessory: (id) => calls.accessoryPicks.push(id),
+    onPickEffect: (id) => calls.effectPicks.push(id),
     onBack: () => (calls.back += 1),
   });
-  const [colourRow, accessoryRow] = findAll(root, hasClass('ag-wardrobe-row'));
-  return { root, calls, swatches: buttons(colourRow), accessorySwatches: buttons(accessoryRow) };
+  const [colourRow, accessoryRow, effectRow] = findAll(root, hasClass('ag-wardrobe-row'));
+  return { root, calls, swatches: buttons(colourRow), accessorySwatches: buttons(accessoryRow), effectSwatches: buttons(effectRow) };
 }
 
 const pressed = (b) => b.attrs['aria-pressed'];
 
-test('wardrobe: with nothing earned, only None is offered in both rows, with one hint for both', () => {
+test('wardrobe: with nothing earned, only None is offered in every row, with one hint for all', () => {
   const { root, swatches, accessorySwatches } = mountWardrobe(wardrobeSave());
   assert.deepEqual(swatches.map((b) => b._text), ['None']);
   assert.deepEqual(accessorySwatches.map((b) => b._text), ['None']);
-  assert.equal(find(root, hasClass('ag-unlock'))._text, 'Earn achievements to unlock colors and accessories.');
+  assert.equal(find(root, hasClass('ag-unlock'))._text, 'Earn achievements to unlock colors, accessories and effects.');
 });
 
 test('wardrobe: earned colours follow the COLORS order after None, with no hint', () => {
@@ -472,6 +473,33 @@ test('wardrobe: preview is the hero canvas while the screen is up, null after un
   assert.equal(wardrobe.preview(), canvas);
   wardrobe.unmount();
   assert.equal(wardrobe.preview(), null);
+});
+
+test('wardrobe: the Effect row offers None and the earned effects in EFFECTS order', () => {
+  const { root, effectSwatches } = mountWardrobe(wardrobeSave({ achievements: { bareWin: 'x', eliteSlayer: 'x' } }));
+  assert.deepEqual(effectSwatches.map((b) => b._text), ['None', EFFECTS.wineClaw.name, EFFECTS.boneBurst.name]);
+  assert.equal(findAll(root, (el) => el._text === 'Effect').length, 1);
+});
+
+test('wardrobe: the worn effect is pressed; a locked or unknown one marks None', () => {
+  const worn = mountWardrobe(wardrobeSave({ achievements: { bareWin: 'x' }, cosmetics: { effect: 'boneBurst' } })).effectSwatches;
+  assert.deepEqual(worn.map(pressed), ['false', 'true']);
+  const locked = mountWardrobe(wardrobeSave({ achievements: {}, cosmetics: { effect: 'boneBurst' } })).effectSwatches;
+  assert.deepEqual(locked.map(pressed), ['true']);
+  const unknown = mountWardrobe(wardrobeSave({ achievements: { bareWin: 'x' }, cosmetics: { effect: 'horns' } })).effectSwatches;
+  assert.deepEqual(unknown.map(pressed), ['true', 'false']);
+});
+
+test('wardrobe: clicking an effect calls onPickEffect only, and None calls it with null', () => {
+  const { effectSwatches, calls } = mountWardrobe(wardrobeSave({ achievements: { eliteSlayer: 'x', bareWin: 'x' }, cosmetics: { effect: 'boneBurst' } }));
+  effectSwatches[1].click();
+  assert.deepEqual(calls.effectPicks, ['wineClaw']);
+  assert.deepEqual(effectSwatches.map(pressed), ['false', 'true', 'false']);
+  effectSwatches[0].click();
+  assert.deepEqual(calls.effectPicks, ['wineClaw', null]);
+  assert.deepEqual(effectSwatches.map(pressed), ['true', 'false', 'false']);
+  assert.deepEqual(calls.picks, []);
+  assert.deepEqual(calls.accessoryPicks, []);
 });
 
 // ---------- Credits ----------

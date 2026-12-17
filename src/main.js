@@ -5,7 +5,7 @@ import { readPad, pollPad, createRepeat, repeatFire } from './core/gamepad.js';
 import { startLoop } from './core/loop.js';
 import { createWorld, stepWorld } from './game/world.js';
 import { createTimeFx, hitstop, slowmo, tickTime, isSlow } from './fx/timefx.js';
-import { createFx, fxEvents, updateFx } from './fx/fxworld.js';
+import { createFx, fxEvents, updateFx, stepTrail } from './fx/fxworld.js';
 import { loadSettings, saveSettings } from './core/settings.js';
 import { SAVE_KEY, defaultSave, loadSave, writeSave } from './core/save.js';
 import { spawnEnemy } from './game/enemies.js';
@@ -19,7 +19,7 @@ import { loadRig, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
 import { snapshotPrev, lerpIn, lerpOut } from './render/interp.js';
 import { MAX_ALIVE } from './data/waves.js';
-import { COLORS, equippedColor, equippedAccessory } from './data/cosmetics.js';
+import { COLORS, equippedColor, equippedAccessory, equippedEffect } from './data/cosmetics.js';
 import { createAudio } from './audio/engine.js';
 import { createCues, cuesFor, heartDue } from './audio/cues.js';
 import { createMusic } from './audio/music.js';
@@ -161,6 +161,7 @@ function swapOf(colorId) {
   return colorId ? COLORS[colorId].swap : null;
 }
 const startSwap = swapOf(equippedColor(readSave()));
+let wornEffect = equippedEffect(readSave()); // the effect drawn with the hero: an EFFECTS id, or null
 try {
   const others = await loadSprites(SPRITE_NAMES);
   sprites = new Map([...others, ...(await loadSprites(HERO_SPRITES, startSwap))]);
@@ -306,6 +307,12 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
         save.cosmetics.accessory = id;
         persist(save);
         puppets.accessory = equippedAccessory(save);
+      },
+      onPickEffect: (id) => {
+        const save = readSave();
+        save.cosmetics.effect = id;
+        persist(save);
+        wornEffect = equippedEffect(save);
       },
     });
   }
@@ -579,6 +586,7 @@ startLoop({
     } else if (mode === 'run') {
       const k = tickTime(tf, dt);
       if (k > 0) stepWorld(world, dt * k, moveVector(keyboard.vector(), pad, joystick.vector()), { ignoreLevelUp: isSlow(tf) });
+      if (k > 0 && wornEffect === 'inkTrail' && world.player.moving) stepTrail(fx, world.player.x, world.player.y, settings.reducedMotion);
       if (stressOn && k > 0) stress(world);
       updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
       if (world.victoryT > 0 && !victorySlow) {
@@ -616,9 +624,10 @@ startLoop({
       reducedMotion: settings.reducedMotion,
       coarse: coarsePointer,
       puppets,
+      effect: wornEffect,
     });
     const previewCanvas = wardrobe.preview();
-    if (mode === 'wardrobe' && previewCanvas) drawHeroPreview(previewCanvas, puppets, cache, world.player.animT, settings.reducedMotion, dpr);
+    if (mode === 'wardrobe' && previewCanvas) drawHeroPreview(previewCanvas, puppets, cache, world.player.animT, settings.reducedMotion, dpr, wornEffect);
     lerpOut(world, cam);
     // Sounds for this frame's events and the low-hp heartbeat; both run before the events are cleared.
     const soundNow = performance.now() / 1000;
@@ -630,7 +639,7 @@ startLoop({
       // Hit-stop only on elite kills: on every hurt or brute kill it fired often enough to read as lag.
       if (world.state === 'playing' && ev.type === 'kill' && ev.elite) hitstop(tf);
     }
-    fxEvents(fx, world.events, world, { numbers: settings.damageNumbers, pieces: debrisPieces });
+    fxEvents(fx, world.events, world, { numbers: settings.damageNumbers, pieces: debrisPieces, effect: wornEffect, reducedMotion: settings.reducedMotion });
     world.events.length = 0;
     if (mode === 'run' && pendingChestToast !== null) {
       hud.toast(pendingChestToast);

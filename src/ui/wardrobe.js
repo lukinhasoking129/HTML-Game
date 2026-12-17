@@ -1,7 +1,7 @@
-// Wardrobe screen: the hero alone on a preview, the cape colours and the accessories to wear (None, or one whose achievement is earned).
+// Wardrobe screen: the hero alone on a preview, the cape colours, the accessories and the effects to wear (None, or one whose achievement is earned).
 // Back or Esc leaves. main.js draws the hero into the preview canvas each frame.
 import { make, button } from './dom.js';
-import { COLORS, ACCESSORIES, equippedColor, equippedAccessory } from '../data/cosmetics.js';
+import { COLORS, ACCESSORIES, EFFECTS, equippedColor, equippedAccessory, equippedEffect } from '../data/cosmetics.js';
 
 let layer = null;
 let onKey = null;
@@ -22,7 +22,7 @@ function choiceRow(options, worn, onChoose) {
   return { row, buttons };
 }
 
-export function mount(root, { save, onPick, onPickAccessory, onBack }) {
+export function mount(root, { save, onPick, onPickAccessory, onPickEffect, onBack }) {
   unmount();
   const current = equippedColor(save);
   const earned = Object.entries(COLORS).filter(([, c]) => Object.hasOwn(save.achievements, c.unlock));
@@ -33,14 +33,19 @@ export function mount(root, { save, onPick, onPickAccessory, onBack }) {
   const earnedAccessories = Object.entries(ACCESSORIES).filter(([, a]) => Object.hasOwn(save.achievements, a.unlock));
   const accessories = choiceRow([[null, 'None'], ...earnedAccessories.map(([id, a]) => [id, a.name])], currentAccessory, onPickAccessory);
 
+  const currentEffect = equippedEffect(save);
+  const earnedEffects = Object.entries(EFFECTS).filter(([, e]) => Object.hasOwn(save.achievements, e.unlock));
+  const effects = choiceRow([[null, 'None'], ...earnedEffects.map(([id, e]) => [id, e.name])], currentEffect, onPickEffect);
+
   canvas = make('canvas', 'ag-wardrobe-preview');
   canvas.setAttribute('aria-label', 'Hero preview');
   const parts = [
     make('h1', 'ag-h2', 'Wardrobe'), canvas,
     make('p', 'ag-tagline', 'Color'), colors.row,
     make('p', 'ag-tagline', 'Accessory'), accessories.row,
+    make('p', 'ag-tagline', 'Effect'), effects.row,
   ];
-  if (earned.length === 0 && earnedAccessories.length === 0) parts.push(make('p', 'ag-unlock', 'Earn achievements to unlock colors and accessories.'));
+  if (earned.length === 0 && earnedAccessories.length === 0 && earnedEffects.length === 0) parts.push(make('p', 'ag-unlock', 'Earn achievements to unlock colors, accessories and effects.'));
   parts.push(button('ag-btn', 'Back', onBack));
   layer = make('div', 'ag-layer ag-wardrobe');
   layer.append(...parts);

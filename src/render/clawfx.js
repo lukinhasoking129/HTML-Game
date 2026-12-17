@@ -5,6 +5,9 @@ const BONE = '#f1ffd4';
 const BONE_SHADE = '#c7cc9b'; // inner half of each talon (bone shadow of the art sheet)
 const TRAIL = '#949968'; // darker bone, the short trail
 const INK = '#010101';
+// [talon, inner half, trail]
+const BONE_TALON = [BONE, BONE_SHADE, TRAIL];
+const WINE_TALON = ['#c02a45', '#85132a', '#5c1036'];
 const STEPS = 14; // points per edge of a talon
 const TALONS = [
   // radius and width as fractions of the range; head/tail trim of the talon's share of the arc
@@ -40,8 +43,9 @@ function blade(ctx, cx, cy, r, a0, a1, halfW, extra, off, hook) {
   ctx.fill();
 }
 
-// fx: { angle, arcRad, range, t, life }; x, y: screen px of the centre; zd: px per world unit.
-export function drawClawSwipe(ctx, fx, x, y, zd) {
+// fx: { angle, arcRad, range, t, life }; x, y: screen px of the centre; zd: px per world unit; wine: the unlocked colour.
+export function drawClawSwipe(ctx, fx, x, y, zd, wine = false) {
+  const [fill, shade, trail] = wine ? WINE_TALON : BONE_TALON;
   const R = fx.range * zd;
   const ink = 1.9 * zd; // the hero's outline as measured at zd = 1 (2.9% of 64 px)
   const p = Math.min(1, fx.t / fx.life);
@@ -61,13 +65,13 @@ export function drawClawSwipe(ctx, fx, x, y, zd) {
       const tail = s + span * (0.3 + 0.45 * p);
       const trail0 = s + span * 0.6 * p;
       const ext = (1.8 * ink) / r; // the black runs a little past both tips
-      ctx.fillStyle = TRAIL;
+      ctx.fillStyle = trail;
       blade(ctx, x, y, r, trail0, tail + span * 0.08, halfW * 0.7, 0, 0, 0);
       ctx.fillStyle = INK;
       blade(ctx, x, y, r, tail - ext, e + ext, halfW, ink, 0, 0.06);
-      ctx.fillStyle = BONE;
+      ctx.fillStyle = fill;
       blade(ctx, x, y, r, tail, e, halfW, 0, 0, 0.06);
-      ctx.fillStyle = BONE_SHADE;
+      ctx.fillStyle = shade;
       blade(ctx, x, y, r, tail, e, halfW * 0.5, 0, -1, 0.06);
     }
   }

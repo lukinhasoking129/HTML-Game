@@ -31,9 +31,15 @@ const BURROW_BURST = 16; // particles where she sinks
 const DEBRIS_CAP = 150; // loose pieces alive at once; the oldest go first
 const DEBRIS_GRAVITY = 500; // units per second squared
 const DEBRIS_POP = 120; // initial upward speed of a piece
+const SHARD_CAP = 240; // bone splinters of the Bone Burst effect alive at once
+const SHARDS_PER_KILL = 5;
+export const INK_LIFE = 1; // seconds a piece of the Ink Trail stays
+const INK_CAP = 40; // points of the stroke alive at once
+const INK_STEP = 8; // units the hero walks between two points
+const FEET = 28; // units from the hero's centre down to the feet
 
 export function createFx(seed = 7) {
-  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], trauma: 0 };
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], shards: [], ink: [], trauma: 0 };
 }
 
 // Pushes onto a capped list; when full, the oldest item is dropped to make room.
@@ -91,15 +97,48 @@ function spawnDebris(fx, e, id) {
   });
 }
 
+// Bone Burst effect: splinters fly out of the dead foe. With reduced motion they stay put, as a small star.
+function spawnShards(fx, e, still) {
+  const rng = fx.rng;
+  const turn = rng.range(0, Math.PI * 2);
+  for (let i = 0; i < SHARDS_PER_KILL; i++) {
+    const angle = turn + (i * Math.PI * 2) / SHARDS_PER_KILL + rng.range(-0.5, 0.5);
+    const speed = still ? 0 : rng.range(140, 240);
+    const out = still ? 14 : 4;
+    pushCapped(fx.shards, SHARD_CAP, {
+      x: e.x + Math.cos(angle) * out,
+      y: e.y + Math.sin(angle) * out,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      angle,
+      spin: still ? 0 : rng.range(-6, 6),
+      len: rng.range(8, 17),
+      t: 0,
+      life: rng.range(0.3, 0.5),
+    });
+  }
+}
+
+// Ink Trail effect: a brush stroke under the hero's feet, one point every INK_STEP units walked, with splashes beside
+// it (none with reduced motion).
+export function stepTrail(fx, x, y, still = false) {
+  const last = fx.ink[fx.ink.length - 1];
+  if (last && Math.hypot(x - last.x, y + FEET - last.y) < INK_STEP) return;
+  const rng = fx.rng;
+  const splash = !still && rng.range(0, 1) < 0.3 ? [rng.range(-14, 14), rng.range(-9, 9), rng.range(1.5, 3)] : null;
+  pushCapped(fx.ink, INK_CAP, { x, y: y + FEET, w: rng.range(9, 13), splash, t: 0 });
+}
+
 // debris.skip: how many of the batch's first pieces are left out, because the cap would drop them again.
-function onKill(fx, e, pieces, debris) {
+function onKill(fx, e, pieces, debris, effect, still) {
   const palette = FX_COLORS[e.enemyType] ?? FX_COLORS.crawler;
   const rng = fx.rng;
   for (const id of pieces[e.enemyType] ?? []) {
     if (debris.skip > 0) debris.skip -= 1;
     else spawnDebris(fx, e, id);
   }
-  const dust = rng.int(8, 14);
+  if (effect === 'boneBurst') spawnShards(fx, e, still);
+  const dust = effect === 'boneBurst' ? 0 : rng.int(8, 14);
   for (let i = 0; i < dust; i++) spawnParticle(fx, e.x, e.y, rng.pick(palette), false);
   const chips = rng.int(2, 4);
   for (let i = 0; i < chips; i++) spawnParticle(fx, e.x, e.y, BONE, true);
@@ -115,7 +154,7 @@ function onKill(fx, e, pieces, debris) {
 
 // Turns this frame's world events into effects. Ignores events it does not draw (gem, chest, shot, ...).
 // pieces: piece ids per enemy type that is drawn as a puppet; a kill of those types leaves them behind as loose pieces.
-export function fxEvents(fx, events, world, { numbers = true, pieces = {} } = {}) {
+export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effect = null, reducedMotion = false } = {}) {
   // The pieces this batch makes: the newest DEBRIS_CAP survive, so the first ones are not made, and the oldest pieces
   // already on the list leave before the new ones come in.
   let wanted = 0;
@@ -135,7 +174,7 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {} } = {}
         });
         break;
       case 'kill':
-        onKill(fx, e, pieces, debris);
+        onKill(fx, e, pieces, debris, effect, reducedMotion);
         break;
       case 'playerHurt':
         addTrauma(fx, TRAUMA_ADD);
@@ -210,6 +249,20 @@ export function updateFx(fx, gameDt, realDt) {
     d.rot += d.spin * gameDt;
   }
   age(fx.debris, gameDt, DEBRIS_LIFE);
+  age(fx.ink, gameDt, INK_LIFE);
+  for (let i = fx.shards.length - 1; i >= 0; i--) {
+    const s = fx.shards[i];
+    s.t += gameDt;
+    if (s.t >= s.life) {
+      fx.shards.splice(i, 1);
+      continue;
+    }
+    const drag = Math.max(0, 1 - 4 * gameDt);
+    s.vx *= drag;
+    s.vy *= drag;
+    s.x += s.vx * gameDt;
+    s.y += s.vy * gameDt;
+  }
   fx.trauma = Math.max(0, fx.trauma - TRAUMA_DECAY * realDt);
 }
 

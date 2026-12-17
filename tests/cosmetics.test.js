@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { COLORS, ACCESSORIES, equippedColor, equippedAccessory, recolor } from '../src/data/cosmetics.js';
+import { COLORS, ACCESSORIES, EFFECTS, equippedColor, equippedAccessory, equippedEffect, recolor } from '../src/data/cosmetics.js';
 import { ACHIEVEMENTS } from '../src/data/achievements.js';
 
 const HEX = /#[0-9a-f]{6}\b/gi;
@@ -109,5 +109,35 @@ test('equippedAccessory gives an earned accessory and leaves the save unchanged'
   const save = { cosmetics: { color: null, accessory: 'boneCrown', effect: null }, achievements: { fourPassives: '2026-01-01' } };
   const copy = structuredClone(save);
   assert.equal(equippedAccessory(save), 'boneCrown');
+  assert.deepEqual(save, copy);
+});
+
+test('each effect unlocks through an existing achievement', () => {
+  assert.deepEqual(Object.keys(EFFECTS), ['wineClaw', 'inkTrail', 'boneBurst']);
+  for (const [id, effect] of Object.entries(EFFECTS)) {
+    assert.ok(Object.hasOwn(ACHIEVEMENTS, effect.unlock), `${id} unlock ${effect.unlock}`);
+  }
+});
+
+test('equippedEffect gives nothing when no effect is chosen, or the save has no cosmetics', () => {
+  assert.equal(equippedEffect({ cosmetics: { effect: null }, achievements: EARNED }), null);
+  assert.equal(equippedEffect({ achievements: EARNED }), null);
+});
+
+test('equippedEffect rejects ids that are not effects, including colours, accessories and inherited names', () => {
+  for (const id of ['nope', 'wine', 'horns', 'toString', '__proto__', 'constructor']) {
+    assert.equal(equippedEffect({ cosmetics: { effect: id }, achievements: EARNED }), null, id);
+  }
+});
+
+test('equippedEffect withholds an effect whose achievement is not earned', () => {
+  assert.equal(equippedEffect({ cosmetics: { effect: 'boneBurst' }, achievements: {} }), null);
+  assert.equal(equippedEffect({ cosmetics: { effect: 'wineClaw' }, achievements: { bareWin: '2026-01-01' } }), null);
+});
+
+test('equippedEffect gives an earned effect and leaves the save unchanged', () => {
+  const save = { cosmetics: { color: null, accessory: null, effect: 'boneBurst' }, achievements: { bareWin: '2026-01-01' } };
+  const copy = structuredClone(save);
+  assert.equal(equippedEffect(save), 'boneBurst');
   assert.deepEqual(save, copy);
 });

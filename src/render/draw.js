@@ -7,7 +7,7 @@ import { heroPuppetPose, tipPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.
 import { bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
 import { frameIndex, FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
-import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE } from '../fx/fxworld.js';
+import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE, INK_LIFE } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { drawClawSwipe } from './clawfx.js';
 
@@ -253,6 +253,64 @@ function drawDecals(ctx, fx, toX, toY, zd) {
     ctx.beginPath();
     ctx.arc(toX(d.x), toY(d.y), d.r * zd, 0, 2 * Math.PI);
     ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Ink Trail: the stroke thins towards its old end. Opaque black, then a thin deep-blue sheen along it.
+function drawInk(ctx, fx, toX, toY, zd) {
+  const pts = fx.ink;
+  ctx.lineCap = 'round';
+  for (const [color, size, lift] of [[INK, 1, 0], ['#0d315a', 0.22, 2]]) {
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 60) continue; // a jump, not a walk
+      ctx.lineWidth = b.w * size * (1 - b.t / INK_LIFE) * zd;
+      ctx.beginPath();
+      ctx.moveTo(toX(a.x), toY(a.y - lift));
+      ctx.lineTo(toX(b.x), toY(b.y - lift));
+      ctx.stroke();
+    }
+    if (lift) continue; // no sheen on the splashes
+    for (const p of pts) {
+      if (!p.splash) continue;
+      const [dx, dy, r] = p.splash;
+      ctx.beginPath();
+      ctx.arc(toX(p.x + dx), toY(p.y + dy), r * (1 - p.t / INK_LIFE) * zd, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+}
+
+// Bone Burst: pointed splinters with a black outline, turned to where they fly. They fade in 4 steps, and each step is
+// one black and one bone fill, so a full list costs 8 fills and not 2 per splinter.
+function drawShards(ctx, fx, toX, toY, zd, cw, ch) {
+  for (let step = 1; step <= 4; step++) {
+    const list = fx.shards.filter((s) => Math.ceil(4 * (1 - (s.t / s.life) ** 2)) === step);
+    if (list.length === 0) continue;
+    ctx.globalAlpha = step / 4;
+    for (const [color, grow] of [[INK, 1.6], [BONE, 0]]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const s of list) {
+        const x = toX(s.x);
+        const y = toY(s.y);
+        if (offCanvas(x, y, s.len * zd + 4, cw, ch)) continue;
+        const c = Math.cos(s.angle + s.spin * s.t);
+        const d = Math.sin(s.angle + s.spin * s.t);
+        const l = (s.len / 2 + grow * 1.4) * zd;
+        const w = (2.2 + grow) * zd;
+        ctx.moveTo(x + c * l, y + d * l);
+        ctx.lineTo(x - d * w, y + c * w);
+        ctx.lineTo(x - c * l, y - d * l);
+        ctx.lineTo(x + d * w, y - c * w);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -503,8 +561,32 @@ export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+const DEMO_EVERY = 1.2; // seconds between two strikes or bursts on the Wardrobe preview
+// A stroke that curls away to the hero's left, its far end nearly gone, as if he had just walked there.
+const DEMO_INK = Array.from({ length: 10 }, (_, i) => ({ x: -54 + i * 6, y: -2 - 0.12 * (9 - i) ** 2, w: 11, t: (INK_LIFE * (9 - i)) / 10 }));
+
+// The equipped effect on the Wardrobe preview, in world units around the hero's feet: the ink lies under him, the strike
+// and the burst repeat over him. With reduced motion the splinters stay put.
+function drawEffectDemo(ctx, effect, t, toX, toY, zd, w, h, reducedMotion) {
+  const age = t % DEMO_EVERY;
+  if (effect === 'inkTrail') {
+    drawInk(ctx, { ink: DEMO_INK }, toX, toY, zd);
+  } else if (effect === 'wineClaw' && age < 0.18) {
+    ctx.globalAlpha = 1 - age / 0.18;
+    drawClawSwipe(ctx, { angle: 0, arcRad: (110 * Math.PI) / 180, range: 58, t: age, life: 0.18 }, toX(0), toY(-30), zd, true);
+    ctx.globalAlpha = 1;
+  } else if (effect === 'boneBurst' && age < 0.4) {
+    const out = reducedMotion ? 14 : 4 + 60 * age;
+    const shards = [0, 1, 2, 3, 4].map((i) => {
+      const angle = 0.3 + (i * 2 * Math.PI) / 5;
+      return { x: 40 + Math.cos(angle) * out, y: -30 + Math.sin(angle) * out, angle, spin: 0, len: 13, t: age, life: 0.4 };
+    });
+    drawShards(ctx, { shards }, toX, toY, zd, w, h);
+  }
+}
+
 // The hero alone on its own canvas (the Wardrobe), idle, at the size the canvas is shown.
-export function drawHeroPreview(canvas, puppets, cache, t, reducedMotion, dpr) {
+export function drawHeroPreview(canvas, puppets, cache, t, reducedMotion, dpr, effect = null) {
   const w = Math.round(canvas.clientWidth * dpr);
   const h = Math.round(canvas.clientHeight * dpr);
   if (w === 0 || h === 0) return;
@@ -520,6 +602,9 @@ export function drawHeroPreview(canvas, puppets, cache, t, reducedMotion, dpr) {
   const zoom = (canvas.clientHeight * 0.7) / size.h;
   const eyeX = w / 2 - (0.5 - HERO_EYE_X) * ((h * 0.7 * size.w) / size.h);
   const footY = h * 0.95;
+  const zd = zoom * dpr;
+  const demo = () => drawEffectDemo(ctx, effect, t, (x) => w / 2 + x * zd, (y) => footY + y * zd, zd, w, h, reducedMotion);
+  if (effect === 'inkTrail') demo(); // on the floor, under the hero
   if (puppets?.hero) {
     const extras = heroExtras(puppets.hero, {}, puppets.accessory);
     drawHeroPuppet(ctx, puppets, heroPuppetPose(t, { moving: false, reducedMotion }), eyeX, footY, 1, size.h, zoom, false, extras);
@@ -528,6 +613,7 @@ export function drawHeroPreview(canvas, puppets, cache, t, reducedMotion, dpr) {
     ctx.drawImage(c, eyeX - HERO_EYE_X * c.width, footY - c.height);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (effect !== 'inkTrail') demo();
 }
 
 // The Matriarch as a paper puppet, drawn live from the cache's pieces at the sprite's size: the viewBox maps to the sprite's box
@@ -660,6 +746,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 1b. Blood decals (only with effects), on the floor under the pools.
   if (fx) drawDecals(ctx, fx, toX, toY, zd);
+  if (fx) drawInk(ctx, fx, toX, toY, zd);
 
   // 2. Vein Pools lie on the floor, under everything else.
   drawPools(ctx, world, cache, zoom, toX, toY);
@@ -751,7 +838,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.globalAlpha = Math.max(0, 1 - fx.t / fx.life);
     ctx.lineCap = 'round';
     if (fx.kind === 'claw') {
-      drawClawSwipe(ctx, fx, toX(fx.x), toY(fx.y), zd);
+      drawClawSwipe(ctx, fx, toX(fx.x), toY(fx.y), zd, opts.effect === 'wineClaw');
     } else if (fx.type === 'sweep') {
       drawSweep(ctx, fx, toX, toY, zd);
     } else if (fx.type === 'slamRing') {
@@ -779,6 +866,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   // Particles and chips, level-up bursts, damage numbers (only with effects).
   if (fx) {
     drawParticles(ctx, fx, toX, toY, zd, cw, ch);
+    drawShards(ctx, fx, toX, toY, zd, cw, ch);
     drawBursts(ctx, fx, toX, toY, zd);
     if (numbers) drawNumbers(ctx, fx, toX, toY, zd, cw, ch);
   }

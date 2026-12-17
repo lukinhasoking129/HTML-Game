@@ -45,6 +45,20 @@ export function equippedAccessory(save) {
   return Object.hasOwn(save.achievements, ACCESSORIES[id].unlock) ? id : null;
 }
 
+// Hero effects: a strike or a trail drawn with the hero. unlock is the achievement that opens it.
+export const EFFECTS = Object.freeze({
+  wineClaw: { name: 'Wine Claw', unlock: 'eliteSlayer' },
+  inkTrail: { name: 'Ink Trail', unlock: 'allEvolutions' },
+  boneBurst: { name: 'Bone Burst', unlock: 'bareWin' },
+});
+
+// The effect id saved as equipped, when it is a known effect and its achievement is earned; otherwise null.
+export function equippedEffect(save) {
+  const id = save.cosmetics?.effect;
+  if (typeof id !== 'string' || !Object.hasOwn(EFFECTS, id)) return null;
+  return Object.hasOwn(save.achievements, EFFECTS[id].unlock) ? id : null;
+}
+
 // Replaces each #rrggbb that swap lists (any letter case) in one pass; the rest of the text stays as it is.
 export function recolor(svgText, swap) {
   if (!swap) return svgText;

@@ -1064,9 +1064,24 @@ body {
   }
 }
 
-/* Wardrobe: the hero preview on top, the colour buttons in one centred row, Back under them. */
+/* Wardrobe: the hero preview on top, one centred row each for colour, accessory and effect, Back under them. */
+.ag-layer.ag-wardrobe {
+  gap: 10px;
+  padding-top: max(12px, var(--ag-safe-top));
+  padding-bottom: max(12px, var(--ag-safe-bottom));
+}
+
+.ag-wardrobe .ag-h2 {
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1;
+}
+
+.ag-wardrobe .ag-tagline {
+  font-size: 16px;
+}
+
 .ag-wardrobe-preview {
-  height: clamp(120px, 30vh, 240px);
+  height: clamp(96px, 24vh, 200px);
   aspect-ratio: 7 / 5;
   max-width: 100%;
 }
@@ -1075,32 +1090,58 @@ body {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ag-wardrobe-row .ag-btn-small {
   min-width: 110px; /* beats .ag-btn-small's min-width: 0 */
 }
 
+/* Short screens: each row's name sits beside its buttons. */
 @media (max-height: 480px) {
-  .ag-wardrobe {
-    gap: 8px;
+  .ag-layer.ag-wardrobe {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 6px 14px;
+    justify-content: center;
+    justify-items: start;
+    align-content: safe center;
+    align-items: center;
   }
 
-  .ag-wardrobe .ag-h2 {
-    font-size: 28px;
-    line-height: 1;
+  .ag-wardrobe > * {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  .ag-wardrobe > .ag-tagline {
+    grid-column: 1;
+    justify-self: end;
+  }
+
+  .ag-wardrobe > .ag-wardrobe-row {
+    grid-column: 2;
+    justify-self: start;
   }
 
   .ag-wardrobe-preview {
-    height: 104px;
+    height: 88px;
   }
 }
 
-/* Phones held upright: with every colour and accessory earned the buttons wrap, so the preview gives up some height. */
+/* Phones held upright: with everything earned the buttons wrap, so they are narrower and the preview shorter. */
 @media (orientation: portrait) and (max-width: 480px) {
+  .ag-layer.ag-wardrobe {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
   .ag-wardrobe-preview {
-    height: 220px;
+    height: 160px;
+  }
+
+  .ag-wardrobe-row .ag-btn-small {
+    min-width: 96px;
   }
 }
 

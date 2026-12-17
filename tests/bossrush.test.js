@@ -127,12 +127,13 @@ class FakeEl {
   focus() {
     this.focused = true;
   }
+  setAttribute() {}
   addEventListener(type, fn) {
     (this.listeners[type] ??= []).push(fn);
   }
 }
 
-globalThis.document = { createElement: (tag) => new FakeEl(tag) };
+globalThis.document = { createElement: (tag) => new FakeEl(tag), createElementNS: (ns, tag) => new FakeEl(tag) };
 const title = await import('../src/ui/title.js');
 
 function buttonsOf(el, out = []) {
@@ -147,9 +148,9 @@ function mountTitle(opts) {
   return buttonsOf(root);
 }
 
-test('title: buttons read Play, Boss Rush, Upgrades, Achievements, Settings, Credits in that order', () => {
+test('title: buttons read Play, Boss Rush, Endless, Upgrades, Achievements, Settings, Credits in that order', () => {
   const labels = mountTitle().map((b) => b.textContent);
-  assert.deepEqual(labels, ['Play', 'Boss Rush', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
+  assert.deepEqual(labels, ['Play', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
   title.unmount();
 });
 

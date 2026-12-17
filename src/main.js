@@ -24,6 +24,7 @@ import { createCues, cuesFor, heartDue } from './audio/cues.js';
 import { createMusic } from './audio/music.js';
 import { make, setUiSound, formatTime } from './ui/dom.js';
 import { setupBossRush } from './game/bossrush.js';
+import { setupEndless } from './game/endless.js';
 import * as title from './ui/title.js';
 import * as startScreen from './ui/start.js';
 import * as hud from './ui/hud.js';
@@ -78,7 +79,7 @@ let pendingChestToast = null; // kept while a level-up screen covers the HUD; th
 let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
 let slowStarted = false; // level-up slow motion already started for the current level-up
 let victorySlow = false; // the Matriarch's slow motion already started for this run
-let runBossRush = false; // the current run is a Boss Rush; Retry keeps the mode
+let runMode = 'normal'; // 'normal', 'bossrush' or 'endless'; Retry keeps the mode
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
 const coarsePointer = matchMedia('(pointer: coarse)').matches; // touch screen: the opening prompt says "Tap"
 // Options are read each frame, so the settings screen can change them live.
@@ -183,8 +184,8 @@ let hudOn = false;
 let settingsFrom = 'title';
 const HUD_MODES = new Set(['run', 'paused', 'levelup']);
 
-// bossRush is only read by the How to play screen; focusId and notice only by the Upgrades screen.
-function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
+// runAs is only read by the How to play screen; focusId and notice only by the Upgrades screen.
+function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   // A direction still held from the last screen waits for a release, so it does not move focus on the new one.
   for (const r of Object.values(padRepeat)) {
     r.wasHeld = true;
@@ -212,9 +213,11 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
   if (next === 'title') {
     const save = readSave();
     const normal = save.records.normal;
+    const endless = save.records.endless;
     title.mount(ui, {
       onPlay: () => beginRun(),
-      onBossRush: () => beginRun({ bossRush: true }),
+      onBossRush: () => beginRun({ mode: 'bossrush' }),
+      onEndless: () => beginRun({ mode: 'endless' }),
       onUpgrades: () => show('upgrades'),
       onAchievements: () => show('achievements'),
       onSettings: openSettings,
@@ -222,6 +225,8 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
       focusBossRush: bossRushFocus,
       best: normal.bestTime > 0 ? { time: normal.bestTime, kills: normal.bestKills } : null,
       bossRushBest: save.records.bossRush.bestFight,
+      endlessUnlocked: Boolean(save.achievements.firstWin),
+      endlessBest: endless.bestTime > 0 ? { time: endless.bestTime, bosses: endless.bestBosses } : null,
       ichor: save.ichor,
     });
   }
@@ -255,7 +260,7 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
         const save = readSave();
         save.seenHowTo = true;
         persist(save);
-        startRun({ bossRush });
+        startRun({ mode: runAs });
       },
     });
   }
@@ -270,9 +275,11 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
     // Boss Rush: the fight runs from the Matriarch's birth (or from 7:30 if she never came) to the end.
     const fightStart = world.bossBornAt ?? world.bossRushStart;
     const fightEnd = world.bossDiedAt ?? world.time; // the same end the simulator uses
-    const extra = runBossRush
+    const extra = runMode === 'bossrush'
       ? [['Mode', 'Boss Rush'], ['Fight', formatTime(fightEnd - fightStart)]]
-      : [];
+      : runMode === 'endless'
+        ? [['Mode', 'Endless'], ['Matriarchs', String(world.bossKills)]]
+        : [];
     // bankRun counts a run once, so a second visit to this screen adds nothing.
     const save = readSave();
     const { ichorGained, newRecords, newAchievements } = bankRun(save, world);
@@ -289,7 +296,7 @@ function show(next, { focusId = null, bossRush = false, notice = null } = {}) {
       },
       newRecords,
       achievements: newAchievements,
-      onRetry: () => startRun({ bossRush: runBossRush }),
+      onRetry: () => startRun({ mode: runMode }),
       onTitle: toTitle,
       victory: world.state === 'won',
     });
@@ -323,15 +330,16 @@ function stress(w) {
   }
 }
 
-// bossRush starts the run at 7:30 with the seeded level-20 build (see src/game/bossrush.js).
-function startRun({ bossRush = false } = {}) {
-  runBossRush = bossRush;
+// 'bossrush' starts the run at 7:30 with the seeded level-20 build (see src/game/bossrush.js); 'endless' repeats the Matriarch.
+function startRun({ mode = 'normal' } = {}) {
+  runMode = mode;
   world = createWorld({
     seed: fixedSeed ?? ((Date.now() % 2147483647) || 1),
     view: world.view,
     shop: readSave().shop,
   });
-  if (bossRush) setupBossRush(world);
+  if (mode === 'bossrush') setupBossRush(world);
+  if (mode === 'endless') setupEndless(world);
   pendingChestToast = null;
   tf = createTimeFx();
   fx = createFx();
@@ -361,15 +369,17 @@ function startFromStart() {
 }
 
 // The first run of a player goes through How to play; later runs start at once.
-function beginRun({ bossRush = false } = {}) {
-  if (readSave().seenHowTo) startRun({ bossRush });
-  else show('howto', { bossRush });
+function beginRun({ mode = 'normal' } = {}) {
+  if (readSave().seenHowTo) startRun({ mode });
+  else show('howto', { runAs: mode });
 }
 
 // Quit from the pause keeps the Ichor but is not a result, so it sets no records.
+// Endless always counts as a quit, even after a Matriarch fell: each fall is a round, not a win.
+// Normal and Boss Rush: once the Matriarch has fallen, leaving still counts as the win.
 function quitRun() {
   const save = readSave();
-  bankRun(save, world, { quit: world.bossDiedAt == null }); // after the Matriarch fell, leaving still counts as a win
+  bankRun(save, world, { quit: world.mode === 'endless' || world.bossDiedAt == null });
   persist(save);
   toTitle();
 }

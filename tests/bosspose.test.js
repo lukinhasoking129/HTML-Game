@@ -86,6 +86,14 @@ test('the warning raises the bulb and grows the eye; the brood swells and opens 
   assert.ok(br.parts.bulb.sx > 1.05 && br.parts.front_l.dx < -3 && br.parts.front_r.dx > 3);
 });
 
+test('a sweep warning that follows a sweep starts with the bulb already raised', () => {
+  const sweepEnd = bossPuppetPose(0, { stage: 'sweep', stageT: DUR.sweep });
+  const again = bossPuppetPose(0, { stage: 'sweepWarn', stageT: 0, prevStage: 'sweep' });
+  const first = bossPuppetPose(0, { stage: 'sweepWarn', stageT: 0 });
+  assert.ok(Math.abs(again.parts.bulb.dy - sweepEnd.parts.bulb.dy) < 1e-9, 'no drop at the start');
+  assert.ok(first.parts.bulb.dy > -1, 'a first warning still rises from the ground');
+});
+
 test('stage transitions do not jump', () => {
   const fim = (st, extra = {}) => ({ stage: st, stageT: extra.stageDur ?? DUR[st], ...extra });
   const ini = (st, extra = {}) => ({ stage: st, stageT: 0, ...extra });

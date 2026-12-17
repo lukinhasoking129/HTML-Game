@@ -56,6 +56,7 @@ class FakeEl {
 const docListeners = {};
 globalThis.document = {
   createElement: (tag) => new FakeEl(tag),
+  createElementNS: (ns, tag) => new FakeEl(tag),
   addEventListener: (type, fn) => (docListeners[type] ??= []).push(fn),
   removeEventListener: (type, fn) => {
     docListeners[type] = (docListeners[type] ?? []).filter((f) => f !== fn);
@@ -470,10 +471,10 @@ function titleButtons(root) {
   return buttons(root).map((b) => b._text);
 }
 
-test('title: buttons in order Play, Boss Rush, Upgrades, Achievements, Settings, Credits', () => {
+test('title: buttons in order Play, Boss Rush, Endless, Upgrades, Achievements, Settings, Credits', () => {
   const root = new FakeEl('div');
-  title.mount(root, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onAchievements() {}, onSettings() {}, onCredits() {} });
-  assert.deepEqual(titleButtons(root), ['Play', 'Boss Rush', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
+  title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onAchievements() {}, onSettings() {}, onCredits() {} });
+  assert.deepEqual(titleButtons(root), ['Play', 'Boss Rush', 'Endless', 'Upgrades', 'Achievements', 'Settings', 'Credits']);
 });
 
 test('title: each button calls its own callback', () => {
@@ -482,13 +483,49 @@ test('title: each button calls its own callback', () => {
   title.mount(root, {
     onPlay: () => hit.push('play'),
     onBossRush: () => hit.push('boss'),
+    onEndless: () => hit.push('endless'),
     onUpgrades: () => hit.push('upgrades'),
     onAchievements: () => hit.push('achievements'),
     onSettings: () => hit.push('settings'),
     onCredits: () => hit.push('credits'),
+    endlessUnlocked: true,
   });
   for (const b of buttons(root)) b.click();
-  assert.deepEqual(hit, ['play', 'boss', 'upgrades', 'achievements', 'settings', 'credits']);
+  assert.deepEqual(hit, ['play', 'boss', 'endless', 'upgrades', 'achievements', 'settings', 'credits']);
+});
+
+test('title: Endless is locked until the first win, with a hint under it', () => {
+  const root = new FakeEl('div');
+  title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onSettings() {}, onCredits() {} });
+  const endless = buttons(root).find((b) => b._text === 'Endless');
+  assert.equal(endless.disabled, true);
+  assert.ok(textOf(root).includes('Endless: defeat the Matriarch to unlock'));
+  assert.ok(find(endless, (el) => el.tagName === 'svg'), 'padlock icon');
+});
+
+test('title: Endless is a normal button once unlocked, and the hint goes', () => {
+  const root = new FakeEl('div');
+  const hit = [];
+  title.mount(root, { onPlay() {}, onBossRush() {}, onEndless: () => hit.push('endless'), onUpgrades() {}, onSettings() {}, onCredits() {}, endlessUnlocked: true });
+  const endless = buttons(root).find((b) => b._text === 'Endless');
+  assert.ok(!endless.disabled);
+  endless.click();
+  assert.deepEqual(hit, ['endless']);
+  assert.ok(!textOf(root).includes('to unlock'));
+});
+
+test('title: Endless best line, singular and plural Matriarchs, hidden without a record', () => {
+  const many = new FakeEl('div');
+  title.mount(many, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, endlessUnlocked: true, endlessBest: { time: 1390, bosses: 3 } });
+  assert.ok(textOf(many).includes('Endless best: 23:10 · 3 Matriarchs'));
+
+  const one = new FakeEl('div');
+  title.mount(one, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, endlessUnlocked: true, endlessBest: { time: 60, bosses: 1 } });
+  assert.ok(textOf(one).includes('Endless best: 1:00 · 1 Matriarch'));
+
+  const none = new FakeEl('div');
+  title.mount(none, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, endlessBest: null });
+  assert.ok(!textOf(none).includes('Endless best'));
 });
 
 test('title: best line is formatted and hidden when there is no record', () => {

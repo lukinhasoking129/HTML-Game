@@ -123,6 +123,7 @@ function nextStage(world, b, ai) {
         ai.angle += ai.dir * A.sweep.turn;
         ai.dir = -ai.dir;
         ai.hit = false;
+        world.events.push({ type: 'bossAttack', attack: 'sweep', x: b.x, y: b.y }); // the second warning sounds like the first
         world.effects.push({ type: 'sweepWarn', x: ai.x, y: ai.y, angle: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweepWarn', BOSS.endless.sweepAgainWarn) });
       } else start('pause', A.pause);
       break;

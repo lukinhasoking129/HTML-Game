@@ -6,8 +6,8 @@ import { weaponName, weaponIconSrc } from './labels.js';
 
 let layer = null;
 
-// Which record each row can beat (the Fight row is the Boss Rush fight time).
-const RECORD_OF = { Time: 'bestTime', Kills: 'bestKills', Fight: 'bestFight' };
+// Which record each row can beat (Fight is the Boss Rush fight time, Matriarchs the endless count).
+const RECORD_OF = { Time: 'bestTime', Kills: 'bestKills', Fight: 'bestFight', Matriarchs: 'bestBosses' };
 
 function row(label, value, record = false) {
   const r = make('div', 'ag-row');
@@ -58,7 +58,7 @@ function damageBox(damage, weaponLevels) {
 
 // stats.extra: [label, value] pairs after Kills (Boss Rush adds its mode and fight time here).
 // stats.ichorGained (Ichor banked this run) and stats.damage (weaponId → damage) come from bankRun and world.stats.
-// newRecords: the keys bankRun reports as new ('bestTime', 'bestKills', 'bestFight', 'won').
+// newRecords: the keys bankRun reports as new ('bestTime', 'bestKills', 'bestFight', 'bestBosses', 'won').
 // achievements: the ids bankRun reports as newly unlocked (empty when none).
 export function mount(root, { stats, onRetry, onTitle, victory = false, newRecords = [], achievements = [] }) {
   unmount();

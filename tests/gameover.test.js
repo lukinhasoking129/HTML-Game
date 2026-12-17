@@ -176,3 +176,17 @@ test('Retry has focus and Title is there, in victory too', () => {
   assert.deepEqual(stack.children.map((b) => b.textContent), ['Retry', 'Title']);
   assert.equal(stack.children[0].focused, true);
 });
+
+test('endless: Mode and Matriarchs rows, and New record! only on the Matriarchs when it beats the record', () => {
+  const root = new FakeEl('div');
+  mount(root, {
+    stats: { ...STATS, extra: [['Mode', 'Endless'], ['Matriarchs', '3']] },
+    onRetry() {},
+    onTitle() {},
+    newRecords: ['bestBosses'],
+  });
+  assert.deepEqual(rows(root).slice(3), [['Mode', 'Endless'], ['Matriarchs', '3']]);
+  const panel = find(root, (el) => classes(el).includes('ag-panel'));
+  const flagged = panel.children.filter((r) => r.children[0].children.length > 0).map((r) => r.children[0].textContent);
+  assert.deepEqual(flagged, ['Matriarchs']);
+});

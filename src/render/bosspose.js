@@ -69,7 +69,8 @@ export function bossPuppetPose(t, state = {}) {
   }
 
   // sweep: the bulb rises and the eye grows in the warning; the beam shakes
-  if (stage === 'sweepWarn') raiseBulb(P, sm(u), 0, m);
+  // After a sweep the bulb is still up, so the second warning starts there instead of dropping and rising again.
+  if (stage === 'sweepWarn') raiseBulb(P, prevStage === 'sweep' ? 1 : sm(u), 0, m);
   if (stage === 'sweep') {
     const trem = sm(T / 0.12) * (1 - sm((T - (dur - 0.12)) / 0.12));
     raiseBulb(P, 1, trem, m, t);

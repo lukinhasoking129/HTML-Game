@@ -95,6 +95,37 @@ body {
   gap: 10px;
 }
 
+/* Boss Rush and Endless: the hint under a locked Endless stays out of the Boss Rush button's way. */
+.ag-title-modes {
+  align-items: flex-start;
+}
+
+.ag-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ag-mode .ag-btn:disabled {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ag-mode .ag-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ag-unlock {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
 .ag-h1 {
   margin: 0;
   font-family: var(--ag-title);
@@ -1202,6 +1233,28 @@ body {
 
 /* Phones held upright: the Upgrades list is long, so its rows take less height and the list scrolls less. */
 @media (orientation: portrait) and (max-width: 480px) {
+  /* Title: Boss Rush and Endless stay side by side, so the menu does not get taller. */
+  .ag-title-modes {
+    flex-wrap: nowrap;
+  }
+
+  .ag-title-modes .ag-btn {
+    min-width: 0;
+    padding-inline: 14px;
+    font-size: 16px;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  .ag-mode .ag-unlock {
+    max-width: 150px;
+    text-align: center;
+  }
+
+  .ag-best {
+    text-align: center;
+  }
+
   /* Game over: the stats panel stays inside the screen. */
   .ag-panel:has(> .ag-row) {
     max-width: 100%;

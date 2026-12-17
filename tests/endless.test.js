@@ -391,6 +391,19 @@ test('endless doubleSweep: a second pass turns back from where the first stopped
   assert.equal(hurts, 2, 'the hero is hit once per pass');
 });
 
+test('endless doubleSweep: the second pass also announces a sweep, so its warning sounds', () => {
+  const world = endlessWorld(36);
+  toRound(world, 2);
+  const sweeps = [];
+  for (let i = 0; i < Math.round(8 / DT); i++) {
+    world.events.length = 0;
+    resume(world);
+    stepWorld(world, DT, NO_MOVE);
+    for (const e of world.events) if (e.type === 'bossAttack' && e.attack === 'sweep') sweeps.push(i);
+  }
+  assert.equal(sweeps.length, 2, 'one bossAttack per pass');
+});
+
 test('endless bruteBrood: four brutes on the ring, no crawlers, and a brute fits without touching her', () => {
   const world = endlessWorld(34);
   const b = toRound(world, 3);

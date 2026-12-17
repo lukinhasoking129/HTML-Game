@@ -5,7 +5,7 @@ import { CONTACT_COOLDOWN } from '../data/balance.js';
 import { SPAWN_MARGIN } from '../data/waves.js';
 import { spawnEnemy } from './enemies.js';
 import { damagePlayer } from './player.js';
-import { bossHp, bossDamageScale } from './endless.js';
+import { bossHp, bossDamageScale, bossTrick } from './endless.js';
 
 const A = BOSS.attacks;
 
@@ -22,7 +22,8 @@ export function spawnBoss(world) {
   // ai: phase; n = attacks started (picks the cycle slot); stage with its time left t and length dur;
   // x, y, angle, dir and hit are the lock of the attack in progress; clock is seconds since birth or the last burrow;
   // burrowDue is set when a pause starts and decides whether that pause ends in a burrow.
-  e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false, clock: 0, burrowDue: false };
+  // trick is this round's endless trick (or null); pass counts the sweeps of a doubleSweep (1 or 2); burrowsLeft is the sinks still to come.
+  e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false, clock: 0, burrowDue: false, trick: bossTrick(world), pass: 1, burrowsLeft: 0 };
   world.boss = e;
   world.bossSpawned = true;
   world.bossBornAt = world.time; // the Boss Rush fight timer starts here (results.js)
@@ -72,21 +73,30 @@ function nextStage(world, b, ai) {
     if (stage === 'pause') ai.burrowDue = ai.clock >= A.burrow.every && Math.hypot(p.x - b.x, p.y - b.y) > A.burrow.range;
     return ai.dur;
   };
+  // Sinks her in place; the disc comes on the hero's spot in burrowSink.
+  const burrow = () => {
+    b.buried = true;
+    world.events.push({ type: 'bossBurrow', x: b.x, y: b.y });
+    start('burrowSink', A.burrow.sink);
+  };
   switch (ai.stage) {
     case 'pause': {
-      if (ai.burrowDue) {
-        // The burrow takes the place of the next attack; the cycle index does not move.
+      const cycle = A.cycles[ai.phase - 1];
+      // With doubleBurrow, the last slot of the cycle is two burrows in place of its attack.
+      const doubleBurrow = ai.trick === 'doubleBurrow' && ai.n % cycle.length === cycle.length - 1;
+      if (ai.burrowDue || doubleBurrow) {
+        // The burrow takes the place of the next attack; the cycle index does not move, unless it is a double burrow.
+        if (doubleBurrow) ai.n++;
+        ai.burrowsLeft = doubleBurrow ? 1 : 0;
         ai.burrowDue = false;
         ai.clock = 0;
-        b.buried = true;
-        world.events.push({ type: 'bossBurrow', x: b.x, y: b.y });
-        start('burrowSink', A.burrow.sink);
+        burrow();
         break;
       }
-      const cycle = A.cycles[ai.phase - 1];
       ai.attack = cycle[ai.n % cycle.length];
       ai.n++;
       ai.hit = false;
+      ai.pass = 1;
       world.events.push({ type: 'bossAttack', attack: ai.attack, x: b.x, y: b.y });
       if (ai.attack === 'sweep') {
         ai.x = b.x + A.eye.x * b.facing;
@@ -107,13 +117,22 @@ function nextStage(world, b, ai) {
       world.effects.push({ type: 'sweep', x: ai.x, y: ai.y, angle0: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweep', A.sweep.time) });
       break;
     case 'sweep':
-      start('pause', A.pause);
+      if (ai.trick === 'doubleSweep' && ai.pass === 1) {
+        // The second pass starts where the first stopped and turns back.
+        ai.pass = 2;
+        ai.angle += ai.dir * A.sweep.turn;
+        ai.dir = -ai.dir;
+        ai.hit = false;
+        world.effects.push({ type: 'sweepWarn', x: ai.x, y: ai.y, angle: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweepWarn', BOSS.endless.sweepAgainWarn) });
+      } else start('pause', A.pause);
       break;
     case 'broodPrep': {
       const ring = BOSS.radius + A.brood.gap;
-      for (let i = 0; i < A.brood.count; i++) {
-        const a = (2 * Math.PI * i) / A.brood.count;
-        const c = spawnEnemy(world, 'crawler', b.x + Math.cos(a) * ring, b.y + Math.sin(a) * ring);
+      const brutes = ai.trick === 'bruteBrood';
+      const count = brutes ? BOSS.endless.broodBrutes : A.brood.count;
+      for (let i = 0; i < count; i++) {
+        const a = (2 * Math.PI * i) / count;
+        const c = spawnEnemy(world, brutes ? 'brute' : 'crawler', b.x + Math.cos(a) * ring, b.y + Math.sin(a) * ring);
         if (c) c.contactCd = A.brood.birthCd;
       }
       start('pause', A.pause);
@@ -125,7 +144,11 @@ function nextStage(world, b, ai) {
       world.effects.push({ type: 'slamRing', x: ai.x, y: ai.y, rMax: A.slam.rMax, width: A.slam.width, t: 0, life: start('slamRing', A.slam.time) });
       break;
     case 'slamRing':
-      start('pause', A.pause);
+      // After an emerge, a double burrow sinks again at once.
+      if (ai.burrowsLeft > 0) {
+        ai.burrowsLeft--;
+        burrow();
+      } else start('pause', A.pause);
       break;
     case 'burrowSink':
       // The disc goes where the hero stands now; it stays there, whatever the hero does next.

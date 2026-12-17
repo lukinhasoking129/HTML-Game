@@ -7,6 +7,7 @@ import { applyDamage, updateContact } from '../src/game/combat.js';
 import { bankRun } from '../src/game/results.js';
 import { defaultSave } from '../src/core/save.js';
 import { BOSS } from '../src/data/boss.js';
+import { ENEMIES } from '../src/data/enemies.js';
 
 const DT = 1 / 60;
 const NO_MOVE = { x: 0, y: 0 };
@@ -267,4 +268,198 @@ test('the normal run keeps its records and ignores the endless ones', () => {
   const result = bankRun(save, world);
   assert.deepEqual(result.newRecords, ['bestTime', 'bestKills']);
   assert.deepEqual(save.records.endless, defaultSave().records.endless);
+});
+
+// One step with the hero's hp full and no i-frames. Returns how many hits she took in that step.
+function stepHealed(world) {
+  const p = world.player;
+  p.hp = world.heroStats.maxHp;
+  p.invulnT = 0;
+  world.events.length = 0;
+  resume(world);
+  stepWorld(world, DT, NO_MOVE);
+  return world.events.filter((e) => e.type === 'playerHurt').length;
+}
+
+// Kills her and calls her again until round n; returns her.
+function toRound(world, n) {
+  firstBoss(world);
+  for (let r = 2; r <= n; r++) {
+    kill(world);
+    callBoss(world);
+  }
+  return world.boss;
+}
+
+// The hero stays 150 units below her, far from the distance rule, and moves 400 units off during the warning of
+// sink `awayAt` (0 or 1; -1 for none). Returns whether each sink's blow hit, the attacks started and the burrows.
+function burrowRun(world, awayAt, seconds) {
+  const b = world.boss;
+  const p = world.player;
+  world.invincible = false;
+  world.heroStats.armor = 0;
+  const sinks = [];
+  const attacks = [];
+  let bursts = 0;
+  let warns = -1;
+  let prev = null;
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    const cur = b.ai.stage;
+    if (cur === 'burrowWarn' && prev !== 'burrowWarn') warns++;
+    const away = cur === 'burrowWarn' && warns === awayAt;
+    p.x = b.x + (away ? 400 : 0);
+    p.y = b.y + (away ? 0 : 150);
+    const hurt = stepHealed(world);
+    for (const e of world.events) {
+      if (e.type === 'bossAttack') attacks.push(e.attack);
+      if (e.type === 'bossBurrow') bursts++;
+    }
+    if (cur === 'burrowWarn' && b.ai.stage !== 'burrowWarn') sinks.push(hurt > 0);
+    prev = cur;
+  }
+  return { sinks, attacks, bursts };
+}
+
+test('endless: round 1 has no trick, then doubleSweep, bruteBrood and doubleBurrow in turn', () => {
+  const plain = createWorld({ seed: 30 });
+  firstBoss(plain);
+  assert.equal(plain.boss.ai.trick, null, 'outside endless there is no trick');
+
+  const world = endlessWorld(31);
+  firstBoss(world);
+  assert.equal(world.boss.ai.trick, null, 'round 1 has none');
+  const tricks = ['doubleSweep', 'bruteBrood', 'doubleBurrow', 'doubleSweep'];
+  tricks.forEach((trick, i) => {
+    kill(world);
+    callBoss(world);
+    assert.equal(world.boss.ai.trick, trick, `round ${i + 2}`);
+  });
+});
+
+test('endless round 1: one sweep, then the pause, as before', () => {
+  const world = endlessWorld(33);
+  firstBoss(world);
+  const b = world.boss;
+  const names = [b.ai.stage];
+  for (let i = 0; i < Math.round(3.6 / DT); i++) {
+    resume(world);
+    stepWorld(world, DT, NO_MOVE);
+    if (b.ai.stage !== names[names.length - 1]) names.push(b.ai.stage);
+  }
+  assert.deepEqual(names, ['pause', 'sweepWarn', 'sweep', 'pause']);
+});
+
+test('endless doubleSweep: a second pass turns back from where the first stopped, one hit per pass', () => {
+  const world = endlessWorld(32);
+  const b = toRound(world, 2);
+  const p = world.player;
+  world.invincible = false;
+  world.heroStats.armor = 0;
+
+  const runs = [];
+  const beams = [];
+  let a0 = 0;
+  let dir = 0;
+  let placed = false;
+  let hurts = 0;
+  for (let i = 0; i < Math.round(8 / DT); i++) {
+    if (!placed && b.ai.stage === 'sweep') {
+      // The hero stands halfway along the first pass, so both passes cross it.
+      placed = true;
+      a0 = b.ai.angle;
+      dir = b.ai.dir;
+      const mid = a0 + (dir * A.sweep.turn) / 2;
+      p.x = b.ai.x + 300 * Math.cos(mid);
+      p.y = b.ai.y + 300 * Math.sin(mid);
+    }
+    const onSweep = b.ai.stage === 'sweep';
+    const hit = stepHealed(world);
+    if (onSweep) hurts += hit;
+    for (const fx of world.effects) if (fx.type === 'sweep' && !beams.includes(fx)) beams.push(fx);
+    const s = b.ai.stage;
+    if (runs.length === 0 || runs[runs.length - 1].stage !== s) runs.push({ stage: s, steps: 0 });
+    runs[runs.length - 1].steps++;
+  }
+
+  assert.deepEqual(runs.slice(0, 6).map((r) => r.stage), ['pause', 'sweepWarn', 'sweep', 'sweepWarn', 'sweep', 'pause']);
+  assert.ok(Math.abs(runs[3].steps * DT - BOSS.endless.sweepAgainWarn) <= 2 * DT, 'the second warning is the short one');
+  assert.equal(beams.length, 2, 'two passes');
+  close(beams[0].angle0, a0);
+  assert.equal(beams[0].dir, dir);
+  close(beams[1].angle0, a0 + dir * A.sweep.turn);
+  assert.equal(beams[1].dir, -dir, 'the second pass turns the other way');
+  assert.equal(hurts, 2, 'the hero is hit once per pass');
+});
+
+test('endless bruteBrood: four brutes on the ring, no crawlers, and a brute fits without touching her', () => {
+  const world = endlessWorld(34);
+  const b = toRound(world, 3);
+  const ring = BOSS.radius + A.brood.gap;
+  assert.ok(ring - ENEMIES.brute.radius > BOSS.radius, 'a brute fits on the ring without touching her');
+
+  let before = null;
+  let at = null;
+  let born = null;
+  for (let i = 0; i < Math.round(12 / DT) && !born; i++) {
+    const wasPrep = b.ai.stage === 'broodPrep';
+    if (wasPrep) {
+      before = new Set(world.enemies.items);
+      at = { x: b.x, y: b.y };
+    }
+    stepHealed(world);
+    if (wasPrep && b.ai.stage !== 'broodPrep') {
+      // Horde spawns are far off the ring, so the ring is what appears here.
+      born = world.enemies.items.filter(
+        (e) => !before.has(e) && Math.abs(Math.hypot(e.x - at.x, e.y - at.y) - ring) < 2,
+      );
+    }
+  }
+  assert.ok(born, 'the brood came out');
+  assert.equal(born.length, BOSS.endless.broodBrutes);
+  for (const e of born) {
+    assert.equal(e.type, 'brute');
+    assert.ok(e.contactCd > 0 && e.contactCd <= A.brood.birthCd, 'no contact hit when born');
+  }
+});
+
+test('endless doubleBurrow: the last slot of a cycle is two burrows, and the hero inside each disc takes the blow', () => {
+  const world = endlessWorld(35);
+  toRound(world, 4);
+  const { sinks, attacks, bursts } = burrowRun(world, -1, 11);
+  assert.deepEqual(sinks, [true, true]);
+  assert.deepEqual(attacks, ['sweep', 'brood'], 'the slam slot is taken by the burrows');
+  assert.equal(bursts, 2);
+});
+
+test('endless doubleBurrow: each sink hits only a hero inside its own disc', () => {
+  for (const [awayAt, expected] of [[0, [false, true]], [1, [true, false]]]) {
+    const world = endlessWorld(36 + awayAt);
+    toRound(world, 4);
+    assert.deepEqual(burrowRun(world, awayAt, 11).sinks, expected, `hero away during sink ${awayAt + 1}`);
+  }
+});
+
+test('endless doubleBurrow: once per cycle, with the hero close (no distance rule needed)', () => {
+  const world = endlessWorld(38);
+  toRound(world, 4);
+  const { attacks, bursts } = burrowRun(world, -1, 20);
+  assert.deepEqual(attacks, ['sweep', 'brood', 'sweep', 'brood']);
+  assert.equal(bursts, 4, 'two double burrows in 20 s');
+});
+
+test('endless round 1: the distance rule still starts a burrow after 6 s', () => {
+  const world = endlessWorld(39);
+  firstBoss(world);
+  const b = world.boss;
+  const p = world.player;
+  let bursts = 0;
+  for (let i = 0; i < Math.round(12 / DT); i++) {
+    p.x = b.x;
+    p.y = b.y + 700; // 700 away: past the 600 range, at every pause
+    world.events.length = 0;
+    resume(world);
+    stepWorld(world, DT, NO_MOVE);
+    bursts += world.events.filter((e) => e.type === 'bossBurrow').length;
+  }
+  assert.equal(bursts, 1);
 });

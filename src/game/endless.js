@@ -13,6 +13,15 @@ export function bossRound(world) {
   return world.mode === 'endless' ? world.bossKills + 1 : 1;
 }
 
+const TRICKS = ['doubleSweep', 'bruteBrood', 'doubleBurrow'];
+
+// The trick of the round that starts now: none outside endless and in round 1, then the three in turn.
+export function bossTrick(world) {
+  if (world.mode !== 'endless') return null;
+  const n = bossRound(world);
+  return n === 1 ? null : TRICKS[(n - 2) % 3];
+}
+
 export function bossHp(world) {
   return BOSS.hp * (1 + BOSS.endless.hpPerRound * (bossRound(world) - 1));
 }

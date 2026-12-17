@@ -21,5 +21,6 @@ export const BOSS = {
     burrow: { range: 600, every: 6, sink: 0.5, warn: 1.1, r: 100, damage: 25 },
   },
   // Endless: she returns every `every` seconds; each round adds to her hp and to her hits (round n: 1 + rate * (n - 1)).
-  endless: { every: 300, delay: 5, hpPerRound: 0.6, damagePerRound: 0.15 },
+  // The tricks from round 2 (game/endless.js): the short warning before doubleSweep's second pass, and the brutes of bruteBrood.
+  endless: { every: 300, delay: 5, hpPerRound: 0.6, damagePerRound: 0.15, sweepAgainWarn: 0.5, broodBrutes: 4 },
 };

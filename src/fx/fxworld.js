@@ -37,6 +37,20 @@ export const INK_LIFE = 1; // seconds a piece of the Ink Trail stays
 const INK_CAP = 40; // points of the stroke alive at once
 const INK_STEP = 8; // units the hero walks between two points
 const FEET = 28; // units from the hero's centre down to the feet
+export const CRACK_COLOR = '#0d0a0c';
+export const EARTH_COLORS = ['#6b5040', '#8a6a50']; // clods flung up when she sinks or rises
+export const DUST_COLOR = '#7a6a60';
+const EARTH_BURST = 18; // clods per sink; a rise throws 1.5 times as many
+const EARTH_GRAVITY = 600; // units per second squared, on the clods only
+const RISE_RING = 8; // dust clouds in a ring at the disc's edge when she rises
+const RISE_RADIUS = 100; // the disc's radius, world units
+const RISE_MUL = 1.5; // a rise is 1.5 times the sink's earth and cracks
+const BURROW_TRAUMA = 0.25;
+const RISE_TRAUMA = 0.45;
+const RISE_WAVE_LIFE = 0.35; // the bone ring of a rise: grows from 40 to 130 units
+const MOUND_LAST = 0.15; // a brood mound stays this long after the prep ends
+const BROOD_EARTH = 5; // clods per brood birth, at each point
+const BROOD_TRAUMA = 0.15; // once per birth, not per point
 
 export function createFx(seed = 7) {
   return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], shards: [], ink: [], trauma: 0 };
@@ -95,6 +109,82 @@ function spawnDebris(fx, e, id) {
     scale: e.scale ?? 1,
     t: 0,
   });
+}
+
+// Clods of earth thrown up and pulled down by gravity. They are plain particles with a g field.
+function spawnEarth(fx, x, y, n) {
+  const rng = fx.rng;
+  for (let i = 0; i < n && fx.particles.length < PARTICLE_CAP; i++) {
+    const angle = rng.range(-Math.PI * 0.9, -Math.PI * 0.1); // upward, the y axis points down
+    const speed = rng.range(160, 300);
+    fx.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      t: 0,
+      life: rng.range(0.6, 0.9),
+      color: rng.pick(EARTH_COLORS),
+      size: rng.range(4, 8), // the side of the square
+      rot: 0, // a clod turns: rot and spin are read only on clods
+      spin: rng.range(-8, 8),
+      chip: false,
+      g: EARTH_GRAVITY,
+    });
+  }
+}
+
+// Dust clouds: soft and quick, growing as they fade. With ring set they sit on a circle of that radius around the point.
+// With reduced motion they do not drift or grow.
+function spawnDust(fx, x, y, n, still, ring = 0, size = [12, 26]) {
+  const rng = fx.rng;
+  for (let i = 0; i < n && fx.particles.length < PARTICLE_CAP; i++) {
+    const a = ring ? (i / n) * Math.PI * 2 + rng.range(-0.2, 0.2) : rng.range(0, Math.PI * 2);
+    const r = ring ? ring + rng.range(-8, 8) : 0;
+    const speed = still ? 0 : rng.range(30, 70);
+    fx.particles.push({
+      x: x + Math.cos(a) * r,
+      y: y + Math.sin(a) * r,
+      vx: Math.cos(a) * speed,
+      vy: Math.sin(a) * speed,
+      t: 0,
+      life: rng.range(0.8, 1.0),
+      color: DUST_COLOR,
+      size: rng.range(size[0], size[1]), // the radius of the cloud
+      spin: 0,
+      chip: false,
+      puff: true,
+      grow: still ? 0 : 0.8, // the radius grows by this share of itself as the cloud fades
+    });
+  }
+}
+
+// Cracks in the floor: n zigzags of span[0] to span[1] units (60 to 140 by default) from the point, kept as one decal with
+// their points fixed here.
+function spawnCracks(fx, x, y, n, span = [60, 140]) {
+  const rng = fx.rng;
+  const lines = [];
+  for (let i = 0; i < n; i++) {
+    let ang = rng.range(0, Math.PI * 2);
+    const len = rng.range(span[0], span[1]);
+    const segs = rng.int(3, 4);
+    const pts = [x, y];
+    let px = x;
+    let py = y;
+    for (let s = 0; s < segs; s++) {
+      ang += rng.range(-0.6, 0.6);
+      px += (Math.cos(ang) * len) / segs;
+      py += (Math.sin(ang) * len) / segs;
+      pts.push(px, py);
+    }
+    lines.push(pts);
+  }
+  pushCapped(fx.decals, DECAL_CAP, { kind: 'crack', x, y, lines, w: rng.range(3, 4), t: 0 });
+}
+
+// Bone ring of a rise: a decal that the draw grows from 40 to 130 units over RISE_WAVE_LIFE.
+function spawnWave(fx, x, y, still) {
+  pushCapped(fx.decals, DECAL_CAP, { kind: 'ring', x, y, life: RISE_WAVE_LIFE, still, t: 0 });
 }
 
 // Bone Burst effect: splinters fly out of the dead foe. With reduced motion they stay put, as a small star.
@@ -192,6 +282,34 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
         break;
       case 'bossBurrow':
         for (let i = 0; i < BURROW_BURST; i++) spawnBossParticle(fx, e, false);
+        spawnCracks(fx, e.x, e.y, fx.rng.int(7, 9));
+        spawnDust(fx, e.x, e.y, fx.rng.int(10, 14), reducedMotion);
+        if (!reducedMotion) {
+          spawnEarth(fx, e.x, e.y, EARTH_BURST);
+          addTrauma(fx, BURROW_TRAUMA);
+        }
+        break;
+      case 'bossEmerge':
+        spawnCracks(fx, e.x, e.y, Math.round(fx.rng.int(7, 9) * RISE_MUL));
+        spawnDust(fx, e.x, e.y, RISE_RING, reducedMotion, RISE_RADIUS);
+        spawnWave(fx, e.x, e.y, reducedMotion);
+        if (!reducedMotion) {
+          spawnEarth(fx, e.x, e.y, Math.round(EARTH_BURST * RISE_MUL));
+          addTrauma(fx, RISE_TRAUMA);
+        }
+        break;
+      case 'broodPrep':
+        for (const pt of e.points) {
+          pushCapped(fx.decals, DECAL_CAP, { kind: 'mound', x: pt.x, y: pt.y, life: e.time + MOUND_LAST, t: 0 });
+          spawnCracks(fx, pt.x, pt.y, 3, [20, 40]);
+        }
+        break;
+      case 'broodBirth':
+        for (const pt of e.points) {
+          if (!reducedMotion) spawnEarth(fx, pt.x, pt.y, BROOD_EARTH);
+          spawnDust(fx, pt.x, pt.y, 2, reducedMotion, 0, [8, 14]);
+        }
+        if (!reducedMotion) addTrauma(fx, BROOD_TRAUMA);
         break;
       case 'bossDeath':
         addTrauma(fx, 1);
@@ -203,11 +321,11 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
   }
 }
 
-// Ages a list by dt and removes what has expired. Items with a t field only.
+// Ages a list by dt and removes what has expired. Items with a t field; an item with its own life field uses that.
 function age(list, dt, life) {
   for (let i = list.length - 1; i >= 0; i--) {
     list[i].t += dt;
-    if (list[i].t >= life) list.splice(i, 1);
+    if (list[i].t >= (list[i].life ?? life)) list.splice(i, 1);
   }
 }
 
@@ -221,6 +339,8 @@ export function updateFx(fx, gameDt, realDt) {
       fx.particles.pop();
       continue;
     }
+    if (p.g) p.vy += p.g * gameDt; // only the clods of earth fall
+    if (p.rot !== undefined) p.rot += p.spin * gameDt;
     const drag = Math.max(0, 1 - 3 * gameDt);
     p.vx *= drag;
     p.vy *= drag;

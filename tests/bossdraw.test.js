@@ -16,7 +16,9 @@ rig.root = rig.byId[info.root];
 // with it, and counts clips.
 function fakeCtx() {
   const c = {
-    m: [...IDENTITY], stack: [], log: [], clips: 0, rects: [],
+    m: [...IDENTITY], stack: [], log: [], clips: 0, rects: [], lines: 0,
+    moveTo() {}, closePath() {}, fill() {}, stroke() {}, arc() {},
+    lineTo() { c.lines++; },
     setTransform(a, b, d, e, f, g) { c.m = [a, b, d, e, f, g]; },
     translate(x, y) { c.mul([1, 0, 0, 1, x, y]); },
     rotate(r) { c.mul([Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]); },
@@ -73,9 +75,8 @@ test('sunk, everything below the ground line is clipped away, and save and resto
   assert.ok(pose.sink > 0);
   drawBossPuppet(ctx, puppets, pose, 100, 200, 1, SPRITE, 60, 1, false);
   assert.equal(ctx.clips, 1);
-  const [, top, , h] = ctx.rects[0];
-  assert.equal(top + h, rig.ground, 'the clip keeps what is above the ground line');
-  assert.ok(top < info.viewBox[1] - info.viewBox[3], 'the clip reaches far above the viewBox');
+  assert.equal(ctx.rects.length, 0, 'the clip is a curved mouth, not a straight ground line');
+  assert.ok(ctx.lines > 10, `the mouth has ${ctx.lines} points`);
   assert.equal(ctx.stack.length, 0, 'save and restore do not balance');
   assert.deepEqual(ctx.m, IDENTITY);
 });

@@ -37,6 +37,7 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.elite = elite;
   e.boss = false; // pooled objects are reused: a former boss must not stay one
   e.buried = false; // ...and a former burrowing one must not stay under the ground
+  e.bornAt = -1; // world.time of a brood birth, for the jump out of the ground (draw.js); -1 for the rest
   e.xp = elite ? def.xp * ELITE.xp : def.xp;
   e.flash = 0;
   e.hurtT = 0; // seconds left of the puppet's hit pose

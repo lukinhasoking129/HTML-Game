@@ -907,6 +907,60 @@ body {
   animation: none;
 }
 
+/* Cutscene: no veil, so the canvas shows; the caption sits in the bottom letterbox band (its height is set from JS), the logo at the centre, Skip in the top-right corner. */
+.ag-cutscene {
+  justify-content: flex-end;
+  background: none;
+}
+
+.ag-cutscene-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 5%;
+  color: var(--ag-bone);
+  font-family: var(--ag-title);
+  font-size: clamp(16px, 2.6vw, 26px);
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: none; /* the sentences carry their own capitals */
+  text-shadow: 2px 2px 0 var(--ag-ink);
+}
+
+/* Text only for screen readers: visually hidden, still announced. */
+.ag-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ag-cutscene-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(70vw, 600px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.ag-cutscene-skip {
+  position: absolute;
+  top: calc(16px + var(--ag-safe-top));
+  right: calc(20px + var(--ag-safe-right));
+}
+
 /* Upgrades: one row per upgrade, level pips, effect text and the Buy button on the right. */
 .ag-shop-list {
   box-sizing: border-box;

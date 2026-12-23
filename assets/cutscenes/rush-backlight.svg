@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-80.0 -80.0 1440.0 880.0" width="1440" height="880">
+  <defs><radialGradient id="wine" gradientUnits="userSpaceOnUse" cx="929.6" cy="203.9" r="900.0"><stop offset="0.000" stop-color="#e8838f" stop-opacity="1.00"/><stop offset="0.120" stop-color="#c24a5c" stop-opacity="1.00"/><stop offset="0.260" stop-color="#b0213a" stop-opacity="1.00"/><stop offset="0.450" stop-color="#85132a" stop-opacity="1.00"/><stop offset="0.700" stop-color="#5c1036" stop-opacity="1.00"/><stop offset="1.000" stop-color="#2a0814" stop-opacity="1.00"/></radialGradient></defs>
+  <path fill="url(#wine)"  d="M-80.0 -80.0 L1360.0 -80.0 L1360.0 800.0 L-80.0 800.0Z"/>
+</svg>

@@ -105,6 +105,8 @@ function nextStage(world, b, ai) {
         ai.dir = world.rng.pick([-1, 1]);
         world.effects.push({ type: 'sweepWarn', x: ai.x, y: ai.y, angle: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweepWarn', A.sweep.warn) });
       } else if (ai.attack === 'brood') {
+        ai.broodPoints = broodPoints(b, ai);
+        world.events.push({ type: 'broodPrep', points: ai.broodPoints, time: A.brood.prep });
         start('broodPrep', A.brood.prep);
       } else {
         ai.x = p.x;
@@ -128,14 +130,15 @@ function nextStage(world, b, ai) {
       } else start('pause', A.pause);
       break;
     case 'broodPrep': {
-      const ring = BOSS.radius + A.brood.gap;
       const brutes = ai.trick === 'bruteBrood';
-      const count = brutes ? BOSS.endless.broodBrutes : A.brood.count;
-      for (let i = 0; i < count; i++) {
-        const a = (2 * Math.PI * i) / count;
-        const c = spawnEnemy(world, brutes ? 'brute' : 'crawler', b.x + Math.cos(a) * ring, b.y + Math.sin(a) * ring);
-        if (c) c.contactCd = A.brood.birthCd;
+      for (const pt of ai.broodPoints) {
+        const c = spawnEnemy(world, brutes ? 'brute' : 'crawler', pt.x, pt.y);
+        if (c) {
+          c.contactCd = A.brood.birthCd;
+          c.bornAt = world.time;
+        }
       }
+      world.events.push({ type: 'broodBirth', points: ai.broodPoints });
       start('pause', A.pause);
       break;
     }
@@ -169,6 +172,18 @@ function nextStage(world, b, ai) {
       world.effects.push({ type: 'slamRing', x: ai.x, y: ai.y, rMax: A.slam.rMax, width: A.slam.width, t: 0, life: start('slamRing', A.slam.time) });
       break;
   }
+}
+
+// Where the brood comes out: an even ring around her, just outside her body. Fixed when the prep starts (she does not move in it).
+function broodPoints(b, ai) {
+  const ring = BOSS.radius + A.brood.gap;
+  const count = ai.trick === 'bruteBrood' ? BOSS.endless.broodBrutes : A.brood.count;
+  const points = [];
+  for (let i = 0; i < count; i++) {
+    const a = (2 * Math.PI * i) / count;
+    points.push({ x: b.x + Math.cos(a) * ring, y: b.y + Math.sin(a) * ring });
+  }
+  return points;
 }
 
 // The sweep hits the hero at most once, where the beam is at the current point of the turn.

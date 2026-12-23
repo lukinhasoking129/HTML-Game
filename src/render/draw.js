@@ -7,8 +7,9 @@ import { heroPuppetPose, tipPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.
 import { bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
 import { frameIndex, FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
-import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE, INK_LIFE } from '../fx/fxworld.js';
+import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
+import { createRng } from '../core/rng.js';
 import { drawClawSwipe } from './clawfx.js';
 
 const FLOOR_TILE = 256; // world units
@@ -74,9 +75,9 @@ function drawAura(ctx, e, size, x, y, zd, t) {
 
 // A puppet is drawn as its baked walk frame at the feet, like a sprite. A hit turns the whole frame around the root
 // pivot and moves it; the head shake of the pose is not baked in, so only the body moves.
-function drawPuppet(ctx, e, rig, c, x, y, reducedMotion) {
+function drawPuppet(ctx, e, rig, c, x, y, reducedMotion, sx = 1, sy = 1) {
   // The baked frame has margins around the sprite box (padX each side, padTop above, padBottom below); the feet are at the box's bottom centre.
-  ctx.setTransform(e.facing, 0, 0, 1, x, y + c.spriteH / 2);
+  ctx.setTransform(e.facing * sx, 0, 0, sy, x, y + c.spriteH / 2);
   if (!(e.hurtT > 0)) {
     ctx.drawImage(c, -c.width / 2, c.padBottom - c.height);
     return;
@@ -92,16 +93,22 @@ function drawPuppet(ctx, e, rig, c, x, y, reducedMotion) {
   ctx.drawImage(c, 0, 0);
 }
 
+// Drawn height in world units: the data height when the enemy has one (the Matriarch), else her sprite's.
+function enemyWorldH(cache, type) {
+  return ENEMIES[type].height ?? cache.worldSize(ENEMIES[type].sprite).h;
+}
+
 // Foe sprite at its size (elites are bigger), mirrored by facing, with a per-type motion pose.
 // Spitters blink white during their windup. The pivot is the feet, like the hero's.
 // A type with a puppet rig (puppets.rigs) is drawn as its walk frame instead, and its own pose is in the frame.
 // The Matriarch (puppets.boss) is drawn live from her pieces; bossState is trackBossTimers' state for this frame.
-function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState) {
+// now is world.time: a brood crawler jumps out of the ground for BIRTH_TIME after its birth (none with reducedMotion).
+export function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState, now = 0) {
   const name = ENEMIES[e.type].sprite;
   const blinkOn = e.windup && Math.floor(t / 0.05) % 2 === 0;
   const white = e.flash > 0 || blinkOn;
   const rig = puppets?.rigs.get(e.type);
-  const worldH = cache.worldSize(name).h * e.scale;
+  const worldH = enemyWorldH(cache, e.type) * e.scale;
   let c;
   if (rig && e.windup) {
     const shot = ENEMIES[e.type].shot;
@@ -115,23 +122,47 @@ function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reduce
   const y = Math.round(toY(e.y));
   // Reach from the centre: the feet pivot is half a sprite below it, the rotated sprite stays inside its diagonal, and the aura circle is centred on it.
   if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2 + 8 + 4 * zd, cw, ch)) return;
+  const [jx, jy] = birthScale(e, now, reducedMotion);
   if (e.elite) drawAura(ctx, e, rig ? Math.max(c.spriteW, c.spriteH) : Math.max(c.width, c.height), x, y, zd, t);
   if (rig) {
-    drawPuppet(ctx, e, rig, c, x, y, reducedMotion);
+    drawPuppet(ctx, e, rig, c, x, y, reducedMotion, jx, jy);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     return;
   }
   if (e.type === 'matriarch' && puppets?.boss && bossState) {
     drawBossPuppet(ctx, puppets, bossPuppetPose(t, bossState), x, y, e.facing, c, worldH, zoom, white);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     return;
   }
   const pose = enemyPose(e.type, t, e.phase, enemyPoseOut);
   // One matrix for translate x rotate x scale (facing mirrors the x axis): the sprite is drawn at its feet.
   const cs = Math.cos(pose.rot * e.facing);
   const sn = Math.sin(pose.rot * e.facing);
-  const kx = pose.sx * e.facing;
-  const ky = pose.sy;
+  const kx = pose.sx * e.facing * jx;
+  const ky = pose.sy * jy;
   ctx.setTransform(cs * kx, sn * kx, -sn * ky, cs * ky, x + pose.ox * zd, y + c.height / 2 + pose.oy * zd);
   ctx.drawImage(c, -c.width / 2, -c.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+const BIRTH_TIME = 0.3; // seconds a brood crawler takes to jump out of the ground
+const NO_SCALE = [1, 1];
+const birthOut = [1, 1]; // reused: [x, y] scale of a crawler that has just been born
+
+// Squash and stretch of a new crawler, feet fixed: flat and wide, then tall and thin, then settled. [1, 1] otherwise.
+function birthScale(e, now, reducedMotion) {
+  if (reducedMotion || !(e.bornAt >= 0) || now - e.bornAt >= BIRTH_TIME) return NO_SCALE;
+  const k = (now - e.bornAt) / BIRTH_TIME;
+  if (k < 0.5) {
+    const u = k * 2;
+    birthOut[0] = 1.3 - 0.4 * u;
+    birthOut[1] = 0.3 + 0.85 * u;
+  } else {
+    const u = (k - 0.5) * 2;
+    birthOut[0] = 0.9 + 0.1 * u;
+    birthOut[1] = 1.15 - 0.15 * u;
+  }
+  return birthOut;
 }
 
 // Loose pieces of puppets that died: each one at its own place, turned, at the sprite's size and facing, fading out.
@@ -139,7 +170,7 @@ function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
   for (const d of fx.debris) {
     const rig = puppets.rigs.get(d.type);
     if (!rig) continue;
-    const c = puppets.cache.part(rig, d.id, cache.worldSize(ENEMIES[d.type].sprite).h * d.scale, zoom);
+    const c = puppets.cache.part(rig, d.id, enemyWorldH(cache, d.type) * d.scale, zoom);
     const x = Math.round(toX(d.x));
     const y = Math.round(toY(d.y));
     if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2, cw, ch)) continue;
@@ -245,9 +276,109 @@ const BURST_RADIUS = 120; // world units
 const INK = '#010101';
 const WINE_RGB = '176, 33, 58'; // #b0213a, the vignette colour
 
-// Blood decals on the floor: fade out over DECAL_LIFE.
-function drawDecals(ctx, fx, toX, toY, zd) {
+const CRACK_GLOW_LIFE = 0.8; // the magenta line on a crack fades out in this many seconds
+const RING_FROM = 40; // the rise's bone ring, world units: grows to RING_TO
+const RING_TO = 130;
+const CLOD_OUTLINE = '#1a0f14';
+const CLOD_CORNERS = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+
+// Dust clouds are one soft sprite, drawn scaled. It is made on first use, never per frame.
+export function defaultSpriteCanvas(size) {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(size, size);
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  return c;
+}
+let makeSpriteCanvas = defaultSpriteCanvas;
+let dustSpriteCache = null;
+// Tests pass a fake canvas factory; null restores the default.
+export function setSpriteCanvasFactory(fn) {
+  makeSpriteCanvas = fn ?? defaultSpriteCanvas;
+  dustSpriteCache = null;
+}
+function dustSprite() {
+  if (dustSpriteCache) return dustSpriteCache;
+  const c = makeSpriteCanvas(64);
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(122,106,96,0.55)');
+  grad.addColorStop(0.25, 'rgba(122,106,96,0.25)');
+  grad.addColorStop(1, 'rgba(122,106,96,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  dustSpriteCache = c;
+  return c;
+}
+
+// The crack's lines, one path for each pass.
+function strokeCracks(ctx, d, toX, toY) {
+  ctx.beginPath();
+  for (const pts of d.lines) {
+    ctx.moveTo(toX(pts[0]), toY(pts[1]));
+    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(toX(pts[i]), toY(pts[i + 1]));
+  }
+  ctx.stroke();
+}
+
+// Cracks: a wide near-black line, and over it a thin magenta line that fades first (the Matriarch's glow).
+function drawCrack(ctx, d, toX, toY, zd) {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = 0.7 * (1 - d.t / DECAL_LIFE);
+  ctx.strokeStyle = CRACK_COLOR;
+  ctx.lineWidth = d.w * 1.6 * zd;
+  strokeCracks(ctx, d, toX, toY);
+  if (d.t < CRACK_GLOW_LIFE) {
+    ctx.globalAlpha = 1 - d.t / CRACK_GLOW_LIFE;
+    ctx.strokeStyle = BOSS_COLORS.hi;
+    ctx.lineWidth = d.w * 0.45 * zd;
+    strokeCracks(ctx, d, toX, toY);
+  }
+  ctx.restore();
+}
+
+// Rise ring: a bone circle that grows from RING_FROM to RING_TO over its life. With reduced motion it stays at RING_TO.
+function drawRing(ctx, d, toX, toY, zd, reducedMotion) {
+  const k = reducedMotion ? 1 : d.t / d.life;
+  ctx.save();
+  ctx.globalAlpha = 0.8 * (1 - d.t / d.life);
+  ctx.strokeStyle = BONE;
+  ctx.lineWidth = (6 - 4 * k) * zd;
+  ctx.beginPath();
+  ctx.arc(toX(d.x), toY(d.y), (RING_FROM + (RING_TO - RING_FROM) * k) * zd, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Brood mound: a dark clod of earth that pulses (0.8 to 1.1) until its crias are out. Still with reduced motion.
+function drawMound(ctx, d, toX, toY, zd, reducedMotion) {
+  const s = reducedMotion ? 1 : 0.95 + 0.15 * Math.sin(TAU * 3 * d.t);
+  ctx.globalAlpha = 0.9 * (1 - d.t / d.life);
+  ctx.fillStyle = '#3a2a22';
+  ctx.strokeStyle = '#1a0f14';
+  ctx.lineWidth = 2 * zd;
+  ctx.beginPath();
+  ctx.ellipse(toX(d.x), toY(d.y), 14 * s * zd, 9 * s * zd, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+}
+
+// Blood decals on the floor: fade out over DECAL_LIFE. Cracks and brood mounds come in the same list.
+export function drawDecals(ctx, fx, toX, toY, zd, reducedMotion = false) {
   for (const d of fx.decals) {
+    if (d.kind === 'crack') {
+      drawCrack(ctx, d, toX, toY, zd);
+      continue;
+    }
+    if (d.kind === 'mound') {
+      drawMound(ctx, d, toX, toY, zd, reducedMotion);
+      continue;
+    }
+    if (d.kind === 'ring') {
+      drawRing(ctx, d, toX, toY, zd, reducedMotion || d.still);
+      continue;
+    }
     ctx.globalAlpha = 0.7 * (1 - d.t / DECAL_LIFE);
     ctx.fillStyle = d.color;
     ctx.beginPath();
@@ -255,6 +386,8 @@ function drawDecals(ctx, fx, toX, toY, zd) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 // Ink Trail: the stroke thins towards its old end. Opaque black, then a thin deep-blue sheen along it.
@@ -315,8 +448,9 @@ function drawShards(ctx, fx, toX, toY, zd, cw, ch) {
   ctx.globalAlpha = 1;
 }
 
-// Dust squares and bone chips (small spinning diamonds). Fades over each particle's life.
-function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
+// Dust squares and bone chips (small spinning diamonds), clods of earth (turning squares with a dark outline) and dust
+// clouds (the sprite). Fades over each particle's life.
+export function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
   let color = null;
   for (const p of fx.particles) {
     const x = toX(p.x);
@@ -327,6 +461,32 @@ function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
     if (p.color !== color) {
       color = p.color;
       ctx.fillStyle = color;
+    }
+    if (p.puff) { // dust cloud: the sprite, growing and fading
+      const k = p.t / p.life;
+      const r = s * (1 + p.grow * k);
+      ctx.globalAlpha = 1 - k;
+      ctx.drawImage(dustSprite(), x - r, y - r, 2 * r, 2 * r);
+      continue;
+    }
+    if (p.rot !== undefined) { // a clod of earth: a turning square with a dark outline
+      const h = s / 2;
+      const cs = Math.cos(p.rot);
+      const sn = Math.sin(p.rot);
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const [u, v] = CLOD_CORNERS[i];
+        const px = x + (u * cs - v * sn) * h;
+        const py = y + (u * sn + v * cs) * h;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = CLOD_OUTLINE;
+      ctx.lineWidth = 1.5 * zd;
+      ctx.stroke();
+      continue;
     }
     if (!p.chip) {
       ctx.fillRect(x - s / 2, y - s / 2, s, s);
@@ -343,6 +503,8 @@ function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 // Level-up burst: a cream ring that grows to BURST_RADIUS and fades out.
@@ -619,6 +781,86 @@ export function drawHeroPreview(canvas, puppets, cache, t, reducedMotion, dpr, e
 // The Matriarch as a paper puppet, drawn live from the cache's pieces at the sprite's size: the viewBox maps to the sprite's box
 // (c, centred on x, y, its bottom at the feet), as the sprite is drawn; facing mirrors it. With pose.sink > 0 everything
 // below the ground line is cut away, so she sinks into and rises out of the ground.
+// The hole she sinks into: an ellipse on the ground with a ragged edge (24 points, drawn once per rig, from a fixed seed),
+// its lower half is the mouth that clips her, and a lip of earth covers the mouth in front. Her body goes in behind it.
+const HOLE_POINTS = 24;
+const HOLE_LIP = 0.06; // the lip's thickness, as a share of the ellipse's ry
+const holeCache = new WeakMap();
+function holeShape(rig) {
+  let h = holeCache.get(rig);
+  if (h) return h;
+  const [vx, , vw] = rig.viewBox;
+  const rng = createRng(11);
+  const cx = vx + vw / 2;
+  const rx = 0.42 * vw;
+  const ry = 0.28 * rx;
+  const pts = [];
+  const drop = []; // how far the lip rises above the mouth at each mouth point: zero at both ends
+  for (let i = 0; i < HOLE_POINTS; i++) {
+    const a = (i * TAU) / HOLE_POINTS;
+    const f = 1 + rng.range(-0.08, 0.08);
+    pts.push(cx + Math.cos(a) * rx * f, rig.ground + Math.sin(a) * ry * f);
+    if (i <= HOLE_POINTS / 2) drop.push(HOLE_LIP * ry * Math.sin(a));
+  }
+  const pebbles = [];
+  const n = rng.int(5, 7);
+  for (let i = 0; i < n; i++) {
+    const a = rng.range(0.15, Math.PI - 0.15);
+    pebbles.push({ x: cx + Math.cos(a) * rx * 0.96, y: rig.ground + Math.sin(a) * ry * 0.96, r: rng.range(2, 3) });
+  }
+  h = { pts, drop, pebbles, rx, cx };
+  holeCache.set(rig, h);
+  return h;
+}
+
+// The hole itself, the whole ellipse.
+function traceHole(ctx, h) {
+  const pts = h.pts;
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.closePath();
+}
+
+// What stays visible while she sinks: everything above the ground line, and below it only what is above the mouth.
+function traceMouth(ctx, rig, h) {
+  const [vx, , vw, vh] = rig.viewBox;
+  const G = rig.ground;
+  const pts = h.pts;
+  ctx.beginPath();
+  ctx.moveTo(vx - vw, G - 3 * vh);
+  ctx.lineTo(vx + 2 * vw, G - 3 * vh);
+  ctx.lineTo(vx + 2 * vw, G);
+  ctx.lineTo(pts[0], G);
+  for (let i = 1; i <= HOLE_POINTS / 2; i++) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
+  ctx.lineTo(vx - vw, G);
+  ctx.closePath();
+}
+
+// The lip: a crescent of earth over the mouth, from its right end to its left end, with a few pebbles.
+function drawLip(ctx, h, alpha) {
+  const pts = h.pts;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 1; i <= HOLE_POINTS / 2; i++) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
+  for (let i = HOLE_POINTS / 2; i >= 0; i--) ctx.lineTo(pts[2 * i], pts[2 * i + 1] - h.drop[i]);
+  ctx.closePath();
+  ctx.fillStyle = '#5a4033';
+  ctx.fill();
+  ctx.strokeStyle = CLOD_OUTLINE;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#8a6a50';
+  for (const p of h.pebbles) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawBossPuppet(ctx, puppets, pose, x, y, facing, c, worldH, zoom, white) {
   const rig = puppets.boss;
   const [vx, vy, vw, vh] = rig.viewBox;
@@ -626,14 +868,25 @@ export function drawBossPuppet(ctx, puppets, pose, x, y, facing, c, worldH, zoom
   const sy = c.height / vh;
   ctx.setTransform(facing * sx, 0, 0, sy, x + facing * (-vx * sx - c.width / 2), y - c.height / 2 - vy * sy);
   const sunk = pose.sink > 0;
+  let hole = null;
   if (sunk) {
+    hole = holeShape(rig);
+    const alpha = Math.min(1, pose.sink * 3); // the hole shows early in the sink
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(vx - vw, rig.ground - 3 * vh, 3 * vw, 3 * vh); // keeps all above the ground line, however far a piece reaches
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = CRACK_COLOR;
+    traceHole(ctx, hole);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    traceMouth(ctx, rig, hole); // keeps all above the ground line and above the mouth, however far a piece reaches
     ctx.clip();
   }
   drawRig(ctx, rig, pose, (p) => puppets.cache.part(rig, p.id, worldH, zoom, white));
-  if (sunk) ctx.restore();
+  if (sunk) {
+    ctx.restore();
+    drawLip(ctx, hole, Math.min(1, pose.sink * 3));
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -745,7 +998,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   ctx.fillRect(0, 0, cw, ch);
 
   // 1b. Blood decals (only with effects), on the floor under the pools.
-  if (fx) drawDecals(ctx, fx, toX, toY, zd);
+  if (fx) drawDecals(ctx, fx, toX, toY, zd, reducedMotion);
   if (fx) drawInk(ctx, fx, toX, toY, zd);
 
   // 2. Vein Pools lie on the floor, under everything else.
@@ -786,7 +1039,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   for (const a of actors) {
     if (a !== p) {
-      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState);
+      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState, world.time);
       continue;
     }
 

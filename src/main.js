@@ -17,6 +17,10 @@ import { applyCard, levelCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { loadRig, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
+import { drawCutscene, stageFit } from './render/cutscene.js';
+import { cutsceneAt, layersOf } from './game/cutscene.js';
+import { loadLayers, rasterize, maxZoom } from './render/cutsceneart.js';
+import { CUTSCENES } from './data/cutscenes.js';
 import { snapshotPrev, lerpIn, lerpOut } from './render/interp.js';
 import { MAX_ALIVE } from './data/waves.js';
 import { COLORS, equippedColor, equippedAccessory, equippedEffect } from './data/cosmetics.js';
@@ -28,6 +32,7 @@ import { setupBossRush } from './game/bossrush.js';
 import { setupEndless } from './game/endless.js';
 import * as title from './ui/title.js';
 import * as startScreen from './ui/start.js';
+import * as cutsceneScreen from './ui/cutscene.js';
 import * as hud from './ui/hud.js';
 import { joystick } from './ui/joystick.js';
 import { moveFocus, nudgeRange } from './ui/focusnav.js';
@@ -58,6 +63,9 @@ const stressOn = params.get('stress') === '1';
 const bossRushFocus = params.get('mode') === 'bossrush';
 const seedParam = Number.parseInt(params.get('seed'), 10);
 const fixedSeed = Number.isInteger(seedParam) && seedParam >= 0 ? seedParam : null;
+// ?cutscene=win, hard, rush or rushwin plays that scene right after the opening click (to review it); anything else plays the intro.
+const INTRO_BY_PARAM = new Map([['win', 'win'], ['hard', 'hardWin'], ['rush', 'rushIntro'], ['rushwin', 'rushWin']]);
+const INTRO_ID = INTRO_BY_PARAM.get(params.get('cutscene')) ?? 'intro';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -82,6 +90,8 @@ let pendingChestToast = null; // kept while a level-up screen covers the HUD; th
 let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
 let slowStarted = false; // level-up slow motion already started for the current level-up
 let victorySlow = false; // the Matriarch's slow motion already started for this run
+let mode = 'title'; // the screen on show; resize() below already reads it
+let cutId = 'intro', cutT = 0, cutThen = 'title'; // the cutscene on screen: its id, its time, and the screen after it ('title', 'gameover' or 'run')
 let runMode = 'normal'; // 'normal', 'bossrush' or 'endless'; Retry keeps the mode
 let hardOn = false; // the title's Hard switch: session only, not saved; applies to normal runs
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
@@ -131,10 +141,20 @@ function persist(save) {
 }
 
 // Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
+const CUT_MAX_W = 1440; // canvas px: a scene has a dozen full-screen layers, too much for an integrated GPU above this; CSS scales it up
+
+// The canvas backing size: the whole screen in device px, or less in a cutscene.
+function fitCanvas() {
+  const k = mode === 'cutscene' ? Math.min(1, CUT_MAX_W / (window.innerWidth * dpr)) : 1;
+  const w = Math.round(window.innerWidth * dpr * k);
+  const h = Math.round(window.innerHeight * dpr * k);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+}
+
 function resize() {
   dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(window.innerWidth * dpr);
-  canvas.height = Math.round(window.innerHeight * dpr);
+  fitCanvas();
   world.view.w = window.innerWidth;
   world.view.h = window.innerHeight;
   world.view.zoom = computeZoom(window.innerWidth, window.innerHeight);
@@ -169,6 +189,18 @@ try {
   ui.append(make('p', 'ag-load-error', 'Could not load the game files. Serve the folder over HTTP (see README).'));
   throw err; // stops here: no screens, no loop
 }
+// Cutscene art loads in the background, so the opening does not wait for it; a scene waits for it (see the cutscene update).
+const CUT_ART_WAIT_MS = 4000; // real time a scene waits for its art before it is skipped
+let cutArt = null; // Map of the loaded layers, once they arrive
+let cutArtFailed = false;
+let cutRaster = new Map(); // the current scene's layers drawn at screen size
+let cutTodo = []; // the current scene's layers still to draw
+let cutRasterKey = ''; // the scene and canvas size cutRaster was made for
+let cutWaitSince = 0; // performance.now() when the scene started
+loadLayers([...new Set(Object.keys(CUTSCENES).flatMap((id) => layersOf(id)))]).then(
+  (art) => { cutArt = art; },
+  (err) => { cutArtFailed = true; console.error('Cutscene art did not load; the scenes are skipped.', err); },
+);
 try {
   rigs = new Map((await Promise.all(RIG_NAMES.map((name) => loadRig(name)))).map((rig) => [rig.type, rig]));
 } catch (err) {
@@ -211,9 +243,8 @@ async function applyHeroColor(colorId) {
   }
 }
 
-// Screens: start -> title -> run <-> paused / levelup -> gameover. The HUD is up in every mode except start, title and gameover.
+// Screens: start -> cutscene -> title -> run <-> paused / levelup -> cutscene (normal and Boss Rush wins; Boss Rush starts with one) -> gameover. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
-let mode = 'title';
 let hudOn = false;
 let settingsFrom = 'title';
 const HUD_MODES = new Set(['run', 'paused', 'levelup']);
@@ -226,6 +257,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
     r.next = Infinity;
   }
   startScreen.unmount();
+  cutsceneScreen.unmount();
   title.unmount();
   cards.unmount();
   pause.unmount();
@@ -291,6 +323,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
     });
   }
   if (next === 'start') startScreen.mount(ui, { onStart: startFromStart, coarse: coarsePointer });
+  if (next === 'cutscene') cutsceneScreen.mount(ui, { onDone: finishCutscene });
   if (next === 'achievements') achievements.mount(ui, { save: readSave(), onBack: () => show('title') });
   if (next === 'wardrobe') {
     wardrobe.mount(ui, {
@@ -368,7 +401,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
       },
       newRecords,
       achievements: newAchievements,
-      onRetry: () => startRun({ mode: runMode }),
+      onRetry: () => startRun({ mode: runMode, retry: true }),
       onTitle: toTitle,
       victory: world.state === 'won',
     });
@@ -403,7 +436,8 @@ function stress(w) {
 }
 
 // 'bossrush' starts the run at 7:30 with the seeded level-20 build (see src/game/bossrush.js); 'endless' repeats the Matriarch.
-function startRun({ mode = 'normal' } = {}) {
+// retry skips the Boss Rush opening scene: it was already seen this session.
+function startRun({ mode = 'normal', retry = false } = {}) {
   runMode = mode;
   world = createWorld({
     seed: fixedSeed ?? ((Date.now() % 2147483647) || 1),
@@ -426,7 +460,8 @@ function startRun({ mode = 'normal' } = {}) {
   cam.x = world.player.x;
   cam.y = world.player.y;
   window.__game = world;
-  show('run');
+  if (mode === 'bossrush' && !retry) playCutscene('rushIntro', 'run'); // the fight starts after the scene; the world stays frozen until then
+  else show('run');
 }
 
 function openSettings() {
@@ -438,7 +473,53 @@ function openSettings() {
 function startFromStart() {
   if (mode !== 'start') return;
   onGesture();
-  show('title');
+  playCutscene(INTRO_ID, 'title');
+}
+
+// Plays a cutscene, then shows the screen named by then ('title', 'gameover' or 'run').
+function playCutscene(id, then) {
+  cutId = id;
+  cutT = 0;
+  cutThen = then;
+  cutWaitSince = performance.now();
+  show('cutscene');
+}
+
+// Called when the cutscene ends or is skipped; mode guard keeps a late call from changing the screen.
+function finishCutscene() {
+  if (mode !== 'cutscene') return;
+  cutRaster = new Map(); // the layers take a lot of memory; the next scene draws its own
+  cutRasterKey = '';
+  if (cutThen === 'gameover') show('gameover');
+  else if (cutThen === 'run') show('run');
+  else show('title');
+}
+
+// The current scene's layers, drawn once at the size they show at; redone when the scene or the canvas size changes.
+const cutKey = () => `${cutId}|${canvas.width}x${canvas.height}`;
+const cutReady = () => cutRasterKey === cutKey() && cutTodo.length === 0;
+
+// Makes one layer per frame. The browser only does the work when a layer is first shown, so each one is drawn tiny
+// right away (the scene paints over it): without this the scene froze for up to 1.3 s in the middle of a shot.
+function stepRaster() {
+  if (!cutArt || cutReady()) return;
+  if (cutRasterKey !== cutKey()) {
+    cutRasterKey = cutKey();
+    cutRaster = new Map();
+    cutTodo = layersOf(cutId);
+  }
+  const { scale } = stageFit(canvas.width, canvas.height);
+  const { shots } = CUTSCENES[cutId];
+  const made = rasterize(cutArt, [cutTodo.shift()], (src) => scale * maxZoom(shots, src), (w, h) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  });
+  for (const [src, layer] of made) {
+    ctx.drawImage(layer.canvas, 0, 0, 8, 8);
+    cutRaster.set(src, layer);
+  }
 }
 
 // The first run of a player goes through How to play; later runs start at once.
@@ -600,7 +681,10 @@ startLoop({
         show('gameover'); // death beats a pending level-up
       } else if (world.state === 'won' || (victorySlow && !isSlow(tf))) {
         world.state = 'won'; // the screen covers the end of the slow-mo ramp, so the cut is hidden
-        show('gameover'); // the victory screen beats a pending level-up too
+        // Normal runs and Boss Rush play their ending first; Endless goes straight to the victory screen. It beats a pending level-up too.
+        if (runMode === 'normal') playCutscene(world.hard ? 'hardWin' : 'win', 'gameover');
+        else if (runMode === 'bossrush') playCutscene('rushWin', 'gameover');
+        else show('gameover');
       } else if (world.state === 'levelup') {
         if (!slowStarted) {
           slowmo(tf);
@@ -611,21 +695,36 @@ startLoop({
           show('levelup');
         }
       }
+    } else if (mode === 'cutscene') {
+      // The world is frozen while a scene plays. The scene clock waits for its art; no art in time (or a failed load) ends the scene.
+      if (cutReady()) cutT += dt;
+      else if (!cutArt && (cutArtFailed || performance.now() - cutWaitSince > CUT_ART_WAIT_MS)) finishCutscene();
+      if (aPress || bPress || startPress) cutsceneScreen.press();
+      if (cutsceneAt(cutId, cutT, settings.reducedMotion).done) finishCutscene();
     }
     perf.updateWork += performance.now() - t0;
   },
   render(alpha) {
     const t0 = performance.now();
     if ((window.devicePixelRatio || 1) !== dpr) resize(); // browser zoom or a monitor change without a resize event
+    fitCanvas(); // a scene starting or ending changes the size
     lerpIn(world, cam, alpha);
-    drawFrame(ctx, world, cam, world.view, cache, world.player.animT, fx, {
-      shake: settings.shake && mode === 'run', // no tremor under the pause or the card screen
-      numbers: settings.damageNumbers,
-      reducedMotion: settings.reducedMotion,
-      coarse: coarsePointer,
-      puppets,
-      effect: wornEffect,
-    });
+    if (mode === 'cutscene') {
+      const cs = cutsceneAt(cutId, cutT, settings.reducedMotion);
+      stepRaster();
+      drawCutscene(ctx, cutReady() ? cutRaster : new Map(), cs, canvas.width, canvas.height, cutT, settings.reducedMotion);
+      // the Skip delay counts real time too, so Skip works while the art is still loading
+      cutsceneScreen.update(cs, Math.max(cutT, (performance.now() - cutWaitSince) / 1000), { bar: stageFit(window.innerWidth, window.innerHeight).bar });
+    } else {
+      drawFrame(ctx, world, cam, world.view, cache, world.player.animT, fx, {
+        shake: settings.shake && mode === 'run', // no tremor under the pause or the card screen
+        numbers: settings.damageNumbers,
+        reducedMotion: settings.reducedMotion,
+        coarse: coarsePointer,
+        puppets,
+        effect: wornEffect,
+      });
+    }
     const previewCanvas = wardrobe.preview();
     if (mode === 'wardrobe' && previewCanvas) drawHeroPreview(previewCanvas, puppets, cache, world.player.animT, settings.reducedMotion, dpr, wornEffect);
     lerpOut(world, cam);
@@ -676,5 +775,5 @@ startLoop({
 });
 
 window.__game = world;
-// Test hook for the browser checks: read the mode, or jump to a screen.
-window.__ui = { get mode() { return mode; }, setMode: show };
+// Test hook for the browser checks: read the mode, jump to a screen, or play a cutscene and jump to a time in it.
+window.__ui = { get mode() { return mode; }, setMode: show, playCutscene, seekCutscene: (t) => { cutT = t; } };

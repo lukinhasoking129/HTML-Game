@@ -43,7 +43,7 @@ async function setup(ticks, zoom) {
   const rigs = new Map((await Promise.all(['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter'].map((n) => loadRig(n)))).map((r) => [r.type, r]));
   const pieces = Object.fromEntries([...rigs].map(([type, rig]) => [type, rig.parts.map((part) => part.id)]));
   const names = ['hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch', 'floor',
-    'gem-small', 'gem-medium', 'gem-large', 'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool'];
+    'gem-small', 'gem-medium', 'gem-large', 'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard'];
   const cache = createSpriteCache(await loadSprites(names), 1);
   const puppets = { cache: createPuppetCache(rigs, 1), rigs, hero: await loadRig('hero'), boss: await loadRig('enemy-matriarch') };
   const fx = F.createFx();

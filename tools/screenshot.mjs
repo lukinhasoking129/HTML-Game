@@ -77,7 +77,7 @@ async function playGame(dpr) {
   const names = [
     'hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch',
     'floor', 'gem-small', 'gem-medium', 'gem-large',
-    'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
+    'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard',
   ];
   g.view.dpr = dpr;
   const cache = createSpriteCache(await loadSprites(names), dpr);

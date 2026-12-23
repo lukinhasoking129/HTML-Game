@@ -18,6 +18,10 @@ export const EXPLOSION_LIFE = 1.5; // her death: bursts for this long
 export const EXPLOSION_STEP = 0.1; // seconds between bursts
 export const DEBRIS_LIFE = 1; // seconds a loose puppet piece stays visible
 
+export const IMPACT_LIFE = 0.17; // seconds the mark of a blow stays on the foe
+const IMPACT_CAP = 60;
+const IMPACT_WEAPONS = new Set(['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash', 'bloodNova']); // the pools mark the floor
+
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
 const NUMBER_CAP = 60;
@@ -53,7 +57,7 @@ const BROOD_EARTH = 5; // clods per brood birth, at each point
 const BROOD_TRAUMA = 0.15; // once per birth, not per point
 
 export function createFx(seed = 7) {
-  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], shards: [], ink: [], trauma: 0 };
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], shards: [], ink: [], impacts: [], trauma: 0 };
 }
 
 // Pushes onto a capped list; when full, the oldest item is dropped to make room.
@@ -254,6 +258,11 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
   for (const e of events) {
     switch (e.type) {
       case 'hit':
+        // The mark takes nothing from the rng, so the rest of the effects stay the same with or without it.
+        if (IMPACT_WEAPONS.has(e.weaponId)) {
+          const ang = Math.atan2(e.y - world.player.y, e.x - world.player.x);
+          pushCapped(fx.impacts, IMPACT_CAP, { kind: e.weaponId, x: e.x, y: e.y, ang, seed: Math.round(e.x * 3 + e.y), t: 0 });
+        }
         if (!numbers) break;
         pushCapped(fx.numbers, NUMBER_CAP, {
           x: e.x + fx.rng.range(-8, 8),
@@ -370,6 +379,7 @@ export function updateFx(fx, gameDt, realDt) {
   }
   age(fx.debris, gameDt, DEBRIS_LIFE);
   age(fx.ink, gameDt, INK_LIFE);
+  age(fx.impacts, gameDt, IMPACT_LIFE);
   for (let i = fx.shards.length - 1; i >= 0; i--) {
     const s = fx.shards[i];
     s.t += gameDt;

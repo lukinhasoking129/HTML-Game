@@ -51,7 +51,7 @@ import * as debug from './ui/debug.js';
 const SPRITE_NAMES = [
   'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch',
   'floor', 'gem-small', 'gem-medium', 'gem-large',
-  'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard', 'vein-pool',
+  'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard',
 ];
 const HERO_SPRITES = ['hero', 'hero-blink']; // take the chosen cape colour; the other sprites and rigs are never recoloured
 const RIG_NAMES = ['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter']; // paper puppets: the enemy types listed here are drawn from their parts, not their sprite

@@ -955,10 +955,29 @@ body {
   pointer-events: none;
 }
 
-.ag-cutscene-skip {
+.ag-cutscene .ag-cutscene-skip { /* two classes: beats the .ag-btn sizes of low screens */
   position: absolute;
-  top: calc(16px + var(--ag-safe-top));
-  right: calc(20px + var(--ag-safe-right));
+  right: calc(12px + var(--ag-safe-right));
+  bottom: calc(10px + var(--ag-safe-bottom));
+  min-width: 0;
+  padding: 4px 10px;
+  border-width: 2px;
+  font-size: 11px;
+}
+
+/* Small to look at, still easy to hit with a thumb. */
+.ag-cutscene-skip::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+/* Phone on its side: the caption keeps clear of the Skip button. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .ag-cutscene-caption {
+    padding: 0 84px;
+    font-size: clamp(14px, 2.2vw, 18px);
+  }
 }
 
 /* Upgrades: one row per upgrade, level pips, effect text and the Buy button on the right. */

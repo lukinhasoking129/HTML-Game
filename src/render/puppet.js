@@ -100,7 +100,8 @@ export function drawRig(ctx, rig, pose, piece, extras = null, tipOf = null) {
     if (x.pivot) pivot(ctx, x.pivot, tipOf?.(x));
     else followParents(ctx, rig, pose, x);
     const [bx, by, bw, bh] = x.viewBox || rig.viewBox;
-    ctx.drawImage(piece(x, true), bx, by, bw, bh);
+    const c = piece(x, true);
+    if (c) ctx.drawImage(c, bx, by, bw, bh);
     ctx.restore();
   };
   ctx.save();
@@ -111,7 +112,8 @@ export function drawRig(ctx, rig, pose, piece, extras = null, tipOf = null) {
       ctx.save();
       followParents(ctx, rig, pose, p);
       pivot(ctx, p.pivot, pose.parts[p.id]);
-      ctx.drawImage(piece(p), vx, vy, vw, vh);
+      const c = piece(p);
+      if (c) ctx.drawImage(c, vx, vy, vw, vh);
       ctx.restore();
     }
     for (const x of list) if (x.after === p.id) drawExtra(x);

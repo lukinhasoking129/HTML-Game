@@ -10,7 +10,9 @@ import { frameIndex, FRAMES, windupProgress, drawRig, activePassives } from './p
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { createRng } from '../core/rng.js';
-import { drawClawSwipe } from './clawfx.js';
+import { drawBeam, drawClaw, drawImpact, drawLashes, drawNova, drawPool, drawShardTrail, lashFeet } from './weaponfx.js';
+import { HERO } from '../data/balance.js';
+import { WEAPONS } from '../data/weapons.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
@@ -40,17 +42,6 @@ const drawCentred = (ctx, c, x, y) => ctx.drawImage(c, Math.round(x - c.width / 
 
 // True when a circle of radius r around a canvas point misses the canvas, so its draw call can be skipped.
 const offCanvas = (x, y, r, cw, ch) => x + r < 0 || x - r > cw || y + r < 0 || y - r > ch;
-
-// Vein Pools: width = 2 x radius, fading over the last 0.5 s.
-function drawPools(ctx, world, cache, zoom, toX, toY) {
-  const size = cache.worldSize('vein-pool');
-  for (const pool of world.pools.items) {
-    const c = cache.get('vein-pool', (2 * pool.radius * size.h) / size.w, zoom);
-    ctx.globalAlpha = 0.85 * Math.min(1, (pool.life - pool.t) / 0.5);
-    drawCentred(ctx, c, toX(pool.x), toY(pool.y));
-  }
-  ctx.globalAlpha = 1;
-}
 
 // Elite aura behind the sprite: ring at 0.62 of the sprite's larger side, pulsing at 2 Hz, with a faint disc inside.
 function drawAura(ctx, e, size, x, y, zd, t) {
@@ -182,94 +173,6 @@ function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
   }
   ctx.globalAlpha = 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0); // the last piece's turn must not reach the shots and effects drawn after this
-}
-
-const LASH_SEGS = 12; // points per edge of a tentacle
-const LASH_GROW = 0.06; // seconds for the tip to reach full length
-
-// Closed path for one tentacle: centre line bent sideways by a sine, half-width falling to 0 at sEnd.
-// k scales the half-width (the stripe uses a thinner k); wave is the sideways amplitude in pixels.
-function tentacle(ctx, bx, by, dx, dy, len, hw, wave, phase, sEnd, k) {
-  const nx = -dy;
-  const ny = dx;
-  const left = [];
-  const right = [];
-  for (let i = 0; i <= LASH_SEGS; i++) {
-    const s = (i / LASH_SEGS) * sEnd;
-    const off = wave * Math.sin(Math.PI * s) * Math.sin(2 * Math.PI * 1.5 * s + phase); // 0 at the hero and the tip
-    const cx = bx + dx * len * s + nx * off;
-    const cy = by + dy * len * s + ny * off;
-    const w = hw * k * (1 - s / sEnd);
-    left.push([cx + nx * w, cy + ny * w]);
-    right.push([cx - nx * w, cy - ny * w]);
-  }
-  ctx.beginPath();
-  ctx.moveTo(left[0][0], left[0][1]);
-  for (const [x, y] of left) ctx.lineTo(x, y);
-  for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
-  ctx.closePath();
-}
-
-// Tentacle Lash: one writhing tentacle per direction, from the hero out to its length. Tip extends over 0.06 s.
-// fx.angle turns the directions to the aim (undefined means 0).
-function drawLash(ctx, fx, toX, toY, zd) {
-  const bx = toX(fx.x);
-  const by = toY(fx.y);
-  const grow = Math.min(1, fx.t / LASH_GROW);
-  const len = fx.length * zd * (1 - (1 - grow) * (1 - grow)); // ease-out
-  const hw = (fx.width / 2) * zd;
-  const wave = 0.35 * fx.width * zd;
-  const phase = fx.t * 10; // makes it writhe
-  const dirs = [[1, 0], [-1, 0]];
-  if (fx.vertical) dirs.push([0, 1], [0, -1]);
-  const c = Math.cos(fx.angle ?? 0);
-  const s = Math.sin(fx.angle ?? 0);
-  ctx.lineJoin = 'round';
-  for (const [ux, uy] of dirs) {
-    const dx = ux * c - uy * s;
-    const dy = ux * s + uy * c;
-    tentacle(ctx, bx, by, dx, dy, len, hw, wave, phase, 1, 1);
-    ctx.fillStyle = '#085a6c';
-    ctx.fill();
-    ctx.strokeStyle = '#010101';
-    ctx.lineWidth = 2 * zd;
-    ctx.stroke();
-    // Highlight stripe: a thinner taper along the middle, ending short of the tip.
-    tentacle(ctx, bx, by, dx, dy, len, hw, wave, phase, 0.8, 0.35);
-    ctx.fillStyle = '#078095';
-    ctx.fill();
-  }
-}
-
-// Tentacle Lash sits under the actors so the hero stays visible; it fades with its effect.
-function drawLashes(ctx, world, toX, toY, zd) {
-  for (const fx of world.effects) {
-    if (fx.kind !== 'lash') continue;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, 1 - fx.t / fx.life);
-    drawLash(ctx, fx, toX, toY, zd);
-    ctx.restore();
-  }
-}
-
-// Blood Nova ring: grows to its radius, then fades over 0.15 s. Skipped before its delay ends.
-function drawNova(ctx, ring, toX, toY, zd) {
-  if (ring.t < 0) return;
-  ctx.save();
-  ctx.globalAlpha = Math.max(0, 1 - Math.max(0, ring.t - ring.grow) / 0.15);
-  const r = ring.radius * Math.min(1, ring.t / ring.grow) * zd;
-  ctx.beginPath();
-  ctx.arc(toX(ring.x), toY(ring.y), r, 0, 2 * Math.PI);
-  ctx.strokeStyle = '#010101';
-  ctx.lineWidth = 8 * zd;
-  ctx.stroke();
-  ctx.strokeStyle = '#b0213a';
-  ctx.lineWidth = 5 * zd;
-  ctx.stroke();
-  ctx.strokeStyle = '#8f3e48';
-  ctx.lineWidth = 2 * zd;
-  ctx.stroke();
-  ctx.restore();
 }
 
 const BURST_RADIUS = 120; // world units
@@ -709,7 +612,9 @@ function drawBossArrow(ctx, world, cam, view, t, reducedMotion, coarse = false) 
 // The hero as a paper puppet, drawn live from the cache's pieces at the sprite's size. The viewBox maps to the sprite's box,
 // which hangs from the eye pivot with its bottom on the ground, as the sprite is drawn; facing mirrors it.
 // extras and tipOf: the passive pieces to draw and the pose of each tentacle tip (see drawRig); none by default.
-export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, zoom, blinking, extras = null, tipOf = null) {
+// lash: { feet, draw } while foot tentacles are out: those feet (and the tips on them) are left out, and draw paints the
+// tentacles in screen space right before the cloak, so its hem falls over their roots.
+export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, zoom, blinking, extras = null, tipOf = null, lash = null) {
   const rig = puppets.hero;
   const [vx, vy, vw, vh] = rig.viewBox;
   const { width: w, height: h } = puppets.cache.part(rig, rig.parts[0].id, worldH, zoom); // the piece size of this frame
@@ -717,7 +622,14 @@ export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, 
   const sy = h / vh;
   ctx.setTransform(facing * sx, 0, 0, sy, eyeX + facing * (-vx * sx - HERO_EYE_X * w), footY - vy * sy - h);
   drawRig(ctx, rig, pose, (p, passive) => {
+    if (lash?.feet.includes(passive ? p.parent : p.id)) return null;
     if (passive) return puppets.cache.passive(rig, p, worldH, zoom);
+    if (lash && p.id === 'cloak') {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      lash.draw();
+      ctx.restore();
+    }
     return blinking && p.id === 'head' ? puppets.cache.blink(rig, worldH, zoom) : puppets.cache.part(rig, p.id, worldH, zoom);
   }, extras, tipOf);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -734,9 +646,7 @@ function drawEffectDemo(ctx, effect, t, toX, toY, zd, w, h, reducedMotion) {
   if (effect === 'inkTrail') {
     drawInk(ctx, { ink: DEMO_INK }, toX, toY, zd);
   } else if (effect === 'wineClaw' && age < 0.18) {
-    ctx.globalAlpha = 1 - age / 0.18;
-    drawClawSwipe(ctx, { angle: 0, arcRad: (110 * Math.PI) / 180, range: 58, t: age, life: 0.18 }, toX(0), toY(-30), zd, true);
-    ctx.globalAlpha = 1;
+    drawClaw(ctx, { angle: 0, arcRad: (110 * Math.PI) / 180, range: 58, t: age, life: 0.18 }, toX(0), toY(-30), zd, true, reducedMotion);
   } else if (effect === 'boneBurst' && age < 0.4) {
     const out = reducedMotion ? 14 : 4 + 60 * age;
     const shards = [0, 1, 2, 3, 4].map((i) => {
@@ -970,6 +880,15 @@ function heroExtras(rig, levels, accessory) {
   return heroExtrasList;
 }
 
+// Size of the Bone Orbit shards, 0..1: they grow in and shrink out in 0.15 s at the ends of their active window.
+const ORBIT_POP = 0.15;
+function orbitScale(world) {
+  const lv = WEAPONS.boneOrbit.levels[(world.inventory?.weapons?.boneOrbit ?? 0) - 1];
+  if (!lv || lv.off === 0) return 1;
+  const { cycleT } = world.orbit;
+  return Math.max(0.02, Math.min(1, cycleT / ORBIT_POP, (lv.active - cycleT) / ORBIT_POP));
+}
+
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
 // opts: shake, numbers, reducedMotion and puppets ({ cache, rigs, hero, boss }; the enemy types, the hero and the Matriarch drawn as paper puppets). The shake moves a local camera copy only, never cam.
 export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
@@ -1002,7 +921,11 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   if (fx) drawInk(ctx, fx, toX, toY, zd);
 
   // 2. Vein Pools lie on the floor, under everything else.
-  drawPools(ctx, world, cache, zoom, toX, toY);
+  for (const pool of world.pools.items) {
+    const x = toX(pool.x);
+    const y = toY(pool.y);
+    if (!offCanvas(x, y, pool.radius * 1.1 * zd, cw, ch)) drawPool(ctx, pool, x, y, zd, reducedMotion);
+  }
   drawBossWarns(ctx, world, toX, toY, zd, reducedMotion);
 
   // 3. Gems, centred and never mirrored.
@@ -1023,7 +946,6 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;
     drawCentred(ctx, c, x, y);
   }
-  drawLashes(ctx, world, toX, toY, zd);
 
   // 4. Hero and enemies, back to front by y.
   actors.length = 0;
@@ -1047,18 +969,24 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     const size = cache.worldSize('hero');
     const pivotX = toX(p.x - size.w / 2 + HERO_EYE_X * size.w);
     const pivotY = toY(p.y + size.h / 2);
+    const lashes = world.effects.filter((e) => e.kind === 'lash');
+    const lash = lashes.length === 0 ? null : {
+      feet: lashes.flatMap(lashFeet),
+      draw: () => drawLashes(ctx, lashes, toX(p.x), toY(p.y), zd, reducedMotion, p.facing),
+    };
     if (puppets?.hero) {
       trackHeroTimers(heroTimers, world, t, heroTimerOut);
       const pose = heroPuppetPose(p.animT, { moving: p.moving, swipeT: heroTimerOut.swipeT, hurtT: heroTimerOut.hurtT, reducedMotion });
       const extras = heroExtras(puppets.hero, world.inventory?.passives ?? {}, puppets.accessory); // the title's world has none
       const tipState = { moving: p.moving, reducedMotion };
-      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, blinking, extras, (x) => tipPose(p.animT, tipState, x));
+      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, blinking, extras, (x) => tipPose(p.animT, tipState, x), lash);
       continue;
     }
-    // No puppet parts (they did not load): the whole sprite with the breathing and hop pose.
+    // No puppet parts (they did not load): the whole sprite with the breathing and hop pose, over his tentacles.
+    ctx.setTransform(1, 0, 0, 1, 0, 0); // the hero's translate builds on the transform, so start from identity
+    lash?.draw();
     const heroPoseNow = heroPose(p.animT, p.moving, heroPoseOut);
     const c = cache.get(blinking ? 'hero-blink' : 'hero', size.h, zoom);
-    ctx.setTransform(1, 0, 0, 1, 0, 0); // the hero's translate builds on the transform, so start from identity
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.rotate(heroPoseNow.rot * p.facing);
@@ -1070,51 +998,49 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   ctx.setTransform(1, 0, 0, 1, 0, 0); // enemies leave their own matrix set; the shots below draw in screen space
   if (fx && puppets) drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch);
 
-  // 5. Enemy shots.
-  for (const s of world.shots.items) {
-    drawCentred(ctx, cache.get('spit', cache.worldSize('spit').h, zoom), toX(s.x), toY(s.y));
-  }
-
-  // 6. Bone Orbit shards, turned to the tangent of their circle around the hero.
+  // 5. Bone Orbit shards, point first along their circle around the hero, each with the cut it leaves behind it.
+  const orbitK = orbitScale(world);
+  for (const s of world.orbit.shards) drawShardTrail(ctx, toX(s.x), toY(s.y), toX(p.x), toY(p.y), zd, orbitK, world.orbit.shards.length);
   const shardC = cache.get('bone-shard', cache.worldSize('bone-shard').h, zoom);
   for (const s of world.orbit.shards) {
     ctx.save();
     ctx.translate(toX(s.x), toY(s.y));
-    ctx.rotate(Math.atan2(s.y - p.y, s.x - p.x) + Math.PI / 2);
+    ctx.rotate(Math.atan2(s.y - p.y, s.x - p.x) + Math.PI);
+    ctx.scale(orbitK, orbitK);
     ctx.drawImage(shardC, -shardC.width / 2, -shardC.height / 2);
     ctx.restore();
   }
 
-  // 7. Effects: they fade from alpha 1 to 0 over their lifetime.
+  // 6. Effects. The hero's leave from where he is now, so they stay on him while he walks.
   for (const fx of world.effects) {
     ctx.save();
-    ctx.globalAlpha = Math.max(0, 1 - fx.t / fx.life);
     ctx.lineCap = 'round';
     if (fx.kind === 'claw') {
-      drawClawSwipe(ctx, fx, toX(fx.x), toY(fx.y), zd, opts.effect === 'wineClaw');
+      drawClaw(ctx, fx, toX(p.x), toY(p.y), zd, opts.effect === 'wineClaw', reducedMotion);
     } else if (fx.type === 'sweep') {
       drawSweep(ctx, fx, toX, toY, zd);
     } else if (fx.type === 'slamRing') {
       drawSlamRing(ctx, fx, toX, toY, zd);
     } else if (fx.kind === 'beam') {
-      const x1 = toX(fx.x1), y1 = toY(fx.y1), x2 = toX(fx.x2), y2 = toY(fx.y2);
-      const strokes = [
-        ['#010101', (fx.width + 4) * zd],
-        ['#3fc4c0', fx.width * zd],
-        ['#f1ffd4', fx.width * 0.35 * zd],
-      ];
-      for (const [color, w] of strokes) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = w;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
+      const eyeX = p.x + HERO.eyeOffsetX * p.facing;
+      drawBeam(ctx, fx, toX(eyeX), toY(p.y + HERO.eyeOffsetY), toX(fx.x2), toY(fx.y2), zd, reducedMotion);
     }
     ctx.restore();
   }
-  for (const ring of world.novas) drawNova(ctx, ring, toX, toY, zd);
+  for (const ring of world.novas) drawNova(ctx, ring, toX(ring.x), toY(ring.y), zd, reducedMotion);
+  if (fx) {
+    for (const im of fx.impacts) {
+      const x = toX(im.x);
+      const y = toY(im.y);
+      if (!offCanvas(x, y, 48 * zd, cw, ch)) drawImpact(ctx, im, x, y, zd, reducedMotion);
+    }
+  }
+
+  // 7. Enemy shots, over the hero's effects: a threat is never hidden.
+  for (const s of world.shots.items) {
+    drawCentred(ctx, cache.get('spit', cache.worldSize('spit').h, zoom), toX(s.x), toY(s.y));
+  }
+
 
   // Particles and chips, level-up bursts, damage numbers (only with effects).
   if (fx) {

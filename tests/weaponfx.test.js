@@ -121,8 +121,8 @@ const frame = (w) => {
 };
 
 test('enemy shots are drawn over the hero\'s effects', () => {
-  const log = frame(world({ shots: { items: [{ x: 20, y: 0 }] }, novas: [{ x: 0, y: 0, t: 0.2, grow: 0.25, radius: 100 }] }));
-  const spit = log.findIndex((e) => e[0] === 'drawImage' && e[1].id === 'spit');
+  const log = frame(world({ shots: { items: [{ x: 20, y: 0, vx: 1, vy: 0, t: 1, facing: 1, scale: 1 }] }, novas: [{ x: 0, y: 0, t: 0.2, grow: 0.25, radius: 100 }] }));
+  const spit = log.findIndex((e) => e[0] === 'set' && e[1] === 'fillStyle' && e[2] === '#9cc22a'); // its bile
   const nova = log.findLastIndex((e) => e[0] === 'set' && e[1] === 'fillStyle' && e[2] === '#c24a5c');
   assert.ok(nova > 0 && spit > nova, `nova ${nova}, spit ${spit}`);
 });

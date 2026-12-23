@@ -293,7 +293,7 @@ test('loose pieces leave the identity matrix behind, so the shots and the health
   };
   const cache = { worldSize: () => ({ w: 40, h: 60 }), get: () => fakeCanvas };
   const world = createWorld({ seed: 1 });
-  world.shots.items.push({ x: world.player.x, y: world.player.y + 40 }); // a shot drawn after the pieces
+  world.shots.items.push({ x: world.player.x, y: world.player.y + 40, vx: 1, vy: 0, t: 1, facing: 1, scale: 1 }); // a shot drawn after the pieces, flying right
   const fx = createFx(1);
   for (const id of info.parts.map((p) => p.id)) {
     fx.debris.push({ type: 'crawler', id, x: world.player.x + 100, y: world.player.y, dx: 0, dy: 0, hop: 30, fly: 0.44, tilt: 0.7, side: 1, facing: 1, scale: 1, t: 0.4 });
@@ -306,5 +306,9 @@ test('loose pieces leave the identity matrix behind, so the shots and the health
   // Next comes the hero, who turns his own sprite; the shot, the health bar and the rest follow him.
   const after = log.slice(lastPart + 3);
   assert.ok(after.length >= 2, 'nothing was drawn after the pieces');
-  for (const x of after) assert.deepEqual(x.m, IDENTITY, `${x.name} after the pieces is turned`);
+  // The shot moves to its own place (400, 340 on this canvas) but is not turned; everything else is left where it is.
+  const shot = [1, 0, 0, 1, 400, 340];
+  const own = after.filter((x) => x.m[4] !== 0);
+  assert.ok(own.length > 0 && own.length < after.length, 'the shot was not drawn, or nothing else was');
+  for (const x of after) assert.deepEqual(x.m, own.includes(x) ? shot : IDENTITY, `${x.name} after the pieces is turned`);
 });

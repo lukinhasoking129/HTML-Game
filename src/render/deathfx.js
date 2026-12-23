@@ -35,19 +35,19 @@ const WET = {
 };
 const STONE = ['#33362c', '#474b3d', '#5e6351']; // [side, face, lit edge] of a broken slab
 
-const out = (u) => 1 - (1 - clamp(u)) ** 2.2; // fast, then slows
-function poly(g, pts) {
+export const out = (u) => 1 - (1 - clamp(u)) ** 2.2; // fast, then slows
+export function poly(g, pts) {
   pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
   g.closePath();
 }
-function fill(g, color, path) {
+export function fill(g, color, path) {
   g.beginPath();
   path();
   g.fillStyle = color;
   g.fill();
 }
 // A drop: a round facetted head at x, y flying along a, and a tail `tail` units long behind it.
-function drop(g, x, y, a, r, tail, grow = 0, side = 0) {
+export function drop(g, x, y, a, r, tail, grow = 0, side = 0) {
   if (r + grow <= 0.3) return;
   const c = Math.cos(a);
   const s = Math.sin(a);
@@ -63,7 +63,7 @@ function drop(g, x, y, a, r, tail, grow = 0, side = 0) {
   poly(g, pts.map(([u, v]) => [x + c * u - s * v, y + s * u + c * v]));
 }
 // A torn stain: lobes of uneven size round x, y. sx, sy stretch it; rag 0..1 how deep the lobes cut in.
-function blot(g, x, y, r, seed, sx, sy, rag, grow = 0) {
+export function blot(g, x, y, r, seed, sx, sy, rag, grow = 0) {
   if (r <= 0.4) return;
   const n = 26;
   const pts = [];
@@ -462,7 +462,7 @@ function cell(key, zd, paint) {
 }
 // Draws one frame round 0, 0, k times its size; paint(g) paints it in world units. Without a document (the tests) it
 // is painted straight onto the canvas.
-function drawCell(ctx, key, zd, k, paint) {
+export function drawCell(ctx, key, zd, k, paint) {
   if (typeof document === 'undefined') {
     ctx.scale(zd * k, zd * k);
     paint(ctx);
@@ -490,17 +490,19 @@ for (const [type, D] of Object.entries(DEATHS)) {
 }
 // Paints the next images that are missing, for up to `ms`, from the start of a run: painting them all at the first kills
 // drops frames. Each is also drawn once on ctx, one pixel wide, because the browser only finishes an image when it is
-// first shown: call it before the floor is painted over.
+// first shown: call it before the floor is painted over. True once there is nothing left to paint.
 let ready = 0;
+export const addImages = (list) => ALL.push(...list); // more [key, paint] images to paint ahead (render/shotfx.js)
 export function prepareDeaths(ctx, zd, ms = 1.5) {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined') return true;
   if (zd !== cellsZd) ready = 0;
-  if (ready >= ALL.length) return;
+  if (ready >= ALL.length) return true;
   const end = performance.now() + ms;
   do {
     const [key, paint] = ALL[ready++];
     ctx.drawImage(cell(key, zd, paint).img, 0, 0, 1, 1);
   } while (ready < ALL.length && performance.now() < end);
+  return ready >= ALL.length;
 }
 
 // They pass under the hero and the foes, even in the air: many at once would hide them.

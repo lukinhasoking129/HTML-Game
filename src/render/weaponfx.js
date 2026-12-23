@@ -74,7 +74,7 @@ function inkSliver(ctx, x, y, ang, len, w, ink, color, core) {
 }
 
 // A bone thorn: wide at its base (x, y), curving to a point len away. bend: how much it hooks, in radians.
-function thorn(ctx, x, y, ang, len, w, ink, bend, color, shade) {
+export function thorn(ctx, x, y, ang, len, w, ink, bend, color, shade) {
   const pts = [];
   for (let i = 0; i <= 4; i++) {
     const u = i / 4;

@@ -15,6 +15,10 @@ export const IMPACT_LIFE = 0.17; // seconds the mark of a blow stays on the foe
 const IMPACT_CAP = 60;
 const IMPACT_WEAPONS = new Set(['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash', 'bloodNova']); // the pools mark the floor
 
+// Seconds that a Spitter's flash at the mouth, a splash on the hero and a splash on the floor stay.
+export const SPIT_LIFE = { muzzle: 0.2, hit: 0.34, miss: 1 };
+const SPIT_CAP = 60;
+
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
 const CROWD = 14; // stains on the floor from which a death leaves less behind, so a massacre does not hide the fight
@@ -50,7 +54,7 @@ const BROOD_EARTH = 5; // clods per brood birth, at each point
 const BROOD_TRAUMA = 0.15; // once per birth, not per point
 
 export function createFx(seed = 7) {
-  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], shards: [], ink: [], impacts: [], trauma: 0 };
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], shards: [], ink: [], impacts: [], spits: [], trauma: 0 };
 }
 
 // Pushes onto a capped list; when full, the oldest item is dropped to make room.
@@ -109,6 +113,7 @@ function spawnDebris(fx, e, id, ang, still) {
     side: rng.pick([-1, 1]),
     facing: e.facing ?? 1,
     scale: e.scale ?? 1,
+    elite: e.elite === true, // it falls in the elite's colours
     still, // reduced motion: it is on the floor at once
     t: 0,
   });
@@ -222,6 +227,12 @@ export function stepTrail(fx, x, y, still = false) {
   pushCapped(fx.ink, INK_CAP, { x, y: y + FEET, w: rng.range(9, 13), splash, t: 0 });
 }
 
+// A Spitter's shot: the flash at the mouth, or the splash at its end. Nothing here comes from the rng.
+function pushSpit(fx, kind, e, still) {
+  const seed = Math.abs(Math.round(e.x * 3 + e.y));
+  pushCapped(fx.spits, SPIT_CAP, { kind, x: e.x, y: e.y, ang: e.ang ?? 0, facing: e.facing ?? 1, scale: e.scale ?? 1, seed, still, life: SPIT_LIFE[kind], t: 0 });
+}
+
 // The pieces a dead foe leaves whole. The flyer's wings do not: they come down in scraps (render/deathfx.js).
 const TORN = { flyer: ['wing_l', 'wing_r'] };
 const wholePieces = (pieces, type) => (pieces[type] ?? []).filter((id) => !TORN[type]?.includes(id));
@@ -235,7 +246,7 @@ function onKill(fx, e, player, pieces, debris, effect, still) {
     if (debris.skip > 0) debris.skip -= 1;
     else spawnDebris(fx, e, id, ang, still);
   }
-  if (effect === 'boneBurst') spawnShards(fx, e, still);
+  if (effect === 'boneBurst' || e.elite) spawnShards(fx, e, still);
   const crowd = fx.decals.filter((d) => d.kind === 'death').length;
   pushCapped(fx.decals, DECAL_CAP, {
     kind: 'death',
@@ -282,6 +293,12 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
         break;
       case 'kill':
         onKill(fx, e, world.player, pieces, debris, effect, reducedMotion);
+        break;
+      case 'shot':
+        pushSpit(fx, 'muzzle', e, reducedMotion);
+        break;
+      case 'shotEnd': // a hit stays on the hero while he walks, so its place is kept from his
+        pushSpit(fx, e.hit ? 'hit' : 'miss', e.hit ? { ...e, x: e.x - world.player.x, y: e.y - world.player.y } : e, reducedMotion);
         break;
       case 'playerHurt':
         addTrauma(fx, TRAUMA_ADD);
@@ -382,6 +399,7 @@ export function updateFx(fx, gameDt, realDt) {
   age(fx.debris, gameDt, DEBRIS_LIFE);
   age(fx.ink, gameDt, INK_LIFE);
   age(fx.impacts, gameDt, IMPACT_LIFE);
+  age(fx.spits, gameDt, 0);
   for (let i = fx.shards.length - 1; i >= 0; i--) {
     const s = fx.shards[i];
     s.t += gameDt;

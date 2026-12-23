@@ -2,12 +2,16 @@
 // puppetpose.js. Each walk frame and each wind-up frame is baked once per size, on canvas, and then drawn like a sprite.
 import { puppetPose, PUPPET_PERIOD } from './puppetpose.js';
 import { loadImage } from './sprites.js';
+import { ELITES, paintCrown } from './elitefx.js';
 
 export const FRAMES = 10; // frames in one walk cycle; each one is baked once
 export const WINDUP_FRAMES = 4; // frames of a shot's wind-up, from calm (0) to full (1); each one is baked once
 const FRAME_SIDE = 0.15; // extra frame width on each side, as a fraction of the sprite width
 const FRAME_TOP = 0.1; // extra frame height on top, as a fraction of the sprite height
 const FRAME_BOTTOM = 0.1; // extra frame height below, for tails and blades that swing under the feet
+const CROWN_SIDE = 0.3; // the same three for an elite, whose crown and rim reach further out
+const CROWN_TOP = 0.6;
+const CROWN_BOTTOM = 0.16;
 
 const frac = (x) => x - Math.floor(x);
 
@@ -54,6 +58,18 @@ export async function loadRig(name, swap = null) {
     rig.accessories = await load(info.accessories);
   }
   return rig;
+}
+
+// The elite look of the foes: the same pieces in stronger colours, with a crown and the colour of the rim round them.
+export async function loadEliteRigs(names) {
+  const list = await Promise.all(names.map(async (name) => {
+    const type = name.replace(/^enemy-/, '');
+    const { swap, flame, ink, without = [] } = ELITES[type];
+    const rig = await loadRig(name, swap);
+    const parts = rig.parts.filter((p) => !without.includes(p.id));
+    return { ...rig, parts, crown: (g) => paintCrown(g, type), rim: { color: flame[0], ink } };
+  }));
+  return new Map(list.map((rig) => [rig.type, rig]));
 }
 
 // The passive pieces to draw for the hero's passive levels: levels 1-2 use set 1, 3-4 set 3, 5 set 5 (each set replaces the last).
@@ -128,11 +144,12 @@ function canvasOf(w, h) {
   return c;
 }
 
-// Keeps the shape, paints it white: the same technique as the white flash in sprites.js.
-function whiten(c) {
+// Keeps the shape, paints it in one colour: the same technique as the white flash in sprites.js.
+const whiten = (c) => tint(c, '#ffffff');
+function tint(c, color) {
   const g = c.getContext('2d');
   g.globalCompositeOperation = 'source-in';
-  g.fillStyle = '#ffffff';
+  g.fillStyle = color;
   g.fillRect(0, 0, c.width, c.height);
   g.globalCompositeOperation = 'source-over';
   return c;
@@ -202,15 +219,46 @@ export function createPuppetCache(rigs, dpr) {
   // Swinging limbs reach past the sprite's box, so the frame gets room on every side.
   // The side margins are even, so the feet stay at the centre; draw the frame from (-w / 2, padBottom - h).
   const bakeFrame = (rig, pose, hPx, wPx) => {
-    const mx = Math.ceil(wPx * FRAME_SIDE);
-    const mt = Math.ceil(hPx * FRAME_TOP);
-    const mb = Math.ceil(hPx * FRAME_BOTTOM);
+    const mx = Math.ceil(wPx * (rig.crown ? CROWN_SIDE : FRAME_SIDE));
+    const mt = Math.ceil(hPx * (rig.crown ? CROWN_TOP : FRAME_TOP));
+    const mb = Math.ceil(hPx * (rig.crown ? CROWN_BOTTOM : FRAME_BOTTOM));
     const c = canvasOf(wPx + 2 * mx, hPx + mt + mb);
     const ctx = c.getContext('2d');
     const [vx, vy, vw, vh] = rig.viewBox;
     ctx.setTransform(wPx / vw, 0, 0, hPx / vh, (-vx * wPx) / vw + mx, (-vy * hPx) / vh + mt);
+    if (rig.crown) { // behind the body, and it moves with the root piece
+      ctx.save();
+      pivot(ctx, rig.root.pivot, pose.body);
+      pivot(ctx, rig.root.pivot, pose.parts[rig.root.id]);
+      rig.crown(ctx);
+      ctx.restore();
+    }
     drawRig(ctx, rig, pose, (p) => plainPart(rig, p, hPx, wPx));
     Object.assign(c, { spriteW: wPx, spriteH: hPx, padX: mx, padTop: mt, padBottom: mb });
+    return c;
+  };
+
+  // The rim round an elite's frame: its silhouette spread in the flame's colour, with a black edge; thicker above than
+  // below. The same size as the frame, so it is drawn at the same place, behind it.
+  const rims = new WeakMap();
+  const rimOf = (rig, shown) => {
+    const frame = shown.plain ?? shown; // the white flash has the same silhouette
+    let c = rims.get(frame);
+    if (!c) {
+      const k = frame.spriteH / rig.viewBox[3];
+      const { color, ink } = rig.rim;
+      c = copyOf(frame);
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      for (const [tone, r, lift] of [['#010101', ink * 0.95, ink * 1], [color, ink * 0.5, ink * 0.9]]) {
+        const shape = tint(copyOf(frame), tone);
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          g.drawImage(shape, Math.cos(a) * r * k, (Math.sin(a) * r - lift) * k);
+        }
+      }
+      rims.set(frame, c);
+    }
     return c;
   };
 
@@ -220,7 +268,12 @@ export function createPuppetCache(rigs, dpr) {
     const s = slot(white ? flash : plain, rig, hPx);
     let c = s[list][i];
     if (!c) {
-      c = white ? whiten(copyOf(bakedIn(list, rig, worldHeight, zoom, false, i, pose))) : bakeFrame(rig, pose(), hPx, wPx);
+      if (white) {
+        const from = bakedIn(list, rig, worldHeight, zoom, false, i, pose);
+        c = Object.assign(whiten(copyOf(from)), { plain: from });
+      } else {
+        c = bakeFrame(rig, pose(), hPx, wPx);
+      }
       s[list][i] = c;
     }
     return c;
@@ -257,6 +310,7 @@ export function createPuppetCache(rigs, dpr) {
         { moving: false, windup: j / (WINDUP_FRAMES - 1), hurtT: 0, reducedMotion: false });
       return bakedIn('windups', rig, worldHeight, zoom, white, j, winding);
     },
+    rim: (rigRef, frame) => rimOf(rigOf(rigRef), frame),
     part: (rigRef, id, worldHeight, zoom, white = false) => partOf(rigOf(rigRef), id, worldHeight, zoom, white),
     // A passive piece of the hero (an entry of rig.passives), baked once at the sprite's size.
     passive: (rigRef, p, worldHeight, zoom) => {

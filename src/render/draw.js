@@ -1,23 +1,24 @@
 // Draws one frame: floor, pools, gems and pickups, actors sorted by y, shots, orbit shards, effects, hero health bar. Browser only.
-import { ENEMIES } from '../data/enemies.js';
+import { ENEMIES, ELITE } from '../data/enemies.js';
 import { ITEMS } from '../data/items.js';
 import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
 import { heroPuppetPose, tipPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.js';
 import { bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
-import { frameIndex, FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
+import { frameIndex, FRAMES, WINDUP_FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { createRng } from '../core/rng.js';
 import { drawBeam, drawClaw, drawImpact, drawLashes, drawNova, drawPool, drawShardTrail, lashFeet } from './weaponfx.js';
+import { drawFlame, ELITES } from './elitefx.js';
+import { drawShot, drawSpit, drawSwell, SHOT_REACH } from './shotfx.js';
 import { drawDeathAir, drawDeathFloor, deathReach, prepareDeaths } from './deathfx.js';
 import { HERO } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 
 const FLOOR_TILE = 256; // world units
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
-const AURA = { crawler: '#b0213a', flyer: '#9c6c10', brute: '#7b2fb0', spitter: '#537814' }; // elite ring colour per type
 const actors = []; // reused each frame
 const blink = { next: -1, until: -1, last: 0 };
 const enemyPoseOut = {}; // reused each frame, filled by enemyPose
@@ -44,25 +45,48 @@ const drawCentred = (ctx, c, x, y) => ctx.drawImage(c, Math.round(x - c.width / 
 // True when a circle of radius r around a canvas point misses the canvas, so its draw call can be skipped.
 const offCanvas = (x, y, r, cw, ch) => x + r < 0 || x - r > cw || y + r < 0 || y - r > ch;
 
-// Elite aura behind the sprite: ring at 0.62 of the sprite's larger side, pulsing at 2 Hz, with a faint disc inside.
-function drawAura(ctx, e, size, x, y, zd, t) {
-  const pulse = Math.sin(2 * Math.PI * 2 * t);
-  const r = 0.62 * size * (1 + 0.06 * pulse);
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0); // the previous foe leaves its own matrix set
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, 2 * Math.PI);
-  ctx.globalAlpha = 0.18;
-  ctx.fillStyle = AURA[e.type];
-  ctx.fill();
-  ctx.globalAlpha = 0.8 + 0.2 * pulse;
-  ctx.strokeStyle = '#010101';
-  ctx.lineWidth = 6 * zd; // 3-unit ring plus a 1.5-unit black border on each side
-  ctx.stroke();
-  ctx.strokeStyle = AURA[e.type];
-  ctx.lineWidth = 3 * zd;
-  ctx.stroke();
-  ctx.restore();
+// The elite's flame behind it, placed from the feet; the baked rim of this frame goes between the flame's black
+// edge and its colour. Without a rig (the pieces did not load) there is a flame and no rim.
+function drawEliteFlame(ctx, e, rig, puppets, c, x, y, zd, still, t) {
+  if (!ELITES[e.type]) return;
+  const h = rig ? c.spriteH : c.height;
+  const [vx, vy, vw, vh] = rig?.viewBox ?? ELITES[e.type].viewBox;
+  const k = h / vh;
+  const place = () => ctx.setTransform(e.facing, 0, 0, 1, x - (vx + vw / 2) * k * e.facing, y + h / 2 - (vy + vh) * k);
+  drawFlame(ctx, e.type, t + e.phase, still, zd, place, rig?.rim && (() => drawPuppet(ctx, e, rig, puppets.cache.rim(rig, c), x, y, still)));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// Paints the elites' images ahead, one per call, so the first elite does not drop frames: of each frame of a foe its
+// colours, then its rim, then its white flash. Like prepareDeaths, each is drawn once, one pixel wide. It starts over for a
+// new zoom or cache.
+const elitesReady = { cache: null, zoom: 0, still: false, n: 0 };
+function prepareElites(ctx, puppets, cache, zoom, still) {
+  if (!puppets?.elites?.size) return;
+  const r = elitesReady;
+  if (r.cache !== puppets.cache || r.zoom !== zoom || r.still !== still) Object.assign(r, { cache: puppets.cache, zoom, still, n: 0 });
+  const rigs = [...puppets.elites.values()];
+  const step = r.n % 3;
+  const nth = Math.floor(r.n / 3);
+  const rig = rigs[nth % rigs.length];
+  const i = Math.floor(nth / rigs.length); // the walk frames first, then the wind-up of the foe that shoots
+  if (i >= FRAMES + WINDUP_FRAMES) return;
+  r.n++;
+  const winding = i >= FRAMES;
+  if (winding && !ENEMIES[rig.type].shot) return;
+  const h = enemyWorldH(cache, rig.type) * ELITE.scale;
+  const of = (white) => (winding ? r.cache.windup(rig, (i - FRAMES) / (WINDUP_FRAMES - 1), h, zoom, white) : r.cache.frame(rig, i, h, zoom, white, still));
+  ctx.drawImage(step === 1 ? r.cache.rim(rig, of(false)) : of(step === 2), 0, 0, 1, 1);
+}
+
+// The Spitter's flashes and splashes of one kind (fx.spits).
+function drawSpits(ctx, fx, kind, toX, toY, zd, cw, ch) {
+  for (const sp of fx.spits) {
+    if (sp.kind !== kind) continue;
+    const x = toX(sp.x);
+    const y = toY(sp.y);
+    if (!offCanvas(x, y, SHOT_REACH * sp.scale * zd, cw, ch)) drawSpit(ctx, sp, x, y, zd);
+  }
 }
 
 // A puppet is drawn as its baked walk frame at the feet, like a sprite. A hit turns the whole frame around the root
@@ -99,7 +123,7 @@ export function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets,
   const name = ENEMIES[e.type].sprite;
   const blinkOn = e.windup && Math.floor(t / 0.05) % 2 === 0;
   const white = e.flash > 0 || blinkOn;
-  const rig = puppets?.rigs.get(e.type);
+  const rig = (e.elite && puppets?.elites?.get(e.type)) || puppets?.rigs.get(e.type);
   const worldH = enemyWorldH(cache, e.type) * e.scale;
   let c;
   if (rig && e.windup) {
@@ -112,13 +136,17 @@ export function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets,
   }
   const x = Math.round(toX(e.x));
   const y = Math.round(toY(e.y));
-  // Reach from the centre: the feet pivot is half a sprite below it, the rotated sprite stays inside its diagonal, and the aura circle is centred on it.
+  // Reach from the centre: the feet pivot is half a sprite below it, and the rotated sprite stays inside its diagonal; an elite's frame has room for its crown and most of its flame.
   if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2 + 8 + 4 * zd, cw, ch)) return;
   const [jx, jy] = birthScale(e, now, reducedMotion);
-  if (e.elite) drawAura(ctx, e, rig ? Math.max(c.spriteW, c.spriteH) : Math.max(c.width, c.height), x, y, zd, t);
+  if (e.elite) drawEliteFlame(ctx, e, rig, puppets, c, x, y, zd, reducedMotion, t);
   if (rig) {
     drawPuppet(ctx, e, rig, c, x, y, reducedMotion, jx, jy);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (e.windup) {
+      const shot = ENEMIES[e.type].shot;
+      drawSwell(ctx, e, windupProgress(e.shotT, shot.every, shot.windup), x, y, zd);
+    }
     return;
   }
   if (e.type === 'matriarch' && puppets?.boss && bossState) {
@@ -165,7 +193,7 @@ const DEBRIS_SPREAD = 0.5; // how much farther from the middle of the body it en
 const DEBRIS_FLAT = 0.7; // its height on the floor: it lies down
 function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
   for (const d of fx.debris) {
-    const rig = puppets.rigs.get(d.type);
+    const rig = (d.elite && puppets.elites?.get(d.type)) || puppets.rigs.get(d.type);
     if (!rig) continue;
     const c = puppets.cache.part(rig, d.id, enemyWorldH(cache, d.type) * d.scale, zoom);
     const u = d.still ? 1 : Math.min(1, d.t / d.fly);
@@ -932,7 +960,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   const p = world.player;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (fx) prepareDeaths(ctx, zd); // under the floor, which covers it
+  if (fx && prepareDeaths(ctx, zd)) prepareElites(ctx, puppets, cache, zoom, reducedMotion); // under the floor, which covers them
 
   // 1. Floor: a 256-unit tile used as a repeating pattern, shifted by the camera.
   const tile = cache.get('floor', FLOOR_TILE, zoom);
@@ -945,6 +973,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 1b. Blood decals (only with effects), on the floor under the pools.
   if (fx) drawDecals(ctx, fx, toX, toY, zd, reducedMotion);
+  if (fx) drawSpits(ctx, fx, 'miss', toX, toY, zd, cw, ch);
   if (fx) drawInk(ctx, fx, toX, toY, zd);
 
   // 2. Vein Pools lie on the floor, under everything else.
@@ -1066,9 +1095,14 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 7. Enemy shots, over the hero's effects: a threat is never hidden.
   for (const s of world.shots.items) {
-    drawCentred(ctx, cache.get('spit', cache.worldSize('spit').h, zoom), toX(s.x), toY(s.y));
+    const x = toX(s.x);
+    const y = toY(s.y);
+    if (!offCanvas(x, y, SHOT_REACH * zd, cw, ch)) drawShot(ctx, s, x, y, zd, reducedMotion);
   }
-
+  if (fx) {
+    drawSpits(ctx, fx, 'muzzle', toX, toY, zd, cw, ch);
+    drawSpits(ctx, fx, 'hit', (dx) => toX(p.x + dx), (dy) => toY(p.y + dy), zd, cw, ch); // it stays on the hero
+  }
 
   // Particles and chips, level-up bursts, damage numbers (only with effects).
   if (fx) {

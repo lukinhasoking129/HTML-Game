@@ -22,8 +22,15 @@ export function fireShot(world, e) {
   shot.damage = e.damage;
   shot.t = 0;
   shot.life = life;
-  world.events.push({ type: 'shot', x: e.x, y: e.y });
+  shot.facing = e.facing; // facing and scale only place the drawing at the mouth
+  shot.scale = e.scale ?? 1;
+  world.events.push({ type: 'shot', x: e.x, y: e.y, ang: Math.atan2(dirY, dirX), facing: shot.facing, scale: shot.scale });
   return shot;
+}
+
+// Only the effects read this event: the splash on the hero, or on the floor.
+function endShot(world, s, hit) {
+  world.events.push({ type: 'shotEnd', x: s.x, y: s.y, ang: Math.atan2(s.vy, s.vx), hit });
 }
 
 export function updateShots(world, dt) {
@@ -37,8 +44,10 @@ export function updateShots(world, dt) {
     s.t += dt;
     if (Math.hypot(s.x - p.x, s.y - p.y) < s.radius + p.radius) {
       damagePlayer(world, s.damage);
+      endShot(world, s, true);
       shots.release(s);
     } else if (s.t >= s.life) {
+      endShot(world, s, false);
       shots.release(s);
     }
   }

@@ -15,7 +15,7 @@ import { achievementNotice } from './game/achievements.js';
 import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
 import { applyCard, levelCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
-import { loadRig, createPuppetCache } from './render/puppet.js';
+import { loadRig, loadEliteRigs, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
 import { drawCutscene, stageFit } from './render/cutscene.js';
 import { cutsceneAt, layersOf } from './game/cutscene.js';
@@ -51,7 +51,7 @@ import * as debug from './ui/debug.js';
 const SPRITE_NAMES = [
   'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch',
   'floor', 'gem-small', 'gem-medium', 'gem-large',
-  'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard',
+  'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard',
 ];
 const HERO_SPRITES = ['hero', 'hero-blink']; // take the chosen cape colour; the other sprites and rigs are never recoloured
 const RIG_NAMES = ['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter']; // paper puppets: the enemy types listed here are drawn from their parts, not their sprite
@@ -84,7 +84,8 @@ let cache = null; // created after the sprites load
 let rigs = new Map(); // puppet rigs by enemy type; empty when they did not load, so the sprites are drawn
 let heroRig = null; // the hero's paper puppet; null when it did not load, so the hero sprite is drawn
 let bossRig = null; // the Matriarch's paper puppet; null when it did not load, so her sprite is drawn (not in RIG_NAMES: her death stays as it was)
-let puppets = null; // { cache, rigs, hero, boss }: the puppet cache at the current DPR
+let eliteRigs = null; // the same foes in their elite look, once they arrive; null draws the plain ones with the flame
+let puppets = null; // { cache, rigs, elites, hero, boss }: the puppet cache at the current DPR
 let debrisPieces = {}; // piece ids per puppet type, for the pieces that fly off a kill
 let pendingChestToast = null; // kept while a level-up screen covers the HUD; the last chest wins
 let tf = createTimeFx(); // hit-stop and slow-motion timers, real seconds
@@ -160,7 +161,7 @@ function resize() {
   world.view.zoom = computeZoom(window.innerWidth, window.innerHeight);
   world.view.dpr = dpr;
   if (sprites) cache = createSpriteCache(sprites, dpr);
-  if (puppets) puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig, boss: bossRig, accessory: puppets.accessory };
+  if (puppets) puppets = { cache: createPuppetCache(rigs, dpr), rigs, elites: eliteRigs, hero: heroRig, boss: bossRig, accessory: puppets.accessory };
 }
 
 window.addEventListener('resize', resize);
@@ -217,7 +218,14 @@ try {
   console.error('The Matriarch paper puppet did not load; she is drawn as a sprite.', err);
 }
 cache = createSpriteCache(sprites, dpr);
-puppets = { cache: createPuppetCache(rigs, dpr), rigs, hero: heroRig, boss: bossRig, accessory: equippedAccessory(readSave()) };
+puppets = { cache: createPuppetCache(rigs, dpr), rigs, elites: eliteRigs, hero: heroRig, boss: bossRig, accessory: equippedAccessory(readSave()) };
+// The elites load in the background: the first one comes long after the opening.
+if (rigs.size) {
+  loadEliteRigs(RIG_NAMES).then(
+    (list) => { eliteRigs = list; puppets.elites = list; },
+    (err) => { console.error('The elite colours did not load; elites keep the plain ones.', err); },
+  );
+}
 debrisPieces = Object.fromEntries([...rigs].map(([type, rig]) => [type, rig.parts.map((part) => part.id)]));
 
 // The hero in a cape colour (a COLORS id, or null for the plain hero). Each colour is loaded once and kept; when calls

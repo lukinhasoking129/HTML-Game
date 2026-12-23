@@ -2,13 +2,6 @@
 // Pure logic, no DOM. Uses its own rng and never reads or writes the game world.
 import { createRng } from '../core/rng.js';
 
-// [highlight, base, shadow] per enemy, from the art palette in estilo-arte.md.
-export const FX_COLORS = {
-  crawler: ['#b0213a', '#85132a', '#5c1036'],
-  flyer: ['#9c6c10', '#704a0b', '#4e260a'],
-  brute: ['#7b2fb0', '#561a86', '#3f1456'],
-  spitter: ['#537814', '#3a5410', '#263212'],
-};
 export const BONE = '#f1ffd4';
 export const BOSS_COLORS = { hi: '#b83a9e', base: '#872a74' }; // the Matriarch's magenta
 export const NUMBER_LIFE = 0.6;
@@ -16,7 +9,7 @@ export const DECAL_LIFE = 4;
 export const BURST_LIFE = 0.4;
 export const EXPLOSION_LIFE = 1.5; // her death: bursts for this long
 export const EXPLOSION_STEP = 0.1; // seconds between bursts
-export const DEBRIS_LIFE = 1; // seconds a loose puppet piece stays visible
+export const DEBRIS_LIFE = 1.1; // seconds a loose puppet piece stays visible
 
 export const IMPACT_LIFE = 0.17; // seconds the mark of a blow stays on the foe
 const IMPACT_CAP = 60;
@@ -24,6 +17,8 @@ const IMPACT_WEAPONS = new Set(['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleL
 
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
+const CROWD = 14; // stains on the floor from which a death leaves less behind, so a massacre does not hide the fight
+const CROWD_LIFE = 2.2; // seconds its stain stays then
 const NUMBER_CAP = 60;
 const EXPLOSION_CAP = 4;
 const TRAUMA_ADD = 0.3;
@@ -33,8 +28,6 @@ const EXPLOSION_BURST = 10; // particles per burst
 const PHASE_BURST = 16; // particles when she changes phase
 const BURROW_BURST = 16; // particles where she sinks
 const DEBRIS_CAP = 150; // loose pieces alive at once; the oldest go first
-const DEBRIS_GRAVITY = 500; // units per second squared
-const DEBRIS_POP = 120; // initial upward speed of a piece
 const SHARD_CAP = 240; // bone splinters of the Bone Burst effect alive at once
 const SHARDS_PER_KILL = 5;
 export const INK_LIFE = 1; // seconds a piece of the Ink Trail stays
@@ -95,22 +88,28 @@ function spawnBossParticle(fx, at, chip) {
   spawnParticle(fx, at.x, at.y, color, chip);
 }
 
-// One loose piece of a puppet that died: it flies out of the centre in a random direction, spins, falls and fades.
-function spawnDebris(fx, e, id) {
+// One loose piece of a puppet that died: the blow (ang) throws it in one short hop, and it lands lying down. It tips over
+// on the way but never spins. dx, dy: how far it goes; hop: how high; fly: seconds in the air, longer for a higher hop;
+// tilt: how much it tips, in radians; side: which way, for a piece from the middle of the body.
+function spawnDebris(fx, e, id, ang, still) {
   const rng = fx.rng;
-  const angle = rng.range(0, Math.PI * 2);
-  const speed = rng.range(80, 160);
+  const angle = ang + rng.range(-1.3, 1.3);
+  const reach = rng.range(24, 58);
+  const hop = rng.range(16, 44);
   fx.debris.push({
     type: e.enemyType,
     id,
     x: e.x,
     y: e.y,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed - DEBRIS_POP,
-    rot: 0,
-    spin: rng.range(-8, 8),
+    dx: Math.cos(angle) * reach,
+    dy: Math.sin(angle) * reach,
+    hop,
+    fly: 0.32 + hop * 0.004,
+    tilt: rng.range(0.3, 0.9),
+    side: rng.pick([-1, 1]),
     facing: e.facing ?? 1,
     scale: e.scale ?? 1,
+    still, // reduced motion: it is on the floor at once
     t: 0,
   });
 }
@@ -223,24 +222,33 @@ export function stepTrail(fx, x, y, still = false) {
   pushCapped(fx.ink, INK_CAP, { x, y: y + FEET, w: rng.range(9, 13), splash, t: 0 });
 }
 
+// The pieces a dead foe leaves whole. The flyer's wings do not: they come down in scraps (render/deathfx.js).
+const TORN = { flyer: ['wing_l', 'wing_r'] };
+const wholePieces = (pieces, type) => (pieces[type] ?? []).filter((id) => !TORN[type]?.includes(id));
+
 // debris.skip: how many of the batch's first pieces are left out, because the cap would drop them again.
-function onKill(fx, e, pieces, debris, effect, still) {
-  const palette = FX_COLORS[e.enemyType] ?? FX_COLORS.crawler;
-  const rng = fx.rng;
-  for (const id of pieces[e.enemyType] ?? []) {
+// The death itself is one decal, drawn by kind of foe in render/deathfx.js: air is false when Bone Burst takes the place
+// of the splash.
+function onKill(fx, e, player, pieces, debris, effect, still) {
+  const ang = player ? Math.atan2(e.y - player.y, e.x - player.x) : 0;
+  for (const id of wholePieces(pieces, e.enemyType)) {
     if (debris.skip > 0) debris.skip -= 1;
-    else spawnDebris(fx, e, id);
+    else spawnDebris(fx, e, id, ang, still);
   }
   if (effect === 'boneBurst') spawnShards(fx, e, still);
-  const dust = effect === 'boneBurst' ? 0 : rng.int(8, 14);
-  for (let i = 0; i < dust; i++) spawnParticle(fx, e.x, e.y, rng.pick(palette), false);
-  const chips = rng.int(2, 4);
-  for (let i = 0; i < chips; i++) spawnParticle(fx, e.x, e.y, BONE, true);
+  const crowd = fx.decals.filter((d) => d.kind === 'death').length;
   pushCapped(fx.decals, DECAL_CAP, {
+    kind: 'death',
+    type: e.enemyType,
     x: e.x,
     y: e.y,
-    r: rng.range(10, 18),
-    color: palette[2],
+    ang,
+    seed: Math.abs(Math.round(e.x * 3 + e.y)),
+    scale: e.elite ? e.scale ?? 1 : 1,
+    air: effect !== 'boneBurst',
+    scraps: e.enemyType === 'flyer' ? (crowd > CROWD ? 2 : 4) : 0, // bits of torn wing
+    life: crowd > CROWD ? CROWD_LIFE : DECAL_LIFE,
+    still,
     t: 0,
   });
   if (e.enemyType === 'brute' || e.elite) addTrauma(fx, TRAUMA_ADD);
@@ -252,7 +260,7 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
   // The pieces this batch makes: the newest DEBRIS_CAP survive, so the first ones are not made, and the oldest pieces
   // already on the list leave before the new ones come in.
   let wanted = 0;
-  for (const e of events) if (e.type === 'kill') wanted += (pieces[e.enemyType] ?? []).length;
+  for (const e of events) if (e.type === 'kill') wanted += wholePieces(pieces, e.enemyType).length;
   const debris = { skip: Math.max(0, wanted - DEBRIS_CAP) };
   fx.debris.splice(0, Math.max(0, fx.debris.length + wanted - debris.skip - DEBRIS_CAP));
   for (const e of events) {
@@ -273,7 +281,7 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
         });
         break;
       case 'kill':
-        onKill(fx, e, pieces, debris, effect, reducedMotion);
+        onKill(fx, e, world.player, pieces, debris, effect, reducedMotion);
         break;
       case 'playerHurt':
         addTrauma(fx, TRAUMA_ADD);
@@ -371,12 +379,6 @@ export function updateFx(fx, gameDt, realDt) {
   age(fx.numbers, gameDt, NUMBER_LIFE);
   age(fx.decals, gameDt, DECAL_LIFE);
   age(fx.bursts, gameDt, BURST_LIFE);
-  for (const d of fx.debris) {
-    d.vy += DEBRIS_GRAVITY * gameDt;
-    d.x += d.vx * gameDt;
-    d.y += d.vy * gameDt;
-    d.rot += d.spin * gameDt;
-  }
   age(fx.debris, gameDt, DEBRIS_LIFE);
   age(fx.ink, gameDt, INK_LIFE);
   age(fx.impacts, gameDt, IMPACT_LIFE);

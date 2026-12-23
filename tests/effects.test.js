@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createFx, fxEvents, updateFx, stepTrail, FX_COLORS, BONE, INK_LIFE } from '../src/fx/fxworld.js';
+import { createFx, fxEvents, updateFx, stepTrail, INK_LIFE } from '../src/fx/fxworld.js';
 import { drawFrame, drawHeroPreview } from '../src/render/draw.js';
 import { EFFECTS } from '../src/data/cosmetics.js';
 
@@ -10,24 +10,20 @@ const fakeWorld = { player: { x: 0, y: 0 } };
 
 // ---------- Bone Burst and the kill events ----------
 
-test('without an effect a kill makes the usual dust and no splinters', () => {
+test('without an effect a kill makes its splash and no splinters', () => {
   const fx = createFx(1);
   fxEvents(fx, [kill('crawler')], fakeWorld);
-  const dust = fx.particles.filter((p) => !p.chip);
-  assert.ok(dust.length >= 8 && dust.length <= 14, `dust ${dust.length}`);
-  for (const p of dust) assert.ok(FX_COLORS.crawler.includes(p.color), `dust colour ${p.color}`);
+  assert.equal(fx.decals[0].air, true);
   assert.deepEqual(fx.shards, []);
 });
 
-test('bone burst: a kill makes 5 splinters, no coloured dust, and keeps the chips, decal and loose pieces', () => {
+test('bone burst: a kill makes 5 splinters in place of the splash, and keeps the stain and loose pieces', () => {
   const fx = createFx(1);
   fxEvents(fx, [kill('crawler')], fakeWorld, { effect: 'boneBurst', pieces: { crawler: ['shell', 'head'] } });
   assert.equal(fx.shards.length, 5);
-  assert.equal(fx.particles.filter((p) => !p.chip).length, 0, 'no dust');
-  const chips = fx.particles.filter((p) => p.chip);
-  assert.ok(chips.length >= 2 && chips.length <= 4, `chips ${chips.length}`);
-  for (const c of chips) assert.equal(c.color, BONE);
+  assert.equal(fx.particles.length, 0);
   assert.equal(fx.decals.length, 1);
+  assert.equal(fx.decals[0].air, false, 'no splash');
   assert.deepEqual(fx.debris.map((d) => d.id), ['shell', 'head']);
 });
 

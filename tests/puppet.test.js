@@ -296,14 +296,15 @@ test('loose pieces leave the identity matrix behind, so the shots and the health
   world.shots.items.push({ x: world.player.x, y: world.player.y + 40 }); // a shot drawn after the pieces
   const fx = createFx(1);
   for (const id of info.parts.map((p) => p.id)) {
-    fx.debris.push({ type: 'crawler', id, x: world.player.x + 100, y: world.player.y, rot: 0.7, spin: 0, facing: 1, scale: 1, t: 0 });
+    fx.debris.push({ type: 'crawler', id, x: world.player.x + 100, y: world.player.y, dx: 0, dy: 0, hop: 30, fly: 0.44, tilt: 0.7, side: 1, facing: 1, scale: 1, t: 0.4 });
   }
   drawFrame(matrixCtx(log), world, { x: world.player.x, y: world.player.y }, { zoom: 1, dpr: 1, w: 800, h: 600 },
     cache, 0.4, fx, { shake: false, numbers: false, puppets });
   const lastPart = log.findLastIndex((x) => x.name === 'part');
   assert.ok(lastPart >= 0, 'the pieces were not drawn');
   assert.notDeepEqual(log[lastPart + 1].m, IDENTITY, 'the piece itself is not turned');
-  const after = log.slice(lastPart + 2);
+  // Next comes the hero, who turns his own sprite; the shot, the health bar and the rest follow him.
+  const after = log.slice(lastPart + 3);
   assert.ok(after.length >= 2, 'nothing was drawn after the pieces');
   for (const x of after) assert.deepEqual(x.m, IDENTITY, `${x.name} after the pieces is turned`);
 });

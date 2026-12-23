@@ -11,6 +11,7 @@ import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DE
 import { offscreenArrow } from './indicator.js';
 import { createRng } from '../core/rng.js';
 import { drawBeam, drawClaw, drawImpact, drawLashes, drawNova, drawPool, drawShardTrail, lashFeet } from './weaponfx.js';
+import { drawDeathAir, drawDeathFloor, deathReach, prepareDeaths } from './deathfx.js';
 import { HERO } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 
@@ -156,23 +157,37 @@ function birthScale(e, now, reducedMotion) {
   return birthOut;
 }
 
-// Loose pieces of puppets that died: each one at its own place, turned, at the sprite's size and facing, fading out.
+// Loose pieces of puppets that died. Each leaves its place in the body in one short hop, tipping round its own joint (not round
+// the foe's feet, which would swing it in an orbit), lies on the floor and shrinks away.
+const DEBRIS_SHRINK = 0.35; // seconds at the end of its life
+const DEBRIS_DROP = 0.85; // share of its height over the feet that a piece loses
+const DEBRIS_SPREAD = 0.5; // how much farther from the middle of the body it ends, as a share of where its joint was
+const DEBRIS_FLAT = 0.7; // its height on the floor: it lies down
 function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
   for (const d of fx.debris) {
     const rig = puppets.rigs.get(d.type);
     if (!rig) continue;
     const c = puppets.cache.part(rig, d.id, enemyWorldH(cache, d.type) * d.scale, zoom);
-    const x = Math.round(toX(d.x));
-    const y = Math.round(toY(d.y));
+    const u = d.still ? 1 : Math.min(1, d.t / d.fly);
+    const x = toX(d.x + d.dx * u);
+    const y = toY(d.y + d.dy * u - d.hop * 4 * u * (1 - u));
     if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2, cw, ch)) continue;
-    const cs = Math.cos(d.rot * d.facing);
-    const sn = Math.sin(d.rot * d.facing);
-    ctx.globalAlpha = Math.max(0, 1 - d.t / DEBRIS_LIFE);
-    ctx.setTransform(cs * d.facing, sn * d.facing, -sn, cs, x, y + c.height / 2);
-    ctx.drawImage(c, -c.width / 2, -c.height);
+    const [vx, vy, vw, vh] = rig.viewBox;
+    const joint = rig.byId?.[d.id]?.pivot ?? [vx + vw / 2, vy + vh / 2];
+    const px = ((joint[0] - vx) / vw) * c.width; // the joint, in the piece's px
+    const py = ((joint[1] - vy) / vh) * c.height;
+    const fall = u * u;
+    const k = Math.min(1, (DEBRIS_LIFE - d.t) / DEBRIS_SHRINK);
+    const off = px - c.width / 2;
+    const side = Math.abs(off) > 0.06 * c.width ? -Math.sign(off) : d.side; // limbs hang down, so they open outward; the middle goes to either side
+    const cs = Math.cos(d.tilt * side * fall) * k;
+    const sn = Math.sin(d.tilt * side * fall) * k;
+    const flat = 1 - (1 - DEBRIS_FLAT) * fall;
+    ctx.setTransform(cs * d.facing, sn * flat, -sn * d.facing, cs * flat,
+      x + off * (1 + DEBRIS_SPREAD * u) * d.facing, y - c.height / 2 + py + (c.height - py) * DEBRIS_DROP * fall);
+    ctx.drawImage(c, -px, -py);
   }
-  ctx.globalAlpha = 1;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); // the last piece's turn must not reach the shots and effects drawn after this
+  ctx.setTransform(1, 0, 0, 1, 0, 0); // the last piece's turn must not reach what is drawn after this
 }
 
 const BURST_RADIUS = 120; // world units
@@ -267,9 +282,15 @@ function drawMound(ctx, d, toX, toY, zd, reducedMotion) {
   ctx.stroke();
 }
 
-// Blood decals on the floor: fade out over DECAL_LIFE. Cracks and brood mounds come in the same list.
+// What lies on the floor: the stains of the dead (deathfx.js), her cracks, brood mounds and rings.
 export function drawDecals(ctx, fx, toX, toY, zd, reducedMotion = false) {
   for (const d of fx.decals) {
+    if (d.kind === 'death') {
+      const x = toX(d.x);
+      const y = toY(d.y);
+      if (!offCanvas(x, y, deathReach(d) * zd, ctx.canvas.width, ctx.canvas.height)) drawDeathFloor(ctx, d, x, y, zd);
+      continue;
+    }
     if (d.kind === 'crack') {
       drawCrack(ctx, d, toX, toY, zd);
       continue;
@@ -282,15 +303,20 @@ export function drawDecals(ctx, fx, toX, toY, zd, reducedMotion = false) {
       drawRing(ctx, d, toX, toY, zd, reducedMotion || d.still);
       continue;
     }
-    ctx.globalAlpha = 0.7 * (1 - d.t / DECAL_LIFE);
-    ctx.fillStyle = d.color;
-    ctx.beginPath();
-    ctx.arc(toX(d.x), toY(d.y), d.r * zd, 0, 2 * Math.PI);
-    ctx.fill();
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// What each death throws in the air, over the living.
+function drawDeaths(ctx, fx, toX, toY, zd) {
+  for (const d of fx.decals) {
+    if (d.kind !== 'death') continue;
+    const x = toX(d.x);
+    const y = toY(d.y);
+    if (!offCanvas(x, y, deathReach(d) * zd, ctx.canvas.width, ctx.canvas.height)) drawDeathAir(ctx, d, x, y, zd);
+  }
 }
 
 // Ink Trail: the stroke thins towards its old end. Opaque black, then a thin deep-blue sheen along it.
@@ -906,6 +932,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   const p = world.player;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (fx) prepareDeaths(ctx, zd); // under the floor, which covers it
 
   // 1. Floor: a 256-unit tile used as a repeating pattern, shifted by the camera.
   const tile = cache.get('floor', FLOOR_TILE, zoom);
@@ -926,6 +953,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     const y = toY(pool.y);
     if (!offCanvas(x, y, pool.radius * 1.1 * zd, cw, ch)) drawPool(ctx, pool, x, y, zd, reducedMotion);
   }
+  if (fx && puppets) drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch); // the dead lie under the living
   drawBossWarns(ctx, world, toX, toY, zd, reducedMotion);
 
   // 3. Gems, centred and never mirrored.
@@ -996,7 +1024,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.restore();
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); // enemies leave their own matrix set; the shots below draw in screen space
-  if (fx && puppets) drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch);
+  if (fx) drawDeaths(ctx, fx, toX, toY, zd);
 
   // 5. Bone Orbit shards, point first along their circle around the hero, each with the cut it leaves behind it.
   const orbitK = orbitScale(world);

@@ -17,14 +17,14 @@ const BLOOD_DARK = '#85132a';
 const BLOOD_DEEP = '#5c1036';
 const TAU = Math.PI * 2;
 
-const clamp = (v) => Math.min(1, Math.max(0, v));
-const hash = (i, s) => {
+export const clamp = (v) => Math.min(1, Math.max(0, v));
+export const hash = (i, s) => {
   const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
 
 // Adds a ribbon along pts ([x, y] list) to the current path. half(u, i, side) is the half width in px at u in 0..1.
-function addRibbon(ctx, pts, half) {
+export function addRibbon(ctx, pts, half) {
   const n = pts.length - 1;
   for (let side = 1; side >= -1; side -= 2) {
     for (let j = 0; j <= n; j++) {

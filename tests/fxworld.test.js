@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createFx, fxEvents, updateFx, shakeOffset, BONE } from '../src/fx/fxworld.js';
+import { createFx, fxEvents, updateFx, shakeOffset } from '../src/fx/fxworld.js';
 import { createWorld, stepWorld } from '../src/game/world.js';
 import { rollCards, applyCard } from '../src/game/levelup.js';
 import { BOTS } from '../tools/sim.js';
@@ -9,15 +9,23 @@ const kill = (enemyType, elite = false) => ({ type: 'kill', x: 10, y: 20, enemyT
 const hit = (amount) => ({ type: 'hit', x: 10, y: 20, amount, weaponId: 'clawSwipe' });
 const fakeWorld = { player: { x: 0, y: 0 } };
 
-test('kill spawns 8 to 14 particles plus 2 to 4 bone chips and one decal', () => {
+test('a kill is one death decal of its kind that points away from the hero, with no loose particles', () => {
   const fx = createFx(1);
-  fxEvents(fx, [kill('crawler')], fakeWorld);
-  const chips = fx.particles.filter((p) => p.chip);
-  const dust = fx.particles.filter((p) => !p.chip);
-  assert.ok(dust.length >= 8 && dust.length <= 14, `dust ${dust.length}`);
-  assert.ok(chips.length >= 2 && chips.length <= 4, `chips ${chips.length}`);
-  for (const c of chips) assert.equal(c.color, BONE);
+  fxEvents(fx, [{ ...kill('crawler'), x: 0, y: 30 }], fakeWorld);
+  assert.equal(fx.particles.length, 0);
   assert.equal(fx.decals.length, 1);
+  const [d] = fx.decals;
+  assert.equal(d.kind, 'death');
+  assert.equal(d.type, 'crawler');
+  assert.ok(Math.abs(d.ang - Math.PI / 2) < 1e-9);
+});
+
+test('a massacre leaves shorter stains and fewer wing scraps than a lone kill', () => {
+  const fx = createFx(1);
+  for (let i = 0; i < 40; i++) fxEvents(fx, [kill('flyer')], fakeWorld);
+  const [first, last] = [fx.decals[0], fx.decals.at(-1)];
+  assert.ok(last.life < first.life, `${last.life} < ${first.life}`);
+  assert.ok(last.scraps < first.scraps, `${last.scraps} < ${first.scraps}`);
 });
 
 test('caps hold under 1000 kills', () => {
@@ -25,7 +33,6 @@ test('caps hold under 1000 kills', () => {
   const events = [];
   for (let i = 0; i < 1000; i++) events.push(kill('flyer'));
   fxEvents(fx, events, fakeWorld);
-  assert.ok(fx.particles.length <= 800, `particles ${fx.particles.length}`);
   assert.equal(fx.decals.length, 80);
 
   const fx2 = createFx(1);
@@ -173,6 +180,28 @@ test('a kill of a puppet type leaves one loose piece per part, gone after about 
   assert.equal(fx.debris.length, 3);
   updateFx(fx, 0.6, 0.6);
   assert.equal(fx.debris.length, 0);
+});
+
+test('the flyer leaves no whole wings: they come down in scraps', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [kill('flyer')], fakeWorld, { pieces: { flyer: ['tail', 'wing_l', 'wing_r', 'torso'] } });
+  assert.deepEqual(fx.debris.map((d) => d.id), ['tail', 'torso']);
+  assert.ok(fx.decals[0].scraps > 0);
+});
+
+test('a loose piece makes one short hop and tips over less than a quarter turn: it never spins', () => {
+  const fx = createFx(1);
+  for (let i = 0; i < 15; i++) fxEvents(fx, [kill('brute')], fakeWorld, { pieces: { brute: ['trunk', 'arm_l', 'arm_r', 'leg_l'] } });
+  for (const d of fx.debris) {
+    assert.ok(Math.abs(d.tilt) < Math.PI / 2, `tilt ${d.tilt}`);
+    const reach = Math.hypot(d.dx, d.dy);
+    assert.ok(reach >= 24 && reach <= 58, `reach ${reach}`);
+    assert.ok(d.hop >= 16 && d.hop <= 44, `hop ${d.hop}`);
+    assert.ok(d.fly <= 0.5, `in the air for ${d.fly} s`); // it is on the floor before it shrinks away
+  }
+  const before = fx.debris.map((d) => [d.x, d.y, d.tilt]);
+  updateFx(fx, 0.2, 0.2);
+  assert.deepEqual(fx.debris.map((d) => [d.x, d.y, d.tilt]), before);
 });
 
 test('a kill of a type without pieces leaves no loose pieces', () => {

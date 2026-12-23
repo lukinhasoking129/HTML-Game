@@ -119,6 +119,7 @@ function nextStage(world, b, ai) {
       world.effects.push({ type: 'sweep', x: ai.x, y: ai.y, angle0: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweep', A.sweep.time) });
       break;
     case 'sweep':
+      world.events.push({ type: 'sweepEnd', x: ai.x, y: ai.y, angle: ai.angle + ai.dir * A.sweep.turn, dir: ai.dir, len: A.sweep.len, width: A.sweep.width });
       if (ai.trick === 'doubleSweep' && ai.pass === 1) {
         // The second pass starts where the first stopped and turns back.
         ai.pass = 2;
@@ -145,6 +146,7 @@ function nextStage(world, b, ai) {
     case 'slamWarn':
       // The blow lands when the warning ends: only a hero still inside the warned disc takes it.
       if (Math.hypot(p.x - ai.x, p.y - ai.y) < A.slam.r + p.radius) damagePlayer(world, A.slam.damage * bossDamageScale(world));
+      world.events.push({ type: 'bossSlam', x: ai.x, y: ai.y });
       world.effects.push({ type: 'slamRing', x: ai.x, y: ai.y, rMax: A.slam.rMax, width: A.slam.width, t: 0, life: start('slamRing', A.slam.time) });
       break;
     case 'slamRing':

@@ -50,7 +50,7 @@ const BOSS_FX = new Set(['sweepWarn', 'sweep', 'slamWarn', 'slamRing']);
 // Endless: she is not a victory; she drops a big chest that is never lost (a full pool gives up its oldest item),
 // the next due time is set and the run goes on. Normal and Boss Rush drop nothing.
 function killBoss(world, boss) {
-  world.events.push({ type: 'bossDeath', x: boss.x, y: boss.y });
+  world.events.push({ type: 'bossDeath', x: boss.x, y: boss.y, facing: boss.facing });
   world.boss = null;
   if (world.mode === 'endless') {
     world.bossKills++;

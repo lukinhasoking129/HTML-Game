@@ -7,8 +7,6 @@ export const BOSS_COLORS = { hi: '#b83a9e', base: '#872a74' }; // the Matriarch'
 export const NUMBER_LIFE = 0.6;
 export const DECAL_LIFE = 4;
 export const BURST_LIFE = 0.4;
-export const EXPLOSION_LIFE = 1.5; // her death: bursts for this long
-export const EXPLOSION_STEP = 0.1; // seconds between bursts
 export const DEBRIS_LIFE = 1.1; // seconds a loose puppet piece stays visible
 
 export const IMPACT_LIFE = 0.17; // seconds the mark of a blow stays on the foe
@@ -19,6 +17,11 @@ const IMPACT_WEAPONS = new Set(['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleL
 export const SPIT_LIFE = { muzzle: 0.2, hit: 0.34, miss: 1 };
 const SPIT_CAP = 60;
 
+export const SLAM_LIFE = 2.6; // seconds the floor she broke stays broken
+export const SHUT_LIFE = 0.28; // seconds her gaze takes to shut after a sweep
+export const BOSS_DEATH_LIFE = 5; // seconds of real time from her death until the last of her is gone
+const SLAM_TRAUMA = 0.35;
+
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
 const CROWD = 14; // stains on the floor from which a death leaves less behind, so a massacre does not hide the fight
@@ -28,7 +31,6 @@ const EXPLOSION_CAP = 4;
 const TRAUMA_ADD = 0.3;
 const TRAUMA_DECAY = 1.5; // per real second
 const BIG_NUMBER = 50;
-const EXPLOSION_BURST = 10; // particles per burst
 const PHASE_BURST = 16; // particles when she changes phase
 const BURROW_BURST = 16; // particles where she sinks
 const DEBRIS_CAP = 150; // loose pieces alive at once; the oldest go first
@@ -41,20 +43,19 @@ const FEET = 28; // units from the hero's centre down to the feet
 export const CRACK_COLOR = '#0d0a0c';
 export const EARTH_COLORS = ['#6b5040', '#8a6a50']; // clods flung up when she sinks or rises
 export const DUST_COLOR = '#7a6a60';
-const EARTH_BURST = 18; // clods per sink; a rise throws 1.5 times as many
+const EARTH_BURST = 18; // clods per sink
 const EARTH_GRAVITY = 600; // units per second squared, on the clods only
 const RISE_RING = 8; // dust clouds in a ring at the disc's edge when she rises
+const RISE_DOWN = 78; // how far under the disc's middle the floor breaks when she rises, so her body does not hide it
 const RISE_RADIUS = 100; // the disc's radius, world units
-const RISE_MUL = 1.5; // a rise is 1.5 times the sink's earth and cracks
 const BURROW_TRAUMA = 0.25;
 const RISE_TRAUMA = 0.45;
-const RISE_WAVE_LIFE = 0.35; // the bone ring of a rise: grows from 40 to 130 units
 const MOUND_LAST = 0.15; // a brood mound stays this long after the prep ends
 const BROOD_EARTH = 5; // clods per brood birth, at each point
 const BROOD_TRAUMA = 0.15; // once per birth, not per point
 
 export function createFx(seed = 7) {
-  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], debris: [], shards: [], ink: [], impacts: [], spits: [], trauma: 0 };
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], gazes: [], debris: [], shards: [], ink: [], impacts: [], spits: [], trauma: 0 };
 }
 
 // Pushes onto a capped list; when full, the oldest item is dropped to make room.
@@ -67,11 +68,11 @@ function addTrauma(fx, amount) {
   fx.trauma = Math.min(1, fx.trauma + amount);
 }
 
-function spawnParticle(fx, x, y, color, chip) {
+function spawnParticle(fx, x, y, color) {
   if (fx.particles.length >= PARTICLE_CAP) return;
   const rng = fx.rng;
   const angle = rng.range(0, Math.PI * 2);
-  const speed = chip ? rng.range(120, 220) : rng.range(60, 180);
+  const speed = rng.range(60, 180);
   fx.particles.push({
     x,
     y,
@@ -80,16 +81,13 @@ function spawnParticle(fx, x, y, color, chip) {
     t: 0,
     life: rng.range(0.3, 0.7),
     color,
-    size: chip ? rng.range(2, 3) : rng.range(3, 6),
-    spin: rng.range(-8, 8),
-    chip,
+    size: rng.range(3, 6),
   });
 }
 
-// Magenta dust, or a bone chip when chip is true, at a point (the boss, or her death spot).
-function spawnBossParticle(fx, at, chip) {
-  const color = chip ? BONE : fx.rng.pick([BOSS_COLORS.hi, BOSS_COLORS.base]);
-  spawnParticle(fx, at.x, at.y, color, chip);
+// Magenta dust at a point.
+function spawnBossParticle(fx, at) {
+  spawnParticle(fx, at.x, at.y, fx.rng.pick([BOSS_COLORS.hi, BOSS_COLORS.base]));
 }
 
 // One loose piece of a puppet that died: the blow (ang) throws it in one short hop, and it lands lying down. It tips over
@@ -136,7 +134,6 @@ function spawnEarth(fx, x, y, n) {
       size: rng.range(4, 8), // the side of the square
       rot: 0, // a clod turns: rot and spin are read only on clods
       spin: rng.range(-8, 8),
-      chip: false,
       g: EARTH_GRAVITY,
     });
   }
@@ -159,8 +156,6 @@ function spawnDust(fx, x, y, n, still, ring = 0, size = [12, 26]) {
       life: rng.range(0.8, 1.0),
       color: DUST_COLOR,
       size: rng.range(size[0], size[1]), // the radius of the cloud
-      spin: 0,
-      chip: false,
       puff: true,
       grow: still ? 0 : 0.8, // the radius grows by this share of itself as the cloud fades
     });
@@ -190,9 +185,9 @@ function spawnCracks(fx, x, y, n, span = [60, 140]) {
   pushCapped(fx.decals, DECAL_CAP, { kind: 'crack', x, y, lines, w: rng.range(3, 4), t: 0 });
 }
 
-// Bone ring of a rise: a decal that the draw grows from 40 to 130 units over RISE_WAVE_LIFE.
-function spawnWave(fx, x, y, still) {
-  pushCapped(fx.decals, DECAL_CAP, { kind: 'ring', x, y, life: RISE_WAVE_LIFE, still, t: 0 });
+// The floor broken by her blow (render/bossfx.js draws it).
+function spawnSlam(fx, e, still, down = 0) {
+  pushCapped(fx.decals, DECAL_CAP, { kind: 'slam', x: e.x, y: e.y + down, seed: Math.abs(Math.round(e.x * 3 + e.y)), still, life: SLAM_LIFE, t: 0 });
 }
 
 // Bone Burst effect: splinters fly out of the dead foe. With reduced motion they stay put, as a small star.
@@ -312,10 +307,10 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
         break;
       case 'bossPhase':
         addTrauma(fx, 0.5);
-        if (world.boss) for (let i = 0; i < PHASE_BURST; i++) spawnBossParticle(fx, world.boss, false);
+        if (world.boss) for (let i = 0; i < PHASE_BURST; i++) spawnBossParticle(fx, world.boss);
         break;
       case 'bossBurrow':
-        for (let i = 0; i < BURROW_BURST; i++) spawnBossParticle(fx, e, false);
+        for (let i = 0; i < BURROW_BURST; i++) spawnBossParticle(fx, e);
         spawnCracks(fx, e.x, e.y, fx.rng.int(7, 9));
         spawnDust(fx, e.x, e.y, fx.rng.int(10, 14), reducedMotion);
         if (!reducedMotion) {
@@ -323,14 +318,17 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
           addTrauma(fx, BURROW_TRAUMA);
         }
         break;
+      case 'sweepEnd':
+        fx.gazes.push({ x: e.x, y: e.y, angle: e.angle, dir: e.dir, len: e.len, width: e.width, life: SHUT_LIFE, t: 0 });
+        break;
+      case 'bossSlam':
+        spawnSlam(fx, e, reducedMotion);
+        if (!reducedMotion) addTrauma(fx, SLAM_TRAUMA);
+        break;
       case 'bossEmerge':
-        spawnCracks(fx, e.x, e.y, Math.round(fx.rng.int(7, 9) * RISE_MUL));
+        spawnSlam(fx, e, reducedMotion, RISE_DOWN);
         spawnDust(fx, e.x, e.y, RISE_RING, reducedMotion, RISE_RADIUS);
-        spawnWave(fx, e.x, e.y, reducedMotion);
-        if (!reducedMotion) {
-          spawnEarth(fx, e.x, e.y, Math.round(EARTH_BURST * RISE_MUL));
-          addTrauma(fx, RISE_TRAUMA);
-        }
+        if (!reducedMotion) addTrauma(fx, RISE_TRAUMA);
         break;
       case 'broodPrep':
         for (const pt of e.points) {
@@ -347,9 +345,9 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
         break;
       case 'bossDeath':
         addTrauma(fx, 1);
-        pushCapped(fx.explosions, EXPLOSION_CAP, { x: e.x, y: e.y, t: 0, next: 0, n: 0 });
+        pushCapped(fx.explosions, EXPLOSION_CAP, { x: e.x, y: e.y, facing: e.facing ?? 1, still: reducedMotion, t: 0 });
         break;
-      default: // bossAttack: the slam's shake comes with its ring (slamRing), so nothing here
+      default: // bossAttack: the slam's shake comes with its blow (bossSlam), so nothing here
         break;
     }
   }
@@ -381,16 +379,11 @@ export function updateFx(fx, gameDt, realDt) {
     p.x += p.vx * gameDt;
     p.y += p.vy * gameDt;
   }
-  // Her death: a burst every EXPLOSION_STEP until EXPLOSION_LIFE, then the explosion is removed.
+  // Her death (render/bossfx.js draws it).
   for (let i = fx.explosions.length - 1; i >= 0; i--) {
     const ex = fx.explosions[i];
     ex.t += realDt; // real time: the death fight is in slow motion, and the victory screen waits 1.5 s real
-    while (ex.next < EXPLOSION_LIFE - 1e-9 && ex.next <= ex.t) {
-      const chip = ex.n++ % 3 === 0; // a third of each burst is bone chips
-      for (let k = 0; k < EXPLOSION_BURST; k++) spawnBossParticle(fx, ex, chip && k % 2 === 0);
-      ex.next += EXPLOSION_STEP;
-    }
-    if (ex.t >= EXPLOSION_LIFE) fx.explosions.splice(i, 1);
+    if (ex.t >= BOSS_DEATH_LIFE) fx.explosions.splice(i, 1);
   }
   for (const n of fx.numbers) n.y -= 30 * gameDt;
   age(fx.numbers, gameDt, NUMBER_LIFE);
@@ -400,6 +393,7 @@ export function updateFx(fx, gameDt, realDt) {
   age(fx.ink, gameDt, INK_LIFE);
   age(fx.impacts, gameDt, IMPACT_LIFE);
   age(fx.spits, gameDt, 0);
+  age(fx.gazes, gameDt, SHUT_LIFE);
   for (let i = fx.shards.length - 1; i >= 0; i--) {
     const s = fx.shards[i];
     s.t += gameDt;

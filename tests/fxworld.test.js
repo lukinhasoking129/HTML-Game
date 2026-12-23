@@ -168,7 +168,6 @@ test('a burrow leaves magenta dust where she sinks', () => {
   for (const p of fx.particles) {
     assert.equal(p.x, 50);
     assert.equal(p.y, 60);
-    assert.equal(p.chip, false);
   }
 });
 

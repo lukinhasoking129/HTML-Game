@@ -22,23 +22,29 @@ test('a sink makes cracks, earth, dust and a small shake', () => {
   assert.equal(fx.trauma, 0.25);
 });
 
-test('a rise throws more earth than a sink and shakes harder', () => {
+test('a rise breaks the floor under her and shakes harder than a sink', () => {
   const down = createFx(3);
   fxEvents(down, [burrow], fakeWorld);
   const up = createFx(3);
   fxEvents(up, [emerge], fakeWorld);
-  assert.ok(earth(up).length > earth(down).length, `${earth(up).length} vs ${earth(down).length}`);
-  assert.equal(earth(up).length, 27);
+  const broken = up.decals.filter((d) => d.kind === 'slam');
+  assert.equal(broken.length, 1);
+  assert.equal(broken[0].x, emerge.x);
+  assert.ok(broken[0].y > emerge.y, 'in front of her, where her body does not hide it');
+  assert.ok(up.trauma > down.trauma, `${up.trauma} vs ${down.trauma}`);
   assert.equal(up.trauma, 0.45);
   assert.equal(puffs(up).length, 8, 'a ring of 8 dust clouds');
 });
 
-test('reduced motion: no earth and no shake, but cracks and still dust', () => {
+test('reduced motion: no earth and no shake, but broken floor and still dust', () => {
   const fx = createFx(3);
   fxEvents(fx, [burrow, emerge], fakeWorld, { reducedMotion: true });
   assert.equal(earth(fx).length, 0);
   assert.equal(fx.trauma, 0);
-  assert.ok(cracks(fx).length === 2, 'cracks stay');
+  assert.equal(cracks(fx).length, 1, 'the cracks of the sink stay');
+  const broken = fx.decals.filter((d) => d.kind === 'slam');
+  assert.equal(broken.length, 1, 'the broken floor of the rise stays');
+  assert.equal(broken[0].still, true);
   assert.ok(puffs(fx).length > 0, 'dust stays');
   for (const p of puffs(fx)) {
     assert.ok(Math.abs(p.vx) === 0 && Math.abs(p.vy) === 0, 'no drift (-0 counts as 0)');
@@ -85,13 +91,13 @@ function recCtx() {
     m: [1, 0, 0, 1, 0, 0],
     strokes: 0,
     draws: 0,
-    radii: [],
     globalAlpha: 1,
     globalCompositeOperation: 'source-over',
     setTransform(a, b, d, e, f, g) { c.m = [a, b, d, e, f, g]; },
+    scale(x, y) { c.m = [c.m[0] * x, c.m[1] * x, c.m[2] * y, c.m[3] * y, c.m[4], c.m[5]]; },
     createRadialGradient() { return { addColorStop() {} }; },
     save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {},
-    arc(x, y, r) { c.radii.push(r); },
+    arc() {},
     stroke() { c.strokes += 1; },
     drawImage() { c.draws += 1; },
     fillRect() {},
@@ -144,24 +150,4 @@ test('drawDecals and drawParticles end on identity, alpha 1 and source-over', ()
   assert.equal(ctx.globalAlpha, 1);
   assert.equal(ctx.globalCompositeOperation, 'source-over');
   setSpriteCanvasFactory(null);
-});
-
-test('the rise ring grows from 40 to 130, and stays at 130 with reduced motion', () => {
-  const fx = createFx(3);
-  fxEvents(fx, [emerge], fakeWorld);
-  const ring = fx.decals.find((d) => d.kind === 'ring');
-  assert.ok(ring, 'a ring decal was made');
-  const start = recCtx();
-  drawDecals(start, fx, id, id, 1);
-  assert.ok(Math.abs(start.radii.at(-1) - 40) < 1e-9, `start ${start.radii.at(-1)}`);
-  ring.t = ring.life * 0.999;
-  const end = recCtx();
-  drawDecals(end, fx, id, id, 1);
-  assert.ok(end.radii.at(-1) > 129, `end ${end.radii.at(-1)}`);
-
-  const still = createFx(3);
-  fxEvents(still, [emerge], fakeWorld, { reducedMotion: true });
-  const calm = recCtx();
-  drawDecals(calm, still, id, id, 1, true);
-  assert.ok(Math.abs(calm.radii.at(-1) - 130) < 1e-9, `reduced ${calm.radii.at(-1)}`);
 });

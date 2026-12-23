@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFx, fxEvents, updateFx, DECAL_LIFE } from '../src/fx/fxworld.js';
-import { drawDeathAir, drawDeathFloor, deathReach, prepareDeaths, DEATHS } from '../src/render/deathfx.js';
+import { drawDeathAir, drawDeathFloor, deathReach, prepareDeaths, DEATHS, makeSheet } from '../src/render/deathfx.js';
 import { drawDecals } from '../src/render/draw.js';
 import { SPAWNABLE } from '../src/data/waves.js';
 
@@ -164,6 +164,30 @@ test('prepareDeaths paints every image ahead, so no death paints one in the midd
       }
     }
     assert.equal(made.length, total, 'a death painted an image that was not ready');
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test('makeSheet keeps the paintings apart on one image and draws each round its own 0, 0', () => {
+  const box = (x0, y0, x1, y1) => (g) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.lineTo(x1, y1); g.lineTo(x0, y1); g.closePath(); g.fillStyle = '#fff'; g.fill(); };
+  const boxes = [[-5, -5, 60, 20], [0, -30, 90, 10], [-2, -2, 40, 8], [0, 0, 70, 44]];
+  const sheet = makeSheet('test-sheet', boxes.map((b) => box(...b)), 170);
+  const g = new Proxy({}, { get: () => () => {}, set: () => true });
+  let made = 0;
+  globalThis.document = { createElement: () => { made++; return { getContext: () => g }; } };
+  try {
+    const from = [];
+    boxes.forEach((b, i) => {
+      sheet.draw({ drawImage: (img, sx, sy, sw, sh, dx, dy, dw, dh) => {
+        const [left, top] = [sx + b[0] * 2 - dx, sy + b[1] * 2 - dy]; // where its painting is; round it there is a clear margin
+        assert.ok(left >= 0 && top >= 0 && left + (b[2] - b[0]) * 2 <= img.width && top + (b[3] - b[1]) * 2 <= img.height, `part ${i} is off the image`);
+        assert.ok(dx <= b[0] * 2 && dy <= b[1] * 2 && dx + dw >= b[2] * 2 && dy + dh >= b[3] * 2, `part ${i} is cut`);
+        from.push([sx, sy, sx + sw, sy + sh]);
+      } }, i, 2);
+    });
+    assert.equal(made, 1);
+    for (const [i, a] of from.entries()) for (const b of from.slice(i + 1)) assert.ok(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], 'two parts overlap');
   } finally {
     delete globalThis.document;
   }

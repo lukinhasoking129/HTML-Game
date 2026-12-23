@@ -471,6 +471,37 @@ export function drawCell(ctx, key, zd, k, paint) {
   const c = cell(key, zd, paint);
   ctx.drawImage(c.img, c.x * k, c.y * k, c.img.width * k, c.img.height * k);
 }
+// Many small paintings kept on one image, so the browser draws them in one batch: parts is a list of paint(g), each round
+// its own 0, 0. The result draws part i there, at the canvas's own scale of zd px per unit.
+export function makeSheet(key, parts, wide = 420) {
+  const at = [];
+  let x = 0;
+  let y = 0;
+  let row = 0;
+  for (const [i, b] of parts.map((paint, i) => [i, boundsOf(paint).map((v, j) => (j < 2 ? Math.floor(v) - 2 : Math.ceil(v) + 2))]).sort(([, a], [, b]) => b[3] - b[1] - a[3] + a[1])) {
+    const w = b[2] - b[0];
+    if (x + w > wide) { x = 0; y += row; row = 0; }
+    at[i] = { x, y, w, h: b[3] - b[1], dx: b[0], dy: b[1] };
+    x += w;
+    row = Math.max(row, b[3] - b[1]);
+  }
+  const paint = (g) => parts.forEach((part, i) => {
+    const { x: u, y: v, dx, dy } = at[i];
+    const move = (f) => (a, b) => g[f](a + u - dx, b + v - dy);
+    part({ beginPath: () => g.beginPath(), closePath: () => g.closePath(), fill: () => g.fill(), moveTo: move('moveTo'), lineTo: move('lineTo'), set fillStyle(c) { g.fillStyle = c; } });
+  });
+  const draw = (ctx, i, zd) => {
+    if (typeof document === 'undefined') {
+      ctx.scale(zd, zd);
+      parts[i](ctx);
+      return;
+    }
+    const c = cell(key, zd, paint);
+    const p = at[i];
+    ctx.drawImage(c.img, p.x * zd - c.x, p.y * zd - c.y, p.w * zd, p.h * zd, p.dx * zd, p.dy * zd, p.w * zd, p.h * zd);
+  };
+  return { image: [key, paint], draw };
+}
 const floorPaint = (type, look, frame) => (g) => {
   const n = DEATHS[type].riseFrames;
   if (frame < n) paintFloor(g, type, look, (frame + 1) / n, 0);

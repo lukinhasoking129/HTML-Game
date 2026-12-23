@@ -179,3 +179,39 @@ function emerge(P, pose, ts) {
   P.crown.dy += -0.05 * ALTURA * Math.sin(Math.PI * v); // the crown leaves first
   for (const n of Object.keys(LEGS)) P[n].rot += LEGS[n][0] * 10 * DEG * Math.sin(Math.PI * v);
 }
+
+// Her death, t seconds of real time after it: she swells and shakes until the eye bursts, drops, and goes flat into her
+// own puddle. Null once nothing is left of the body. Pieces only tip and sink: they never spin.
+export const DEATH = { burst: 0.42, fall: 0.62, down: 1.05, melt: 1.2, gone: 2.3 };
+export function bossDeathPose(t, still = false) {
+  if (t >= DEATH.gone) return null;
+  const pose = { body: { dx: 0, dy: 0, rot: 0 }, sink: 0, parts: {} };
+  for (const n of PARTS) pose.parts[n] = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1 };
+  const P = pose.parts;
+  const swell = sm(t / DEATH.burst);
+  const pop = t < DEATH.burst ? 0 : Math.exp(-(t - DEATH.burst) * 9); // the jolt of the burst
+  const up = t < DEATH.burst ? swell : 1 - sm((t - DEATH.burst) / 0.2);
+  const fall = clamp((t - DEATH.fall + 0.1) / (DEATH.down - DEATH.fall)) ** 2; // it drops faster and faster
+  const melt = sm((t - DEATH.melt) / (DEATH.gone - DEATH.melt));
+  const trem = still ? 0 : up * (t < DEATH.burst ? 1 : 0.4);
+  const s = Math.sin(TAU * 23 * t), c = Math.cos(TAU * 29 * t);
+  pose.body.dx = 2.6 * s * trem;
+  P.bulb.sx = 1 + 0.1 * up + 0.12 * pop + 0.14 * fall + 0.2 * melt;
+  P.bulb.sy = (1 + 0.12 * up - 0.16 * pop) * (1 - 0.34 * fall) * (1 - 0.6 * melt);
+  P.bulb.dy = -16 * up + 82 * fall + 150 * melt;
+  P.bulb.rot = (1.5 * s * trem + 7 * fall) * DEG;
+  P.eye.sx = P.eye.sy = 1 + 0.3 * up;
+  P.crown.sy = 1 / P.bulb.sy ** 0.8; // bone does not go soft
+  P.crown.rot = (3 * c * trem - 5 * pop + 13 * fall) * DEG;
+  P.crown.dy = -10 * up + 16 * fall;
+  P.sickle.rot = (26 * up * DEG) + (-62 * fall) * DEG;
+  P.sickle.dy = -8 * up + 62 * fall + 175 * melt;
+  P.sickle.dx = -14 * fall;
+  for (const [n, [side, , reach]] of Object.entries(LEGS)) {
+    P[n].rot = side * (9 * up * (1 + 0.25 * s) - 17 * fall) * DEG * reach;
+    P[n].dx = side * 20 * fall * reach;
+    P[n].dy = 20 * fall + 105 * melt;
+    P[n].sy = 1 - 0.2 * fall - 0.3 * melt;
+  }
+  return pose;
+}

@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createFx, fxEvents, updateFx, BOSS_COLORS, BONE } from '../src/fx/fxworld.js';
+import { createFx, fxEvents, updateFx, BOSS_COLORS, BONE, BOSS_DEATH_LIFE, SHUT_LIFE, SLAM_LIFE } from '../src/fx/fxworld.js';
+import { bossDeathPose, DEATH } from '../src/render/bosspose.js';
+import { createWorld, stepWorld } from '../src/game/world.js';
+import { spawnBoss } from '../src/game/boss.js';
 import { bossFill } from '../src/ui/hud.js';
-import { drawFrame, warnAlpha } from '../src/render/draw.js';
+import { drawFrame } from '../src/render/draw.js';
 
 const DT = 1 / 60;
 const noBoss = { player: { x: 0, y: 0 }, boss: null };
@@ -41,24 +44,66 @@ test('bossAttack (slam) does nothing in fxworld', () => {
   assert.equal(fx.particles.length, 0);
 });
 
-test('bossDeath: max trauma, bursts from her spot for about 1.5 s, then they stop', () => {
+test('bossDeath: max trauma, and one body that falls apart where she stood', () => {
   const fx = createFx(1);
-  fxEvents(fx, [{ type: 'bossDeath', x: 40, y: -20 }], noBoss);
+  fxEvents(fx, [{ type: 'bossDeath', x: 40, y: -20, facing: -1 }], noBoss);
   assert.equal(fx.trauma, 1);
   assert.equal(fx.explosions.length, 1);
+  const { x, y, facing, still } = fx.explosions[0];
+  assert.deepEqual({ x, y, facing, still }, { x: 40, y: -20, facing: -1, still: false });
+  assert.equal(fx.particles.length, 0, 'no loose squares');
+});
 
-  const bursts = []; // seconds at which new particles were born
-  let now = 0;
-  for (let i = 0; i < 120; i++) { // 2 s of game time
-    now += DT;
-    updateFx(fx, DT, DT);
-    if (fx.particles.some((p) => p.t === 0)) bursts.push(now);
+test('bossSlam breaks the floor where the blow lands and shakes; reduced motion keeps the floor and drops the shake', () => {
+  for (const reducedMotion of [false, true]) {
+    const fx = createFx(1);
+    fxEvents(fx, [{ type: 'bossSlam', x: 12, y: 34 }], noBoss, { reducedMotion });
+    const [d] = fx.decals;
+    assert.deepEqual([d.kind, d.x, d.y, d.still], ['slam', 12, 34, reducedMotion]);
+    assert.equal(fx.trauma > 0, !reducedMotion);
+    updateFx(fx, SLAM_LIFE - 0.01, 0);
+    assert.equal(fx.decals.length, 1);
+    updateFx(fx, 0.02, 0);
+    assert.equal(fx.decals.length, 0);
   }
-  assert.ok(bursts.length >= 12, `bursts ${bursts.length}`);
-  assert.ok(bursts[0] < 0.1, `first burst at ${bursts[0]}`);
-  assert.ok(bursts[bursts.length - 1] > 1.3, `last burst at ${bursts[bursts.length - 1]}`);
-  assert.ok(bursts[bursts.length - 1] < 1.55, `bursts go on past 1.5 s: ${bursts[bursts.length - 1]}`);
-  assert.equal(fx.explosions.length, 0);
+});
+
+test('sweepEnd keeps the ray for the moment it takes to break up', () => {
+  const fx = createFx(1);
+  fxEvents(fx, [{ type: 'sweepEnd', x: 1, y: 2, angle: 0.5, dir: -1, len: 700, width: 34 }], noBoss);
+  assert.equal(fx.gazes.length, 1);
+  updateFx(fx, SHUT_LIFE - 0.01, 0);
+  assert.equal(fx.gazes.length, 1);
+  updateFx(fx, 0.02, 0);
+  assert.equal(fx.gazes.length, 0);
+});
+
+test('in the game, a sweep ends in one sweepEnd where the ray stopped, and a blow in one bossSlam at its disc', () => {
+  const world = createWorld({ seed: 3 });
+  world.spawning = false;
+  world.invincible = true;
+  spawnBoss(world);
+  let sweep = null;
+  let warn = null;
+  const seen = new Set();
+  for (let i = 0; i < 60 * 60 && seen.size < 2; i++) {
+    stepWorld(world, DT, { x: 0, y: 0 });
+    for (const e of world.events) {
+      if (e.type === 'sweepEnd') {
+        seen.add(e.type);
+        assert.ok(Math.abs(e.angle - (sweep.angle0 + sweep.dir * Math.PI / 2)) < 1e-9);
+        assert.deepEqual([e.x, e.y, e.dir, e.len, e.width], [sweep.x, sweep.y, sweep.dir, sweep.len, sweep.width]);
+      }
+      if (e.type === 'bossSlam') {
+        seen.add(e.type);
+        assert.deepEqual([e.x, e.y], [warn.x, warn.y]);
+      }
+    }
+    world.events.length = 0;
+    sweep = world.effects.find((e) => e.type === 'sweep') ?? sweep;
+    warn = world.effects.find((e) => e.type === 'slamWarn') ?? warn;
+  }
+  assert.deepEqual([...seen].sort(), ['bossSlam', 'sweepEnd']);
 });
 
 test('explosions are capped at 4', () => {
@@ -116,36 +161,56 @@ function fakeWorld(effects) {
   };
 }
 
-test('drawFrame draws the four boss effects without throwing', () => {
+const SWEEP_WARN = { type: 'sweepWarn', x: 0, y: 0, angle: 0.3, dir: 1, len: 700, width: 34, life: 1, t: 0.5 };
+const SWEEP = { type: 'sweep', x: 0, y: 0, angle0: 0, dir: 1, len: 700, width: 34, life: 1.2, t: 0.6 };
+
+test('drawFrame draws every boss effect at any moment of it, with and without reduced motion', () => {
   globalThis.DOMMatrix ??= class {};
-  const effects = [
-    { type: 'sweepWarn', x: 0, y: 0, angle: 0.3, len: 700, width: 34, life: 1, t: 0.5 },
-    { type: 'sweep', x: 0, y: 0, angle0: 0, dir: 1, len: 700, width: 34, life: 1.2, t: 0.6 },
-    { type: 'slamWarn', x: 50, y: 50, r: 130, life: 0.8, t: 0.4 },
-    { type: 'slamRing', x: 50, y: 50, rMax: 300, width: 28, life: 0.6, t: 0.3 },
-  ];
-  const { ctx, calls } = fakeCtx();
-  const view = { zoom: 1, dpr: 1 };
-  const cam = { x: 0, y: 0 };
-  const fx = createFx(1);
-  drawFrame(ctx, fakeWorld(effects), cam, view, fakeCache, 1, fx, { shake: false });
-  assert.ok(calls.arc >= 3, `arc calls ${calls.arc}`); // slamWarn (2) and slamRing (1)
-  assert.ok(calls.lineTo >= 2, `lineTo calls ${calls.lineTo}`); // sweepWarn and sweep
+  for (const reducedMotion of [false, true]) {
+    for (const k of [0, 0.3, 0.7, 0.999]) {
+      const effects = [
+        { ...SWEEP_WARN, t: k }, { ...SWEEP, t: 1.2 * k },
+        { type: 'slamWarn', x: 50, y: 50, r: 100, life: 1.1, t: 1.1 * k },
+        { type: 'slamRing', x: 50, y: 50, rMax: 300, width: 28, life: 0.6, t: 0.6 * k },
+      ];
+      const fx = createFx(1);
+      fxEvents(fx, [{ type: 'bossSlam', x: 0, y: 0 }, { type: 'sweepEnd', x: 0, y: 0, angle: 1, dir: 1, len: 700, width: 34 }, { type: 'bossDeath', x: 0, y: 0, facing: 1 }], noBoss, { reducedMotion });
+      fx.decals[0].t = SLAM_LIFE * k;
+      fx.gazes[0].t = SHUT_LIFE * k;
+      fx.explosions[0].t = BOSS_DEATH_LIFE * k;
+      const { ctx, calls } = fakeCtx();
+      drawFrame(ctx, fakeWorld(effects), { x: 0, y: 0 }, { zoom: 1, dpr: 1 }, fakeCache, 1, fx, { shake: false, reducedMotion });
+      assert.ok(calls.fill > 0);
+    }
+  }
 });
 
-test('bossDeath bursts last 1.5 s of real time, even in slow motion', () => {
+test('her death runs in real time, even in slow motion', () => {
   const fx = createFx(1);
   fxEvents(fx, [{ type: 'bossDeath', x: 0, y: 0 }], noBoss);
-  let real = 0;
-  let lastBurst = 0;
-  for (let i = 0; i < 120; i++) { // 2 s of real time, game time at a quarter speed
-    real += DT;
-    updateFx(fx, DT * 0.25, DT);
-    if (fx.particles.some((p) => p.t === 0)) lastBurst = real;
-  }
-  assert.ok(lastBurst > 1.3, `last burst at ${lastBurst} real s`);
-  assert.ok(lastBurst < 1.55, `bursts go on past 1.5 real s: ${lastBurst}`);
+  for (let real = 0; real < BOSS_DEATH_LIFE - 0.05; real += DT) updateFx(fx, DT * 0.25, DT);
+  assert.equal(fx.explosions.length, 1);
+  for (let i = 0; i < 6; i++) updateFx(fx, DT * 0.25, DT);
   assert.equal(fx.explosions.length, 0);
+});
+
+test('her body tips and sinks but never spins, and it has dropped when the victory screen comes (1.5 s)', () => {
+  const start = bossDeathPose(0);
+  for (const part of Object.values(start.parts)) assert.deepEqual([part.sx, part.sy].map((v) => +v.toFixed(3)), [1, 1]);
+  let prev = start;
+  for (let t = 0; t < DEATH.gone; t += DT) {
+    const pose = bossDeathPose(t);
+    for (const [name, part] of Object.entries(pose.parts)) {
+      for (const v of Object.values(part)) assert.ok(Number.isFinite(v), `${name} at ${t}`);
+      assert.ok(Math.abs(part.rot) < Math.PI / 2, `${name} turned ${part.rot} at ${t}`);
+      assert.ok(part.sx > 0 && part.sy > 0, `${name} is turned inside out at ${t}`);
+      assert.ok(Math.abs(part.rot - prev.parts[name].rot) < 0.35, `${name} jumps at ${t}`);
+    }
+    prev = pose;
+  }
+  assert.ok(bossDeathPose(1.5).parts.bulb.dy > 60, 'on the floor by then');
+  assert.equal(bossDeathPose(DEATH.gone), null);
+  assert.equal(Math.abs(bossDeathPose(0.3, true).body.dx), 0, 'no trembling with reduced motion');
 });
 
 // Canvas stub that logs every method call and every property set, in order.
@@ -192,9 +257,13 @@ test('slamWarn disc is clearly visible when the blow is about to land', () => {
   assert.ok(alpha >= 0.4, `disc alpha ${alpha} at the end of the warning`);
 });
 
-test('sweep centre line: pulses while motion is on, holds still with reduced motion and grows with k', () => {
-  assert.notEqual(warnAlpha(0.5, 0, false), warnAlpha(0.5, 0.0625, false), 'pulses');
-  assert.equal(warnAlpha(0.5, 0, true), warnAlpha(0.5, 0.0625, true), 'still');
-  assert.ok(Math.abs(warnAlpha(0.5, 0.3, true) - 0.65) < 1e-9);
-  assert.ok(warnAlpha(0.9, 0.3, true) > warnAlpha(0.2, 0.3, true), 'grows');
+test('with reduced motion the ray holds one drawing while it turns; without it, the line round it runs', () => {
+  globalThis.DOMMatrix ??= class {};
+  const lines = (t, reducedMotion) => {
+    const { ctx, log } = recordingCtx();
+    drawFrame(ctx, fakeWorld([{ ...SWEEP, t }]), { x: 0, y: 0 }, { zoom: 1, dpr: 1 }, fakeCache, 1, createFx(1), { shake: false, reducedMotion });
+    return JSON.stringify(log.filter((e) => e[0] === 'lineTo'));
+  };
+  assert.notEqual(lines(0.3, false), lines(0.4, false));
+  assert.equal(lines(0.3, true), lines(0.4, true));
 });

@@ -4,7 +4,7 @@ import { ITEMS } from '../data/items.js';
 import { BOSS } from '../data/boss.js';
 import { heroPose, enemyPose } from './pose.js';
 import { heroPuppetPose, tipPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.js';
-import { bossPuppetPose, HURT_TIME } from './bosspose.js';
+import { bossDeathPose, bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
 import { frameIndex, FRAMES, WINDUP_FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
@@ -14,6 +14,7 @@ import { drawBeam, drawClaw, drawImpact, drawLashes, drawNova, drawPool, drawSha
 import { drawFlame, ELITES } from './elitefx.js';
 import { drawShot, drawSpit, drawSwell, SHOT_REACH } from './shotfx.js';
 import { drawDeathAir, drawDeathFloor, deathReach, prepareDeaths } from './deathfx.js';
+import { drawCharge, drawDeathPool, drawGush, drawSlamAir, drawSlamFloor, drawSlamWarn, drawSocket, drawSweep, drawSweepEnd, drawSweepWarn, BOSS_DEATH } from './bossfx.js';
 import { HERO } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 
@@ -223,8 +224,6 @@ const INK = '#010101';
 const WINE_RGB = '176, 33, 58'; // #b0213a, the vignette colour
 
 const CRACK_GLOW_LIFE = 0.8; // the magenta line on a crack fades out in this many seconds
-const RING_FROM = 40; // the rise's bone ring, world units: grows to RING_TO
-const RING_TO = 130;
 const CLOD_OUTLINE = '#1a0f14';
 const CLOD_CORNERS = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
 
@@ -284,19 +283,6 @@ function drawCrack(ctx, d, toX, toY, zd) {
   ctx.restore();
 }
 
-// Rise ring: a bone circle that grows from RING_FROM to RING_TO over its life. With reduced motion it stays at RING_TO.
-function drawRing(ctx, d, toX, toY, zd, reducedMotion) {
-  const k = reducedMotion ? 1 : d.t / d.life;
-  ctx.save();
-  ctx.globalAlpha = 0.8 * (1 - d.t / d.life);
-  ctx.strokeStyle = BONE;
-  ctx.lineWidth = (6 - 4 * k) * zd;
-  ctx.beginPath();
-  ctx.arc(toX(d.x), toY(d.y), (RING_FROM + (RING_TO - RING_FROM) * k) * zd, 0, TAU);
-  ctx.stroke();
-  ctx.restore();
-}
-
 // Brood mound: a dark clod of earth that pulses (0.8 to 1.1) until its crias are out. Still with reduced motion.
 function drawMound(ctx, d, toX, toY, zd, reducedMotion) {
   const s = reducedMotion ? 1 : 0.95 + 0.15 * Math.sin(TAU * 3 * d.t);
@@ -310,7 +296,7 @@ function drawMound(ctx, d, toX, toY, zd, reducedMotion) {
   ctx.stroke();
 }
 
-// What lies on the floor: the stains of the dead (deathfx.js), her cracks, brood mounds and rings.
+// What lies on the floor: the stains of the dead (deathfx.js), her cracks, the floor she broke and brood mounds.
 export function drawDecals(ctx, fx, toX, toY, zd, reducedMotion = false) {
   for (const d of fx.decals) {
     if (d.kind === 'death') {
@@ -319,16 +305,16 @@ export function drawDecals(ctx, fx, toX, toY, zd, reducedMotion = false) {
       if (!offCanvas(x, y, deathReach(d) * zd, ctx.canvas.width, ctx.canvas.height)) drawDeathFloor(ctx, d, x, y, zd);
       continue;
     }
+    if (d.kind === 'slam') {
+      drawSlamFloor(ctx, d, toX(d.x), toY(d.y), zd);
+      continue;
+    }
     if (d.kind === 'crack') {
       drawCrack(ctx, d, toX, toY, zd);
       continue;
     }
     if (d.kind === 'mound') {
       drawMound(ctx, d, toX, toY, zd, reducedMotion);
-      continue;
-    }
-    if (d.kind === 'ring') {
-      drawRing(ctx, d, toX, toY, zd, reducedMotion || d.still);
       continue;
     }
   }
@@ -405,7 +391,7 @@ function drawShards(ctx, fx, toX, toY, zd, cw, ch) {
   ctx.globalAlpha = 1;
 }
 
-// Dust squares and bone chips (small spinning diamonds), clods of earth (turning squares with a dark outline) and dust
+// Dust squares, clods of earth (turning squares with a dark outline) and dust
 // clouds (the sprite). Fades over each particle's life.
 export function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
   let color = null;
@@ -413,7 +399,7 @@ export function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
     const x = toX(p.x);
     const y = toY(p.y);
     const s = p.size * zd;
-    if (offCanvas(x, y, 2 * s + 2, cw, ch)) continue; // a chip spins, so its reach is its diagonal
+    if (offCanvas(x, y, 2 * s + 2, cw, ch)) continue; // a cloud grows to nearly twice its size
     ctx.globalAlpha = 1 - p.t / p.life;
     if (p.color !== color) {
       color = p.color;
@@ -445,19 +431,7 @@ export function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
       ctx.stroke();
       continue;
     }
-    if (!p.chip) {
-      ctx.fillRect(x - s / 2, y - s / 2, s, s);
-      continue;
-    }
-    const c = Math.cos(p.spin * p.t) * s;
-    const d = Math.sin(p.spin * p.t) * s;
-    ctx.beginPath();
-    ctx.moveTo(x + c, y + d);
-    ctx.lineTo(x - d, y + c);
-    ctx.lineTo(x - c, y - d);
-    ctx.lineTo(x + d, y - c);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillRect(x - s / 2, y - s / 2, s, s);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -525,112 +499,14 @@ function drawVignette(ctx, world, t, cw, ch) {
 }
 
 // The Matriarch's effects. They keep their own fades, so the generic alpha of step 7 skips them.
-const BOSS_WARN = '#b0213a'; // the game's danger red (hp bar, vignette)
 const TAU = 2 * Math.PI;
 
 // Ground warnings sit under the gems and actors, so they never hide a foe.
 function drawBossWarns(ctx, world, toX, toY, zd, reducedMotion) {
   for (const fx of world.effects) {
-    if (fx.type === 'sweepWarn') drawSweepWarn(ctx, fx, toX, toY, zd, reducedMotion);
-    else if (fx.type === 'slamWarn') drawSlamWarn(ctx, fx, toX, toY, zd);
+    if (fx.type === 'sweepWarn') drawSweepWarn(ctx, fx, toX(fx.x), toY(fx.y), zd, reducedMotion);
+    else if (fx.type === 'slamWarn') drawSlamWarn(ctx, fx, toX(fx.x), toY(fx.y), zd);
   }
-}
-
-// Opacity of the sweep's centre line. It pulses at 4 Hz; with reduced motion it holds still and only grows with k.
-export function warnAlpha(k, t, reducedMotion) {
-  const pulse = reducedMotion ? 1 : 0.5 + 0.5 * Math.sin(TAU * 4 * t);
-  return (0.3 + 0.7 * k) * pulse;
-}
-
-// Sweep warning: a faint red band from her eye, and a light wedge of 90 degrees on the side the sweep turns to.
-function drawSweepWarn(ctx, fx, toX, toY, zd, reducedMotion) {
-  const k = fx.t / fx.life;
-  const x = toX(fx.x);
-  const y = toY(fx.y);
-  const ex = x + Math.cos(fx.angle) * fx.len * zd;
-  const ey = y + Math.sin(fx.angle) * fx.len * zd;
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.arc(x, y, fx.len * zd, fx.angle, fx.angle + fx.dir * (Math.PI / 2), fx.dir < 0);
-  ctx.closePath();
-  ctx.globalAlpha = 0.1; // weaker than the band, so the band still reads as the danger
-  ctx.fillStyle = BONE;
-  ctx.fill();
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = BOSS_WARN;
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(ex, ey);
-  ctx.globalAlpha = 0.25;
-  ctx.lineWidth = fx.width * zd;
-  ctx.stroke();
-  ctx.globalAlpha = warnAlpha(k, fx.t, reducedMotion);
-  ctx.lineWidth = 4 * zd;
-  ctx.stroke();
-  ctx.restore();
-}
-
-// Slam warning: a disc that fills in as the blow nears (it is where the blow lands), with a border and an inner ring that grows to the full radius.
-function drawSlamWarn(ctx, fx, toX, toY, zd) {
-  const k = fx.t / fx.life;
-  const x = toX(fx.x);
-  const y = toY(fx.y);
-  const r = fx.r * zd;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, TAU);
-  ctx.globalAlpha = 0.2 + 0.3 * k;
-  ctx.fillStyle = BOSS_WARN;
-  ctx.fill();
-  ctx.globalAlpha = 0.8;
-  ctx.strokeStyle = BOSS_WARN;
-  ctx.lineWidth = 3 * zd;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, y, r * k, 0, TAU);
-  ctx.globalAlpha = 0.9;
-  ctx.lineWidth = 2 * zd;
-  ctx.stroke();
-  ctx.restore();
-}
-
-// Sweep: a bar of fx.width and fx.len turning from angle0 by dir * 90 degrees. Fades only in its last 15 %.
-function drawSweep(ctx, fx, toX, toY, zd) {
-  const k = fx.t / fx.life;
-  const ang = fx.angle0 + fx.dir * (Math.PI / 2) * k;
-  const x = toX(fx.x);
-  const y = toY(fx.y);
-  const ex = x + Math.cos(ang) * fx.len * zd;
-  const ey = y + Math.sin(ang) * fx.len * zd;
-  ctx.globalAlpha = 1 - Math.max(0, k - 0.85) / 0.15;
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(ex, ey);
-  const strokes = [
-    [INK, (fx.width + 4) * zd],
-    [BOSS_COLORS.hi, fx.width * zd],
-    [BONE, fx.width * 0.35 * zd],
-  ];
-  for (const [color, w] of strokes) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w;
-    ctx.stroke();
-  }
-}
-
-// Slam ring: grows from 0 to fx.rMax over its life; it fades only in the last 30 %.
-function drawSlamRing(ctx, fx, toX, toY, zd) {
-  const k = fx.t / fx.life;
-  ctx.globalAlpha = 1 - Math.max(0, k - 0.7) / 0.3;
-  ctx.beginPath();
-  ctx.arc(toX(fx.x), toY(fx.y), fx.rMax * k * zd, 0, TAU);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = (fx.width + 4) * zd;
-  ctx.stroke();
-  ctx.strokeStyle = BOSS_COLORS.hi;
-  ctx.lineWidth = fx.width * zd;
-  ctx.stroke();
 }
 
 // Arrow on the screen edge toward the Matriarch; while she is buried it points at her disc. Pulses slowly unless reducedMotion.
@@ -887,6 +763,35 @@ export function trackBossTimers(s, world, t, out, reducedMotion = false) {
   return out;
 }
 
+// Her death: the puppet falls apart where she stood and goes down into its own puddle. d: an item of fx.explosions.
+const BOSS_FEET = 140; // units from her centre down to the ground line
+function drawBossCorpse(ctx, d, puppets, cache, zoom, zd, x, y) {
+  const pose = bossDeathPose(d.t, d.still);
+  if (!pose || !puppets?.boss) return;
+  const rig = puppets.boss;
+  const c = cache.get(ENEMIES.matriarch.sprite, BOSS.height, zoom);
+  const [vx, vy, vw, vh] = rig.viewBox;
+  const sx = c.width / vw;
+  const sy = c.height / vh;
+  ctx.save();
+  ctx.setTransform(d.facing * sx, 0, 0, sy, x + d.facing * (-vx * sx - c.width / 2), y - c.height / 2 - vy * sy);
+  // What passes the ground line is under the puddle, whose near edge is round. A convex shape of eight sides, because the
+  // browser clips to one for free; a curve here cost 4 ms.
+  ctx.beginPath();
+  for (const [x, y] of [[-240, -600], [240, -600], [240, 0], [115, 20], [45, 30], [-45, 30], [-115, 20], [-240, 0]]) ctx.lineTo(vx + vw / 2 + x, rig.ground + y);
+  ctx.closePath();
+  ctx.clip();
+  const eye = rig.byId.eye.pivot;
+  drawRig(ctx, rig, pose, (p) => {
+    if (p.id === 'eye' && d.t >= BOSS_DEATH.burst) {
+      drawSocket(ctx, eye[0], eye[1], 38, zd);
+      return null;
+    }
+    return puppets.cache.part(rig, p.id, BOSS.height, zoom, d.t < 0.07);
+  });
+  ctx.restore();
+}
+
 const bossTimers = createBossTimers(); // render-only state, like the hero's timers
 const bossTimerOut = { stage: null, stageT: 0, stageDur: 0, prevStage: null, emerging: false, moving: false, hurtT: 0, hurtSide: 0, reducedMotion: false };
 
@@ -973,6 +878,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 1b. Blood decals (only with effects), on the floor under the pools.
   if (fx) drawDecals(ctx, fx, toX, toY, zd, reducedMotion);
+  if (fx) for (const d of fx.explosions) drawDeathPool(ctx, d, toX(d.x), toY(d.y + BOSS_FEET - 14), zd);
   if (fx) drawSpits(ctx, fx, 'miss', toX, toY, zd, cw, ch);
   if (fx) drawInk(ctx, fx, toX, toY, zd);
 
@@ -1010,6 +916,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   const sinking = (e) => e === world.boss && e.ai.stage === 'burrowSink' && puppets?.boss;
   for (const e of world.enemies.items) if (!e.buried || sinking(e)) actors.push(e);
   actors.push(p);
+  for (const d of fx?.explosions ?? []) actors.push(d);
   actors.sort((a, b) => a.y - b.y);
 
   // The hero also blinks while invulnerable after a Second Chance (2 s, a flip every 0.1 s).
@@ -1017,6 +924,10 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   const bossState = puppets?.boss && world.boss ? trackBossTimers(bossTimers, world, t, bossTimerOut, reducedMotion) : null;
 
   for (const a of actors) {
+    if (a.still !== undefined) { // her body falling apart: only an item of fx.explosions has the field
+      drawBossCorpse(ctx, a, puppets, cache, zoom, zd, toX(a.x), toY(a.y));
+      continue;
+    }
     if (a !== p) {
       drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState, world.time);
       continue;
@@ -1053,7 +964,12 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.restore();
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); // enemies leave their own matrix set; the shots below draw in screen space
-  if (fx) drawDeaths(ctx, fx, toX, toY, zd);
+  if (fx) {
+    drawDeaths(ctx, fx, toX, toY, zd);
+    for (const d of fx.decals) if (d.kind === 'slam') drawSlamAir(ctx, d, toX(d.x), toY(d.y), zd);
+    for (const d of fx.gazes) drawSweepEnd(ctx, d, toX(d.x), toY(d.y), zd);
+    for (const d of fx.explosions) drawGush(ctx, d, toX(d.x + BOSS.attacks.eye.x * d.facing), toY(d.y + BOSS.attacks.eye.y), zd);
+  }
 
   // 5. Bone Orbit shards, point first along their circle around the hero, each with the cut it leaves behind it.
   const orbitK = orbitScale(world);
@@ -1074,10 +990,10 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.lineCap = 'round';
     if (fx.kind === 'claw') {
       drawClaw(ctx, fx, toX(p.x), toY(p.y), zd, opts.effect === 'wineClaw', reducedMotion);
+    } else if (fx.type === 'sweepWarn') {
+      drawCharge(ctx, fx, toX(fx.x), toY(fx.y), zd);
     } else if (fx.type === 'sweep') {
-      drawSweep(ctx, fx, toX, toY, zd);
-    } else if (fx.type === 'slamRing') {
-      drawSlamRing(ctx, fx, toX, toY, zd);
+      drawSweep(ctx, fx, toX(fx.x), toY(fx.y), zd, reducedMotion);
     } else if (fx.kind === 'beam') {
       const eyeX = p.x + HERO.eyeOffsetX * p.facing;
       drawBeam(ctx, fx, toX(eyeX), toY(p.y + HERO.eyeOffsetY), toX(fx.x2), toY(fx.y2), zd, reducedMotion);
@@ -1104,7 +1020,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     drawSpits(ctx, fx, 'hit', (dx) => toX(p.x + dx), (dy) => toY(p.y + dy), zd, cw, ch); // it stays on the hero
   }
 
-  // Particles and chips, level-up bursts, damage numbers (only with effects).
+  // Particles, level-up bursts, damage numbers (only with effects).
   if (fx) {
     drawParticles(ctx, fx, toX, toY, zd, cw, ch);
     drawShards(ctx, fx, toX, toY, zd, cw, ch);

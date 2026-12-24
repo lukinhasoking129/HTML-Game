@@ -25,7 +25,7 @@ test('a recipe for every sfx id', () => {
 });
 
 // Longest allowed recipe per id; everything else is a short hit (0.6 s).
-const MAX_DUR = { levelup: 1.2, bossIntro: 1.6, sweepCharge: 1.2 };
+const MAX_DUR = { levelup: 1.2, bossIntro: 1.6, sweepCharge: 1.2, bomb: 1.6 };
 
 test('recipe durations', () => {
   for (const [id, { dur }] of Object.entries(SFX_RECIPES)) {

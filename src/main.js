@@ -19,6 +19,7 @@ import { loadRig, loadEliteRigs, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
 import { drawCutscene, stageFit } from './render/cutscene.js';
 import { cutsceneAt, layersOf } from './game/cutscene.js';
+import { createMenuScene, menuScale } from './render/menuscene.js';
 import { loadLayers, rasterize, maxZoom } from './render/cutsceneart.js';
 import { CUTSCENES } from './data/cutscenes.js';
 import { snapshotPrev, lerpIn, lerpOut } from './render/interp.js';
@@ -51,7 +52,7 @@ import * as debug from './ui/debug.js';
 const SPRITE_NAMES = [
   'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch',
   'floor', 'gem-small', 'gem-medium', 'gem-large',
-  'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'bone-shard',
+  'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'item-bomb', 'bone-shard',
 ];
 const HERO_SPRITES = ['hero', 'hero-blink']; // take the chosen cape colour; the other sprites and rigs are never recoloured
 const RIG_NAMES = ['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter']; // paper puppets: the enemy types listed here are drawn from their parts, not their sprite
@@ -96,6 +97,12 @@ let cutId = 'intro', cutT = 0, cutThen = 'title'; // the cutscene on screen: its
 let runMode = 'normal'; // 'normal', 'bossrush' or 'endless'; Retry keeps the mode
 let hardOn = false; // the title's Hard switch: session only, not saved; applies to normal runs
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
+const menuScene = createMenuScene(); // the abyss behind the menus
+let cutArt = null; // the cutscene layers, once they arrive: the scenes and the menu's backdrop use them
+let settingsFrom = 'title'; // the screen Settings was opened from
+let menuT = 0; // seconds the menus have been up
+let menuMood = null; // the mode in focus on the title: 'bossRush', 'endless' or null
+let menuLook = null; // where the mouse is, -1 to 1 from the middle of the window; null on touch screens
 const coarsePointer = matchMedia('(pointer: coarse)').matches; // touch screen: the opening prompt says "Tap"
 // Options are read each frame, so the settings screen can change them live.
 let settings;
@@ -144,9 +151,15 @@ function persist(save) {
 // Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
 const CUT_MAX_W = 1440; // canvas px: a scene has a dozen full-screen layers, too much for an integrated GPU above this; CSS scales it up
 
-// The canvas backing size: the whole screen in device px, or less in a cutscene.
+// The menus are in the abyss; Settings opened from the pause keeps the frozen run behind it.
+const MENU_MODES = new Set(['start', 'title', 'upgrades', 'achievements', 'wardrobe', 'credits', 'howto']);
+const inMenu = () => MENU_MODES.has(mode) || (mode === 'settings' && settingsFrom === 'title');
+
+// The canvas backing size: the whole screen in device px, or less in a cutscene and in the menus.
 function fitCanvas() {
-  const k = mode === 'cutscene' ? Math.min(1, CUT_MAX_W / (window.innerWidth * dpr)) : 1;
+  let k = 1;
+  if (mode === 'cutscene') k = Math.min(1, CUT_MAX_W / (window.innerWidth * dpr));
+  else if (inMenu() && cutArt) k = menuScale(window.innerWidth * dpr, window.innerHeight * dpr);
   const w = Math.round(window.innerWidth * dpr * k);
   const h = Math.round(window.innerHeight * dpr * k);
   if (canvas.width !== w) canvas.width = w;
@@ -173,6 +186,9 @@ const cam = createCamera();
 let lastDevice = 'keyboard';
 window.addEventListener('keydown', (e) => { if (e.isTrusted) lastDevice = 'keyboard'; });
 window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') lastDevice = 'touch'; });
+window.addEventListener('pointermove', (e) => {
+  menuLook = e.pointerType === 'mouse' ? { x: (e.clientX / window.innerWidth) * 2 - 1, y: (e.clientY / window.innerHeight) * 2 - 1 } : null;
+});
 joystick.mount(document.body, canvas); // reacts to touch only; the run reads its push
 const padRepeat = { up: createRepeat(), down: createRepeat(), left: createRepeat(), right: createRepeat() };
 const MENU_STEPS = [['up', 'prev'], ['down', 'next'], ['left', 'prev'], ['right', 'next']];
@@ -192,7 +208,6 @@ try {
 }
 // Cutscene art loads in the background, so the opening does not wait for it; a scene waits for it (see the cutscene update).
 const CUT_ART_WAIT_MS = 4000; // real time a scene waits for its art before it is skipped
-let cutArt = null; // Map of the loaded layers, once they arrive
 let cutArtFailed = false;
 let cutRaster = new Map(); // the current scene's layers drawn at screen size
 let cutTodo = []; // the current scene's layers still to draw
@@ -254,7 +269,6 @@ async function applyHeroColor(colorId) {
 // Screens: start -> cutscene -> title -> run <-> paused / levelup -> cutscene (normal and Boss Rush wins; Boss Rush starts with one) -> gameover. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
 let hudOn = false;
-let settingsFrom = 'title';
 const HUD_MODES = new Set(['run', 'paused', 'levelup']);
 
 // runAs is only read by the How to play screen; focusId and notice only by the Upgrades screen.
@@ -282,6 +296,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   hudOn = wantHud;
   hud.setPauseEnabled(next === 'run');
   mode = next;
+  menuMood = null;
   if (next === 'gameover') music?.stop();
   music?.duck(next !== 'run');
 
@@ -306,6 +321,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
       hardUnlocked: Boolean(save.achievements.bossRushWin),
       hard: hardOn,
       onHardToggle: (next) => { hardOn = next; },
+      onMood: (next) => { menuMood = next; },
       hardBest: save.records.hard.bestTime > 0 ? { time: save.records.hard.bestTime, kills: save.records.hard.bestKills } : null,
       ichor: save.ichor,
     });
@@ -669,6 +685,10 @@ startLoop({
       audio.setVolumes(settings);
     }
 
+    if (inMenu()) {
+      menuT += dt;
+      menuScene.update(dt, menuT, { look: menuLook, mood: menuMood, hard: hardOn && mode !== 'start', awake: mode !== 'start', still: settings.reducedMotion });
+    }
     if (mode === 'title' || mode === 'wardrobe') {
       world.player.animT += dt; // the hero breathes behind the title
       if (!settings.reducedMotion) updateTitleCrowd(world, dt); // still with reduced motion
@@ -723,6 +743,9 @@ startLoop({
       drawCutscene(ctx, cutReady() ? cutRaster : new Map(), cs, canvas.width, canvas.height, cutT, settings.reducedMotion);
       // the Skip delay counts real time too, so Skip works while the art is still loading
       cutsceneScreen.update(cs, Math.max(cutT, (performance.now() - cutWaitSince) / 1000), { bar: stageFit(window.innerWidth, window.innerHeight).bar });
+    } else if (inMenu() && !cutArtFailed) { // without the art, the menus keep the arena floor behind them
+      menuScene.step(ctx, cutArt, canvas.width, canvas.height);
+      menuScene.draw(ctx, canvas.width, canvas.height, menuT, settings.reducedMotion);
     } else {
       drawFrame(ctx, world, cam, world.view, cache, world.player.animT, fx, {
         shake: settings.shake && mode === 'run', // no tremor under the pause or the card screen
@@ -743,8 +766,8 @@ startLoop({
     for (const ev of world.events) {
       if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
       // No hit-stop after the card pick: the micro-pause would run on the card screen.
-      // Hit-stop only on elite kills: on every hurt or brute kill it fired often enough to read as lag.
-      if (world.state === 'playing' && ev.type === 'kill' && ev.elite) hitstop(tf);
+      // Hit-stop only on elite kills and the bomb: on every hurt or brute kill it fired often enough to read as lag.
+      if (world.state === 'playing' && ((ev.type === 'kill' && ev.elite) || ev.type === 'bomb')) hitstop(tf);
     }
     fxEvents(fx, world.events, world, { numbers: settings.damageNumbers, pieces: debrisPieces, effect: wornEffect, reducedMotion: settings.reducedMotion });
     world.events.length = 0;

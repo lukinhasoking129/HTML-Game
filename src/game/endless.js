@@ -1,10 +1,12 @@
 import { BOSS } from '../data/boss.js';
+import { ITEMS } from '../data/items.js';
 
 // Endless: the Matriarch comes back again and again, each round tougher. Set once per run.
 export function setupEndless(world) {
   world.mode = 'endless';
   world.nextBossAt = BOSS.at;
   world.bossKills = 0;
+  world.nextBombAt = ITEMS.bomb.gap; // the first minute has no bomb
   world.ichorAt8 = null;
 }
 

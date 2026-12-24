@@ -235,6 +235,16 @@ export const SFX_RECIPES = {
       noise(ctx, { len: 0.05, peak: 0.4, filter: 'bandpass', from: 1200, q: 0.8 });
     },
   },
+
+  // Bomb: a sharp crack, a deep sine falling 120 -> 28 Hz and a long rumble that closes down.
+  bomb: {
+    dur: 1.4,
+    build(ctx) {
+      noise(ctx, { len: 0.08, peak: 0.45, filter: 'lowpass', from: 5000, q: 0.7 });
+      tone(ctx, { from: 120, to: 28, len: 1.1, peak: 0.6 });
+      noise(ctx, { t: 0.03, len: 1.3, peak: 0.35, filter: 'lowpass', from: 1400, to: 90, q: 0.7 });
+    },
+  },
 };
 
 // Bakes every recipe at sampleRate. A recipe that fails is left out; the others still render.

@@ -1,5 +1,7 @@
-// Heal, magnet, ichor and chest pickups: dropped by kills, pulled in and collected by the hero. Pure logic.
+// Heal, magnet, ichor, bomb and chest pickups: dropped by kills, pulled in and collected by the hero. Pure logic.
 import { ITEMS } from '../data/items.js';
+import { visibleRect } from '../core/camera.js';
+import { applyDamage } from './combat.js';
 import { grantCard, rollCards } from './levelup.js';
 import { pullToward } from './pickups.js';
 
@@ -15,11 +17,32 @@ export function spawnItem(world, kind, x, y) {
   return it;
 }
 
-// Each drop is an independent roll. Chests are not dropped by kills.
+// Each drop is an independent roll. Chests are not dropped by kills. Bombs fall in Endless only, at most one per gap.
 export function rollDrops(world, x, y) {
   for (const kind of ['heal', 'magnet', 'ichor']) {
     if (world.rng.chance(ITEMS[kind].chance)) spawnItem(world, kind, x, y);
   }
+  if (world.mode === 'endless' && world.time >= world.nextBombAt && world.rng.chance(ITEMS.bomb.chance)) {
+    if (spawnItem(world, 'bomb', x, y)) world.nextBombAt = world.time + ITEMS.bomb.gap;
+  }
+}
+
+// Every foe whose body shows on screen dies, with its usual drops. The Matriarch loses a share of her max hp and keeps
+// at least 1; under the ground she takes nothing, as from any weapon.
+function detonate(world) {
+  const p = world.player;
+  const r = visibleRect(p, world.view.w, world.view.h, world.view.zoom);
+  let bossHit = null;
+  for (const e of world.enemies.items.slice()) {
+    if (e.x + e.radius < r.x0 || e.x - e.radius > r.x1 || e.y + e.radius < r.y0 || e.y - e.radius > r.y1) continue;
+    if (!e.boss) {
+      applyDamage(world, e, e.hp, null);
+      continue;
+    }
+    const amount = applyDamage(world, e, Math.min(e.maxHp * ITEMS.bomb.bossShare, e.hp - 1), null);
+    if (amount > 0) bossHit = { x: e.x, y: e.y, amount };
+  }
+  world.events.push({ type: 'bomb', x: p.x, y: p.y, bossHit });
 }
 
 function collect(world, it) {
@@ -29,6 +52,8 @@ function collect(world, it) {
     for (const g of world.gems.items) g.pulled = true;
   } else if (it.kind === 'ichor') {
     world.ichor += ITEMS.ichor.value;
+  } else if (it.kind === 'bomb') {
+    detonate(world);
   } else if (it.kind === 'chest') {
     world.ichor += ITEMS.chest.ichor;
     const card = rollCards(world, 1)[0];

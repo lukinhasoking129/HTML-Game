@@ -10,6 +10,7 @@ import { HURT_TIME } from '../render/puppetpose.js';
 
 // Deals up to `amount` damage to `enemy` (never more than its remaining hp) and pushes it.
 // kx/ky is the raw push; the enemy's knockbackResist scales it here.
+// weaponId null is the bomb: it is no weapon, so it stays out of the damage table and shows no number per foe.
 export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   // Dead (still in the grid until the next step), or buried: the grid is built before she buries herself, so weapons can still reach her that step.
   if (enemy.hp <= 0 || enemy.buried) return 0;
@@ -23,8 +24,10 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   const k = 1 - ENEMIES[enemy.type].knockbackResist;
   enemy.kx += kx * k;
   enemy.ky += ky * k;
-  world.stats.damageByWeapon[weaponId] = (world.stats.damageByWeapon[weaponId] ?? 0) + dealt;
-  world.events.push({ type: 'hit', x: enemy.x, y: enemy.y, amount: dealt, weaponId });
+  if (weaponId !== null) {
+    world.stats.damageByWeapon[weaponId] = (world.stats.damageByWeapon[weaponId] ?? 0) + dealt;
+    world.events.push({ type: 'hit', x: enemy.x, y: enemy.y, amount: dealt, weaponId });
+  }
   if (enemy.hp <= 0) {
     enemy.hp = 0;
     if (enemy.boss) {

@@ -15,7 +15,7 @@ const EYE_GAP = 10; // from a pair's centre to each eye, stage units
 const EYE_SEED = 7;
 const INK_POINTS = 28;
 const INK_SEED = 11;
-const GRAIN_SIZE = 128;
+export const GRAIN_SIZE = 128;
 const GRAIN_ALPHA = 0.2;
 const TINT = '#b0213a'; // the red light of the Hard ending
 const TAU = 2 * Math.PI;
@@ -68,7 +68,7 @@ function drawEyes(ctx, eyes, cam, scale, w, h) {
 
 // Grain: one 128 x 128 noise tile, made the first time it is needed; none without a DOM (tests).
 let grainTile = null;
-function getGrain() {
+export function getGrain() {
   if (grainTile || typeof document === 'undefined') return grainTile;
   const canvas = document.createElement('canvas');
   canvas.width = GRAIN_SIZE;

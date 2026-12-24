@@ -14,7 +14,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 
 - **Paper-puppet enemies**: every regular enemy is cut into paper pieces (legs, wings, arms, a spout) that turn on their own joints. Crawlers scuttle, flyers flap, brutes stomp and spitters rear their spout before they spit. A hit jolts the whole body, and a kill breaks the foe into its pieces, which tumble away and fade. Elites use the same puppets at their size
 - **Paper-puppet hero**: The Watcher is a paper puppet too, with its own poses and blinking. Each passive adds a piece to its body, and the pieces change at passive levels 3 and 5
-- **Phones in portrait**: portrait is the main layout and landscape still works. The joystick starts anywhere except the pause button, the view zoom follows the screen area, the level-up cards stack, the menus compact on short screens, and the HUD keeps clear of notches
+- **Phones in portrait**: portrait is the main layout and landscape still works. The joystick starts anywhere except the pause button, the view zoom follows the screen area, the level-up cards stack, the menus compact on short screens, and the HUD keeps clear of notches. On touch screens the whole HUD sits at the top (level, time and pause, the health bar with its number, the weapons in one row), away from the thumb and easy to read on the move, and the Skip button of the cutscenes is in the top left corner
 - **Start screen**: *Tap to start* (or *Click or press any key*), so the music and sound start with the first click, tap or key (browsers do not count a gamepad button as one, so with only a gamepad the sound waits for a key or a tap)
 - **Faster frames**: one transform per enemy, no per-frame allocations in the enemy poses and sprite lookups, and enemies, crystals, pickups, particles and damage numbers off the canvas are skipped. A stress run with 450 enemies averaged 72 to 74 FPS in v0.7 on the development laptop when nothing else was running (see [Benchmark](#benchmark))
 - **Upgrade shop**: spend the Ichor you bank at the end of each run on permanent upgrades: Vitality (+10 max HP), Swiftness (+5% speed), Power (+5% damage), Magnetism (+10% pickup radius), Recovery (+0.2 HP per second) and **Second Chance**, which revives you once per run at half health, pushes the foes around you away and leaves you 3 seconds of invulnerability. *Refund all* gives every Ichor back (it asks for a second tap first)
@@ -24,7 +24,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - **Save** in the browser: options, Ichor, shop levels, records, achievements and wardrobe choices under one key, with a version number (now 3). Older saves are read and migrated, and a blocked storage (private mode) never stops the game
 - **Gamepad**: left stick or D-pad to move, Start to pause, and full menu navigation (A confirms, B goes back)
 - **Touch**: a floating joystick appears where your finger lands (anywhere on the screen except the pause button), with a pause button on touch screens
-- Title screen with the logo and enemies circling the hero, and buttons for Play, the Hard switch, Boss Rush, Endless, Upgrades, Achievements, Wardrobe, Settings and Credits. A one-time *How to play* shows the controls of the device you are using
+- **Living title screen**: the menu sits inside the opening scene, with the Watcher on his ledge and the Matriarch's eye below. The eye sleeps until you start, then blinks and follows the mouse. The scene reacts to the mode in focus: Endless brings the horde, Boss Rush moves closer to the eye, and Hard turns the light red. Each mode shows its own record, or how to unlock it. On an upright phone the buttons are in the lower half, within reach of the thumb. A one-time *How to play* shows the controls of the device you are using
 - **The Matriarch**, the boss at 8:00: the spawner stops, she rises from above and every attack is telegraphed first. She is a paper puppet as well: she sinks into the ground and rises out of it
   - **Sweep**: a red line marks where her eye will fire, then a beam turns 90 degrees
   - **Brood**: a ring of 12 crawlers bursts out around her
@@ -34,7 +34,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Off-screen arrow**: when she is out of view, an arrow on the edge of the screen points to her
   - Beating her ends the run with a slow-motion death and the victory screen, *The Abyss Blinks*
 - **Boss Rush**: from the title, start at 7:30 at level 20 with Claw Swipe, two seeded weapons at level 4 and two passives at level 3, and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**
-- **Endless**: unlocked by beating the Matriarch. After 8:00 she comes back every 5 minutes, each round with more health and harder hits. From round 2 the rounds take turns: a double sweep, a brute brood and a double burrow. The horde grows every minute past 8:00, and only half of the Ichor earned after 8:00 is kept. When a level-up has only heals and Ichor left to offer, it gives stacking rewards instead, and the Matriarch's chest gives big ones
+- **Endless**: unlocked by beating the Matriarch. After 8:00 she comes back every 5 minutes, each round with more health and harder hits. From round 2 the rounds take turns: a double sweep, a brute brood and a double burrow. The horde grows every minute past 8:00, and only half of the Ichor earned after 8:00 is kept. When a level-up has only heals and Ichor left to offer, it gives stacking rewards instead, and the Matriarch's chest gives big ones. Only here, foes can drop a **bomb** (at most one a minute, from 1:00 on): it kills every foe on the screen and takes 15% of the Matriarch's max health, but it never kills her
 - **Hard**: a switch on the title, unlocked by beating Boss Rush (*Rush Breaker*). It applies to normal runs only. The horde is much denser, elites come every 45 seconds instead of 90, crystals give less XP so the hero levels at a normal pace, and the Matriarch's sweep fires twice. Hard has its own records
 - Six weapons that fire on their own, each with 5 levels and an evolution:
   - **Claw Swipe** slashes in an arc at the nearest foe; from level 3 it also swings back the opposite way
@@ -48,7 +48,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - **Evolutions**: a weapon at level 5 evolves when you also hold its paired passive (at any level). The next level-up always offers the evolution as a gold card, and a chest can give it too. The evolved weapon keeps its slot and gets a new effect (see the table below)
 - Four enemy types: Crawler, Flyer, Brute and the **Spitter**, a ranged enemy that keeps its distance and spits acid shots you can dodge
 - Elites every 90 seconds (every 45 on Hard): bigger, much tougher, they hit harder and drop a chest
-- Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (the shop's currency), and chests (a free upgrade plus 25 ichor, announced with a toast)
+- Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (the shop's currency), chests (a free upgrade plus 25 ichor, announced with a toast) and, in Endless only, the bomb (clears the screen)
 - Special waves at 2:00, 4:00, 6:00 and 7:30: rings of crawlers, flyer swarms from one side, a brute pack, and a mixed final wave
 - Weapon and passive icons on the level-up cards and in the HUD slots
 - Continuous spawner that ramps up over time
@@ -93,7 +93,7 @@ Each achievement pays its Ichor once (from 50 to 150). *Untouched* pays Ichor on
 
 ## Sound
 
-Every sound effect is synthesized in the browser: 16 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus; when the Matriarch arrives it switches to a heavier boss theme at 132 BPM with a kick on every beat. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
+Every sound effect is synthesized in the browser: 17 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus; when the Matriarch arrives it switches to a heavier boss theme at 132 BPM with a kick on every beat. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
 
 ## Technical highlights
 

@@ -668,12 +668,12 @@ test('title: each button calls its own callback', () => {
   assert.deepEqual(hit, ['play', 'boss', 'endless', 'upgrades', 'achievements', 'wardrobe', 'settings', 'credits']);
 });
 
-test('title: Endless is locked until the first win, with a hint under it', () => {
+test('title: Endless is locked until the first win, with its hint', () => {
   const root = new FakeEl('div');
   title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onSettings() {}, onCredits() {} });
   const endless = buttons(root).find((b) => b._text === 'Endless');
   assert.equal(endless.disabled, true);
-  assert.ok(textOf(root).includes('Endless: defeat the Matriarch to unlock'));
+  assert.ok(textOf(root).includes('Defeat the Matriarch to unlock'));
   assert.ok(find(endless, (el) => el.tagName === 'svg'), 'padlock icon');
 });
 
@@ -685,7 +685,7 @@ test('title: Endless is a normal button once unlocked, and the hint goes', () =>
   assert.ok(!endless.disabled);
   endless.click();
   assert.deepEqual(hit, ['endless']);
-  assert.ok(!textOf(root).includes('Endless: defeat the Matriarch to unlock'));
+  assert.ok(!textOf(root).includes('Defeat the Matriarch to unlock'));
 });
 
 test('title: Hard is locked until the Boss Rush win, with the padlock and its hint', () => {
@@ -694,7 +694,7 @@ test('title: Hard is locked until the Boss Rush win, with the padlock and its hi
   const hard = buttons(root).find((b) => b._text === 'Hard');
   assert.equal(hard.disabled, true);
   assert.ok(find(hard, (el) => el.tagName === 'svg'), 'padlock icon');
-  assert.ok(textOf(root).includes('Hard: beat the Matriarch in Boss Rush to unlock'));
+  assert.ok(textOf(root).includes('Win Boss Rush to unlock'));
 });
 
 test('title: Hard switch toggles its label and aria-pressed, calls onHardToggle, and is not remounted', () => {
@@ -705,7 +705,7 @@ test('title: Hard switch toggles its label and aria-pressed, calls onHardToggle,
   assert.equal(buttons(root)[0].focused, true, 'Play keeps the initial focus');
   const hard = buttons(root).find((b) => b._text === 'Hard: Off');
   assert.equal(hard.getAttribute('aria-pressed'), 'false');
-  assert.ok(!textOf(root).includes('Hard: beat the Matriarch'));
+  assert.ok(!textOf(root).includes('Win Boss Rush'));
 
   hard.click();
   assert.deepEqual(seen, [true]);
@@ -719,30 +719,45 @@ test('title: Hard switch toggles its label and aria-pressed, calls onHardToggle,
   assert.equal(hard.getAttribute('aria-pressed'), 'false');
 });
 
-test('title: Hard best line under the normal best, hidden without a record', () => {
+test('title: the Play strip shows the normal best, and the Hard best while the switch is on', () => {
   const root = new FakeEl('div');
   title.mount(root, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, hardUnlocked: true, best: { time: 60, kills: 5 }, hardBest: { time: 480, kills: 1234 } });
-  const text = textOf(root);
-  assert.ok(text.includes('Hard best: 8:00 · 1,234 kills'));
-  assert.ok(text.indexOf('Best: 1:00') < text.indexOf('Hard best'));
+  const hard = buttons(root).find((b) => b._text === 'Hard: Off');
+  assert.ok(textOf(root).includes('Best: 1:00 · 5 kills'));
+  assert.ok(!textOf(root).includes('Hard best'));
+  hard.click();
+  assert.ok(textOf(root).includes('Hard best: 8:00 · 1,234 kills'));
+  assert.ok(!textOf(root).includes('Best: 1:00'));
 
   const none = new FakeEl('div');
-  title.mount(none, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, hardUnlocked: true, hardBest: null });
+  title.mount(none, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, hardUnlocked: true, hard: true, hardBest: null });
   assert.ok(!textOf(none).includes('Hard best'));
+});
+
+test('title: the mode under the pointer or the focus is told to the backdrop, a locked one is not', () => {
+  const root = new FakeEl('div');
+  const moods = [];
+  title.mount(root, { onPlay() {}, onBossRush() {}, onEndless() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, onMood: (m) => moods.push(m) });
+  const fire = (label, type) => { for (const fn of buttons(root).find((b) => b._text === label).listeners[type] ?? []) fn({}); };
+  fire('Boss Rush', 'pointerenter');
+  fire('Boss Rush', 'focus');
+  fire('Boss Rush', 'pointerleave');
+  fire('Endless', 'pointerenter');
+  assert.deepEqual(moods, ['bossRush', null]);
 });
 
 test('title: Endless best line, singular and plural Matriarchs, hidden without a record', () => {
   const many = new FakeEl('div');
   title.mount(many, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, endlessUnlocked: true, endlessBest: { time: 1390, bosses: 3 } });
-  assert.ok(textOf(many).includes('Endless best: 23:10 · 3 Matriarchs'));
+  assert.ok(textOf(many).includes('Best: 23:10 · 3 Matriarchs'));
 
   const one = new FakeEl('div');
   title.mount(one, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, endlessUnlocked: true, endlessBest: { time: 60, bosses: 1 } });
-  assert.ok(textOf(one).includes('Endless best: 1:00 · 1 Matriarch'));
+  assert.ok(textOf(one).includes('Best: 1:00 · 1 Matriarch'));
 
   const none = new FakeEl('div');
   title.mount(none, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, endlessBest: null });
-  assert.ok(!textOf(none).includes('Endless best'));
+  assert.ok(!textOf(none).includes('Best:'));
 });
 
 test('title: best line is formatted and hidden when there is no record', () => {
@@ -758,11 +773,11 @@ test('title: best line is formatted and hidden when there is no record', () => {
 test('title: Boss Rush best line shows only when there is one', () => {
   const with_ = new FakeEl('div');
   title.mount(with_, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, bossRushBest: 72 });
-  assert.ok(textOf(with_).includes('Boss Rush best: 1:12'));
+  assert.ok(textOf(with_).includes('Best: 1:12'));
 
   const without = new FakeEl('div');
   title.mount(without, { onPlay() {}, onBossRush() {}, onUpgrades() {}, onSettings() {}, onCredits() {}, bossRushBest: null });
-  assert.ok(!textOf(without).includes('Boss Rush best'));
+  assert.ok(!textOf(without).includes('Best:'));
 });
 
 test('title: Ichor corner shows the amount when given', () => {

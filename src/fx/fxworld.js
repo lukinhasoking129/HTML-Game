@@ -27,6 +27,9 @@ export const BOSS_DEATH_LIFE = 5; // seconds of real time from her death until t
 const SLAM_TRAUMA = 0.35;
 const PUSH_TRAUMA = 0.35; // the Second Chance pushes the foes away
 
+export const BLAST_LIFE = 0.75; // seconds the bomb's wave takes to leave the screen
+const BLAST_TRAUMA = 0.8;
+
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
 const CROWD = 14; // stains on the floor from which a death leaves less behind, so a massacre does not hide the fight
@@ -60,7 +63,7 @@ const BROOD_EARTH = 5; // clods per brood birth, at each point
 const BROOD_TRAUMA = 0.15; // once per birth, not per point
 
 export function createFx(seed = 7) {
-  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], explosions: [], gazes: [], debris: [], shards: [], ink: [], impacts: [], spits: [], trauma: 0 };
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], blasts: [], explosions: [], gazes: [], debris: [], shards: [], ink: [], impacts: [], spits: [], trauma: 0 };
 }
 
 // Pushes onto a capped list; when full, the oldest item is dropped to make room.
@@ -333,6 +336,11 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
       case 'item':
         if (e.kind === 'chest' || e.kind === 'bigChest') pushBurst(fx, 'chest', world.player, reducedMotion, e.kind === 'bigChest');
         break;
+      case 'bomb':
+        fx.blasts.push({ x: e.x, y: e.y, still: reducedMotion, life: BLAST_LIFE, t: 0 });
+        if (numbers && e.bossHit) pushCapped(fx.numbers, NUMBER_CAP, { ...e.bossHit, t: 0, big: true });
+        if (!reducedMotion) addTrauma(fx, BLAST_TRAUMA);
+        break;
       case 'bossIntro':
         addTrauma(fx, 0.8);
         break;
@@ -420,6 +428,7 @@ export function updateFx(fx, gameDt, realDt) {
   age(fx.numbers, gameDt, NUMBER_LIFE);
   age(fx.decals, gameDt, DECAL_LIFE);
   age(fx.bursts, gameDt, 0);
+  age(fx.blasts, gameDt, BLAST_LIFE);
   age(fx.debris, gameDt, DEBRIS_LIFE);
   age(fx.ink, gameDt, INK_LIFE);
   age(fx.impacts, gameDt, IMPACT_LIFE);

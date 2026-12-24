@@ -35,6 +35,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     bossSpawned: false, // she is placed once she is due (retried while the pool is full)
     nextBossAt: BOSS.at, // seconds when she is due next; the endless mode moves it (src/game/endless.js)
     bossKills: 0, // endless: deaths so far
+    nextBombAt: 0, // endless: no bomb falls before this time (src/game/items.js)
     ichorAt8: null, // endless: the Ichor when the clock reached 8:00
     victoryT: 0, // seconds left before state becomes won after her death
     player: createPlayer(heroStats),
@@ -49,7 +50,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     weaponTimers: {},
     orbit: { angle: 0, cycleT: 0, active: true, shards: [] }, // Bone Orbit state
     novas: [], // Blood Nova rings
-    items: createPool(() => ({}), 200), // heal, magnet, ichor and chest pickups
+    items: createPool(() => ({}), 200), // heal, magnet, ichor, bomb and chest pickups
     pools: createPool(() => ({}), 32), // Vein Pools
     shots: createPool(() => ({}), 200), // enemy projectiles (Spitter)
     heroStats,

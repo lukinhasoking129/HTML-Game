@@ -64,3 +64,10 @@ test('With a pad, a target whose body still reaches the view gives no arrow', ()
   assert.ok(offscreenArrow({ x: 0, y: -405 }, cam, view, 40, 0) !== null, 'with no pad the same point gets an arrow');
   assert.ok(offscreenArrow({ x: 0, y: -420 }, cam, view, 40, 112) !== null, 'past the pad: arrow');
 });
+
+test('A bigger top margin moves the arrow down only at the top edge', () => {
+  const up = offscreenArrow({ x: 0, y: -400 }, cam, view, 40, 0, 150);
+  assert.ok(near(up.x, 500) && near(up.y, 150), `at ${up.x}, ${up.y}`);
+  const down = offscreenArrow({ x: 0, y: 400 }, cam, view, 40, 0, 150);
+  assert.ok(near(down.y, 560), `at ${down.y}`);
+});

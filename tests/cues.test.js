@@ -107,12 +107,12 @@ test('boss events map to their sounds', () => {
 });
 
 test('every cue id is in SFX_IDS', () => {
-  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam']);
+  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam', 'bomb']);
   const c = createCues();
   const all = [
     { type: 'claw' }, { type: 'beam' }, { type: 'hit' }, { type: 'kill', enemyType: 'brute' },
     { type: 'gem' }, { type: 'levelup' }, { type: 'playerHurt' }, { type: 'chest' },
-    { type: 'shot' }, { type: 'item' },
+    { type: 'shot' }, { type: 'item' }, { type: 'bomb' },
     { type: 'bossIntro' }, { type: 'bossPhase', phase: 3 }, { type: 'bossAttack', attack: 'sweep' },
     { type: 'bossAttack', attack: 'slam' }, { type: 'bossAttack', attack: 'brood' }, { type: 'bossDeath' },
   ];

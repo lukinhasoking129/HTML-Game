@@ -16,6 +16,7 @@ import { drawShot, drawSpit, drawSwell, SHOT_REACH } from './shotfx.js';
 import { drawDeathAir, drawDeathFloor, deathReach, prepareDeaths } from './deathfx.js';
 import { drawCharge, drawDeathPool, drawGush, drawSlamAir, drawSlamFloor, drawSlamWarn, drawSocket, drawSweep, drawSweepEnd, drawSweepWarn, BOSS_DEATH } from './bossfx.js';
 import { drawRewardAir, drawRewardBehind, drawRewardFloor } from './rewardfx.js';
+import { drawBombGlow, drawBlast } from './bombfx.js';
 import { HERO } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 
@@ -495,13 +496,15 @@ function drawBossWarns(ctx, world, toX, toY, zd, reducedMotion) {
 
 // Arrow on the screen edge toward the Matriarch; while she is buried it points at her disc. Pulses slowly unless reducedMotion.
 // The arrow is in CSS px from offscreenArrow; the canvas is device px, so it is scaled by dpr.
-// coarse: a touch screen gets a longer arrow (36 px instead of 28).
+// coarse: a touch screen gets a longer arrow (36 px instead of 28), and keeps it under the HUD, which is all at the top there.
+const TOUCH_HUD = { tall: 225, wide: 116 }; // CSS px from the top edge down to under the boss bar, phone upright (with a notch) and sideways
 function drawBossArrow(ctx, world, cam, view, t, reducedMotion, coarse = false) {
   const b = world.boss;
   if (!b) return;
   // Her body is half her drawn height either side of her centre; the disc is a point, so it gets no pad.
   const burrowing = b.ai.stage === 'burrowWarn';
-  const a = offscreenArrow(burrowing ? b.ai : b, cam, view, 40, burrowing ? 0 : (BOSS.height / 2) * view.zoom);
+  const a = offscreenArrow(burrowing ? b.ai : b, cam, view, 40, burrowing ? 0 : (BOSS.height / 2) * view.zoom,
+    coarse ? (view.h > view.w ? TOUCH_HUD.tall : TOUCH_HUD.wide) : 40);
   if (!a) return;
   const dpr = view.dpr || 1;
   const len = (coarse ? 36 : 28) * dpr * (reducedMotion ? 1 : 1 + 0.08 * Math.sin(TAU * t));
@@ -900,6 +903,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     const x = toX(it.x);
     const y = toY(it.y);
     if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;
+    if (it.kind === 'bomb') drawBombGlow(ctx, x, y, zd, t, reducedMotion);
     drawCentred(ctx, c, x, y);
   }
 
@@ -1004,6 +1008,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   }
 
   drawRewards(drawRewardAir);
+  if (fx) for (const b of fx.blasts) drawBlast(ctx, b, toX(b.x), toY(b.y), zd, cw, ch);
 
   // 7. Enemy shots, over the hero's effects: a threat is never hidden.
   for (const s of world.shots.items) {

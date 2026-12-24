@@ -801,6 +801,25 @@ def ichor(k, d, T=ICHOR, seed=61):
     return crystal(k, d, T, seed, [(drop, (52, 66))])
 
 
+def bomb(k, d, T=ICHOR, seed=73):
+    """bomb (Endless only): a skull-bone shell cracked open by the golden fire inside, with a lit fuse that curls like a
+    tentacle. Bone and fire, never a plain black ball: on this floor black sinks, and the crack says it is about to burst."""
+    A = Art(seed, k, d); r = A.rnd
+    fuse = curve([(58, 26), (62, 10), (78, 4), (88, 14)], 7)
+    A.group([(limb(fuse, widths([10, 8, 7], 7)), LEATHER['light'], 1)])
+    flame = [(88, 28), (76, 18), (80, 6), (78, -8), (90, -2), (98, -18), (102, 0), (112, 2), (104, 18)]
+    A.group([(jitter(flame, 0.4, r), T['base'], 1)], [(T['light'], [(90, 22), (84, 14), (90, 6), (97, -4), (98, 8), (102, 12)])])
+    A.group([(limb([(40, 28), (76, 24)], [19, 17]), LEATHER['base'], 1)])   # the collar the fuse comes out of
+    shell = jitter(blob(52, 66, 42, 40, 13, r, 0.04), 0.5, r)
+    crack = [(20, 44), (36, 54), (46, 46), (57, 62), (72, 52), (88, 64), (72, 66), (62, 80), (50, 66), (38, 72), (32, 60)]
+    core = [(30, 53), (37, 59), (46, 53), (56, 69), (71, 58), (78, 62), (68, 61), (60, 73), (50, 59), (40, 65), (36, 58)]
+    A.group([(shell, BONE, 1)], [(GEM_BONE['base'], crescent(shell, (52, 66), -0.5, 2.6, 0.32)),
+                                 (BLACK, limb([(57, 74), (52, 86), (58, 98)], [6, 4, 0])),   # the crack runs on
+                                 (BLACK, limb([(36, 52), (30, 40), (36, 31)], [5, 3, 0])),
+                                 (BLACK, outline(crack, 4, r, (0.8, 1.2))), (T['base'], crack), (T['light'], core)])
+    return A
+
+
 def bone_shard(k, d, seed=67):
     """the Bone Orbit's shard: a curved bone fang with a broken (jagged) base, bone with a bone-shadow band on the
     right side. A sickle, never a diamond: the medium XP crystal is a bone diamond."""
@@ -1887,6 +1906,7 @@ if __name__ == '__main__':
     generate(magnet, 30, 'item-magnet.svg')
     generate(chest, 45, 'item-chest.svg')
     generate(ichor, 27, 'item-ichor.svg')         # 0.27 like the small gem: at 0.2 it vanished and the outline weighed 11%
+    generate(bomb, 48, 'item-bomb.svg')           # 0.48: rare and urgent, so it is the biggest pickup next to the chest
     generate(bone_shard, 31, 'bone-shard.svg')    # 0.31: the drawing fills the Bone Orbit's hit circle (radius 10)
     x0, x1, y0, y1 = vein_pool(1, 0).bbox()   # the pool is sized by its width (0.7): height that gives a 70 wide viewBox
     generate(vein_pool, 70 * (1 + 2 * MARGIN) / ((x1 - x0) / (y1 - y0) + 2 * MARGIN), 'vein-pool.svg')

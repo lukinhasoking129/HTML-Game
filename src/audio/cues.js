@@ -1,7 +1,7 @@
 // Pure sound-cue rules: which sound plays, how fast, and when.
 // No Web Audio here; the caller turns each { id, rate } into a sound.
 
-export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam'];
+export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam', 'bomb'];
 
 const LIMIT_COUNT = 4;      // max sounds of one id...
 const LIMIT_WINDOW = 0.05;  // ...in this many seconds
@@ -24,6 +24,7 @@ const ID_OF = new Map([
   ['chest', 'chest'],
   ['shot', 'spit'],
   ['item', 'pickup'],
+  ['bomb', 'bomb'],
   ['bossIntro', 'bossIntro'],
   ['bossPhase', 'bossIntro'],
   ['bossDeath', 'death'],

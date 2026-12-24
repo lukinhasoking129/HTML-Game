@@ -1,11 +1,12 @@
-// Title screen: name, Play and the other menu buttons, the best records, and the controls hint. The world behind it stays idle.
+// Title screen: the name, a strip per mode with its record or what unlocks it, the smaller menus and the controls hint.
+// The abyss behind it is drawn by src/render/menuscene.js.
 import { make, button, formatTime } from './dom.js';
 
 let layer = null;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Padlock for the locked Endless button; currentColor follows the button text.
+// Padlock for a locked mode; currentColor follows the button text.
 function lockIcon() {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -14,11 +15,23 @@ function lockIcon() {
   return svg;
 }
 
+// A record or an unlock hint, over the right end of its mode's strip; the button is described by it for screen readers.
+let noteId = 0;
+function note(btn, cls, text) {
+  const p = make('p', cls, text);
+  p.id = `ag-note-${(noteId += 1)}`;
+  btn.setAttribute('aria-describedby', p.id);
+  return p;
+}
+
+const kills = (n) => `${n.toLocaleString('en-US')} kills`;
+
 // focusBossRush (URL ?mode=bossrush) puts the focus on Boss Rush instead of Play; nothing starts by itself.
 // best = { time, kills } or null; bossRushBest = seconds or null; ichor = number (shown in the corner, if given).
 // endlessUnlocked: false until the first win; endlessBest = { time, bosses } or null.
 // hardUnlocked: false until the Boss Rush win; hard = the switch's state (kept by main.js); onHardToggle(next) is told each change;
-// hardBest = { time, kills } or null.
+// hardBest = { time, kills } or null: it takes the place of the normal best while the switch is on.
+// onMood('bossRush' | 'endless' | null): the mode under the pointer or the focus, so the backdrop can react to it.
 export function mount(root, {
   onPlay,
   onBossRush,
@@ -36,75 +49,91 @@ export function mount(root, {
   hardUnlocked = false,
   hard = false,
   onHardToggle = () => {},
+  onMood = () => {},
   hardBest = null,
   ichor = null,
 }) {
   unmount();
-  const play = button('ag-btn ag-btn-big', 'Play', onPlay);
-  const hardCol = make('div', 'ag-mode');
+
+  // Play and the Hard switch share the first line.
+  const playRow = make('div', 'ag-mode ag-mode--play');
+  const play = button('ag-strip', 'Play', onPlay);
+  const playNote = note(play, 'ag-best', '');
+  const showBest = (on) => {
+    const record = on ? hardBest : best;
+    playNote.textContent = record ? `${on ? 'Hard best' : 'Best'}: ${formatTime(record.time)} · ${kills(record.kills)}` : '';
+    playRow.className = `ag-mode ag-mode--play${on ? ' ag-mode--hard' : ''}`;
+  };
+  playRow.append(play, playNote);
+  const hardCol = make('div', 'ag-hard-col');
   let hardBtn;
   if (hardUnlocked) {
     let on = hard;
-    hardBtn = button('ag-btn ag-hard', '', () => {
-      on = !on;
+    const label = () => {
       hardBtn.textContent = on ? 'Hard: On' : 'Hard: Off';
       hardBtn.setAttribute('aria-pressed', String(on));
+      showBest(on);
+    };
+    hardBtn = button('ag-strip ag-hard', '', () => {
+      on = !on;
+      label();
       onHardToggle(on);
     });
-    hardBtn.textContent = on ? 'Hard: On' : 'Hard: Off';
-    hardBtn.setAttribute('aria-pressed', String(on));
+    label();
     hardCol.append(hardBtn);
   } else {
-    hardBtn = button('ag-btn ag-hard', 'Hard', () => {});
+    showBest(false);
+    hardBtn = button('ag-strip ag-hard', 'Hard', () => {});
     hardBtn.disabled = true;
     hardBtn.append(lockIcon());
-    hardCol.append(hardBtn, make('p', 'ag-unlock', 'Hard: beat the Matriarch in Boss Rush to unlock'));
+    hardCol.append(hardBtn, note(hardBtn, 'ag-unlock', 'Win Boss Rush to unlock'));
   }
-  const bossRush = button('ag-btn', 'Boss Rush', onBossRush);
-  const endless = button('ag-btn', 'Endless', onEndless);
-  const upgrades = button('ag-btn ag-btn-small', 'Upgrades', onUpgrades);
-  const achievements = button('ag-btn ag-btn-small', 'Achievements', onAchievements);
-  const wardrobe = button('ag-btn ag-btn-small', 'Wardrobe', onWardrobe);
-  const settings = button('ag-btn ag-btn-small', 'Settings', onSettings);
-  const credits = button('ag-btn ag-btn-small', 'Credits', onCredits);
+  playRow.append(hardCol);
 
-  const top = make('div', 'ag-title-top');
+  const bossRow = make('div', 'ag-mode ag-mode--boss');
+  const bossRush = button('ag-strip', 'Boss Rush', onBossRush);
+  bossRow.append(bossRush);
+  if (bossRushBest != null) bossRow.append(note(bossRush, 'ag-best', `Best: ${formatTime(bossRushBest)}`));
+
+  const endlessRow = make('div', 'ag-mode ag-mode--endless');
+  const endless = button('ag-strip', 'Endless', onEndless);
+  endlessRow.append(endless);
+  if (!endlessUnlocked) {
+    endless.disabled = true;
+    endless.append(lockIcon());
+    endlessRow.append(note(endless, 'ag-unlock', 'Defeat the Matriarch to unlock'));
+  } else if (endlessBest) {
+    const n = endlessBest.bosses;
+    endlessRow.append(note(endless, 'ag-best', `Best: ${formatTime(endlessBest.time)} · ${n} Matriarch${n === 1 ? '' : 's'}`));
+  }
+
+  // The last one to leave clears the mood: moving from one strip to the next must not flash the calm scene.
+  let mood = null;
+  const setMood = (next) => { if (next !== mood) onMood(mood = next); };
+  for (const [btn, name] of [[bossRush, 'bossRush'], [endless, 'endless']]) {
+    if (btn.disabled) continue;
+    for (const type of ['pointerenter', 'focus']) btn.addEventListener(type, () => setMood(name));
+    for (const type of ['pointerleave', 'blur']) btn.addEventListener(type, () => { if (mood === name) setMood(null); });
+  }
+
+  const modes = make('div', 'ag-modes');
+  modes.append(playRow, bossRow, endlessRow);
+
+  const tabs = make('div', 'ag-tabs');
+  for (const [label, onClick] of [['Upgrades', onUpgrades], ['Achievements', onAchievements], ['Wardrobe', onWardrobe], ['Settings', onSettings], ['Credits', onCredits]]) {
+    tabs.append(button('ag-tab', label, onClick));
+  }
+
+  const head = make('div', 'ag-title-head');
   const logo = make('img', 'ag-logo');
   logo.src = 'assets/logo.svg';
   logo.alt = 'Abyss Gazer';
   const heading = make('h1', 'ag-logo-h1');
   heading.append(logo);
-  top.append(
-    heading,
-    make('p', 'ag-tagline', 'Survive the abyss. Stare back.'),
-  );
-  const bottom = make('div', 'ag-title-bottom');
-  const small = make('div', 'ag-title-row'); // the four small buttons side by side keep the menu short
-  small.append(upgrades, achievements, wardrobe, settings, credits);
-  const modes = make('div', 'ag-title-row ag-title-modes'); // Boss Rush and Endless share a line
-  const endlessCol = make('div', 'ag-mode');
-  endlessCol.append(endless);
-  if (!endlessUnlocked) {
-    endless.disabled = true;
-    endless.append(lockIcon());
-    endlessCol.append(make('p', 'ag-unlock', 'Endless: defeat the Matriarch to unlock'));
-  }
-  modes.append(bossRush, endlessCol);
-  const playRow = make('div', 'ag-title-row ag-title-play'); // Play and the Hard switch share a line
-  playRow.append(play, hardCol);
-  bottom.append(playRow, modes, small);
-  const bests = make('div', 'ag-bests'); // two records per line where they fit, so the menu stays on screen
-  if (best) bests.append(make('p', 'ag-best', `Best: ${formatTime(best.time)} · ${best.kills.toLocaleString('en-US')} kills`));
-  if (hardBest) bests.append(make('p', 'ag-best', `Hard best: ${formatTime(hardBest.time)} · ${hardBest.kills.toLocaleString('en-US')} kills`));
-  if (bossRushBest != null) bests.append(make('p', 'ag-best', `Boss Rush best: ${formatTime(bossRushBest)}`));
-  if (endlessBest) {
-    const n = endlessBest.bosses;
-    bests.append(make('p', 'ag-best', `Endless best: ${formatTime(endlessBest.time)} · ${n} Matriarch${n === 1 ? '' : 's'}`));
-  }
-  bottom.append(bests, make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
+  head.append(heading, make('p', 'ag-tagline', 'Survive the abyss. Stare back.'));
 
   layer = make('div', 'ag-layer ag-title');
-  layer.append(top, make('div'), bottom); // the empty middle row keeps the hero visible
+  layer.append(head, modes, tabs, make('p', 'ag-hint', 'WASD / Arrows to move · Esc to pause'));
   if (ichor != null) layer.append(make('p', 'ag-title-ichor', `Ichor ${ichor.toLocaleString('en-US')}`));
 
   root.append(layer);

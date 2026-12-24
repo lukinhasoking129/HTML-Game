@@ -15,6 +15,11 @@ export const HERO = {
 };
 
 export const CONTACT_COOLDOWN = 0.5;
+export const KNOCK_DECAY = 8; // a push fades with exp(-8 * dt), so a push of v units per second moves a foe v / 8 units
+
+// Second Chance: seconds without damage after the revive; seconds until his arms fling open and push the foes away; how
+// far from him the push leaves them; and the share of a foe's knockbackResist that counts against it.
+export const SECOND_CHANCE = { invuln: 3, pushAt: 0.43, pushRadius: 170, resist: 0.25 };
 
 // XP needed to go from `level` to `level + 1`.
 export const xpToNext = (level) => Math.round(3 + 7 * (level - 1) + 0.35 * (level - 1) ** 2);

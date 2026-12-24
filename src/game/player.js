@@ -1,7 +1,10 @@
 // Hero state and movement. Pure logic: no DOM, no canvas.
+import { ENEMIES } from '../data/enemies.js';
+import { KNOCK_DECAY, SECOND_CHANCE } from '../data/balance.js';
+import { awayFrom } from './geom.js';
 
 export function createPlayer(heroStats) {
-  return { x: 0, y: 0, hp: heroStats.maxHp, facing: 1, moving: false, animT: 0, radius: heroStats.radius, invulnT: 0 };
+  return { x: 0, y: 0, hp: heroStats.maxHp, facing: 1, moving: false, animT: 0, radius: heroStats.radius, invulnT: 0, pushT: 0 };
 }
 
 // move is a unit (or zero) vector from input.js.
@@ -17,6 +20,25 @@ export function updatePlayer(world, dt, move) {
   p.invulnT = Math.max(0, p.invulnT - dt);
 }
 
+// Second Chance: a moment after the revive the arms of his mantle fling open and push the foes round him out to
+// pushRadius, the closest ones the hardest. It does no damage and does not move the Matriarch. Needs this step's grid.
+export function updateRevivePush(world, dt) {
+  const p = world.player;
+  if (p.pushT <= 0) return;
+  p.pushT -= dt;
+  if (p.pushT > 0) return;
+  p.pushT = 0;
+  for (const e of world.grid.query(p.x, p.y, SECOND_CHANCE.pushRadius)) {
+    if (e.boss || e.hp <= 0) continue;
+    const u = awayFrom(p.x, p.y, e.x, e.y, p.facing);
+    const short = Math.max(0, SECOND_CHANCE.pushRadius - Math.hypot(e.x - p.x, e.y - p.y));
+    const push = short * KNOCK_DECAY * (1 - ENEMIES[e.type].knockbackResist * SECOND_CHANCE.resist);
+    e.kx += u.x * push;
+    e.ky += u.y * push;
+  }
+  world.events.push({ type: 'revivePush', x: p.x, y: p.y });
+}
+
 // Armor reduces damage, but every hit does at least 1. Returns the damage applied.
 // Outside 'playing' (level-up slow motion, death), during the victory delay and while invulnerable the hero takes no damage.
 export function damagePlayer(world, amount) {
@@ -29,7 +51,8 @@ export function damagePlayer(world, amount) {
     // Second Chance: one revive per run, at half life, then a short invulnerability (the hero blinks).
     world.secondChance = false;
     p.hp = world.heroStats.maxHp / 2;
-    p.invulnT = 2;
+    p.invulnT = SECOND_CHANCE.invuln;
+    p.pushT = SECOND_CHANCE.pushAt;
     world.events.push({ type: 'revive', x: p.x, y: p.y });
   } else if (p.hp <= 0) {
     p.hp = 0;

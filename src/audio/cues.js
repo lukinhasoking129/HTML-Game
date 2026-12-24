@@ -19,6 +19,7 @@ const ID_OF = new Map([
   ['gem', 'gem'],
   ['levelup', 'levelup'],
   ['revive', 'levelup'],
+  ['revivePush', 'slam'],
   ['playerHurt', 'hurt'],
   ['chest', 'chest'],
   ['shot', 'spit'],

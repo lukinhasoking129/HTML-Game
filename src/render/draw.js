@@ -7,7 +7,7 @@ import { heroPuppetPose, tipPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.
 import { bossDeathPose, bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
 import { frameIndex, FRAMES, WINDUP_FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
-import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, BURST_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
+import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { createRng } from '../core/rng.js';
 import { drawBeam, drawClaw, drawImpact, drawLashes, drawNova, drawPool, drawShardTrail, lashFeet } from './weaponfx.js';
@@ -15,10 +15,12 @@ import { drawFlame, ELITES } from './elitefx.js';
 import { drawShot, drawSpit, drawSwell, SHOT_REACH } from './shotfx.js';
 import { drawDeathAir, drawDeathFloor, deathReach, prepareDeaths } from './deathfx.js';
 import { drawCharge, drawDeathPool, drawGush, drawSlamAir, drawSlamFloor, drawSlamWarn, drawSocket, drawSweep, drawSweepEnd, drawSweepWarn, BOSS_DEATH } from './bossfx.js';
+import { drawRewardAir, drawRewardBehind, drawRewardFloor } from './rewardfx.js';
 import { HERO } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 
 const FLOOR_TILE = 256; // world units
+const BODY_X = 7; // units from the middle of his body to the middle of the sprite, which also holds the claw
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
 const actors = []; // reused each frame
 const blink = { next: -1, until: -1, last: 0 };
@@ -219,7 +221,6 @@ function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); // the last piece's turn must not reach what is drawn after this
 }
 
-const BURST_RADIUS = 120; // world units
 const INK = '#010101';
 const WINE_RGB = '176, 33, 58'; // #b0213a, the vignette colour
 
@@ -436,23 +437,6 @@ export function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-}
-
-// Level-up burst: a cream ring that grows to BURST_RADIUS and fades out.
-function drawBursts(ctx, fx, toX, toY, zd) {
-  for (const b of fx.bursts) {
-    const k = b.t / BURST_LIFE;
-    ctx.globalAlpha = 1 - k;
-    ctx.beginPath();
-    ctx.arc(toX(b.x), toY(b.y), BURST_RADIUS * k * zd, 0, 2 * Math.PI);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 8 * zd;
-    ctx.stroke();
-    ctx.strokeStyle = BONE;
-    ctx.lineWidth = 4 * zd;
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
 }
 
 // Damage numbers: cream with a black outline. Two font settings per frame, one normal and one for big hits.
@@ -863,6 +847,14 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   const toX = (x) => (x - camX) * zd + cw / 2;
   const toY = (y) => (y - camY) * zd + ch / 2;
   const p = world.player;
+  // One layer of the levels, chests and Second Chance: a chest stays where it opened, the rest goes with the hero.
+  const drawRewards = (layer) => {
+    const heroX = toX(p.x - BODY_X * p.facing);
+    for (const b of fx?.bursts ?? []) {
+      const chest = b.kind === 'chest';
+      layer(ctx, b, chest ? toX(b.x) : heroX, toY(chest ? b.y : p.y), zd, heroX, toY(p.y));
+    }
+  };
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (fx && prepareDeaths(ctx, zd)) prepareElites(ctx, puppets, cache, zoom, reducedMotion); // under the floor, which covers them
@@ -889,6 +881,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     if (!offCanvas(x, y, pool.radius * 1.1 * zd, cw, ch)) drawPool(ctx, pool, x, y, zd, reducedMotion);
   }
   if (fx && puppets) drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch); // the dead lie under the living
+  drawRewards(drawRewardFloor);
   drawBossWarns(ctx, world, toX, toY, zd, reducedMotion);
 
   // 3. Gems, centred and never mirrored.
@@ -919,7 +912,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   for (const d of fx?.explosions ?? []) actors.push(d);
   actors.sort((a, b) => a.y - b.y);
 
-  // The hero also blinks while invulnerable after a Second Chance (2 s, a flip every 0.1 s).
+  // The hero also blinks while invulnerable after a Second Chance (3 s, a flip every 0.1 s).
   const blinking = heroBlinking(t) || (p.invulnT > 0 && Math.floor(p.invulnT / 0.1) % 2 === 0);
   const bossState = puppets?.boss && world.boss ? trackBossTimers(bossTimers, world, t, bossTimerOut, reducedMotion) : null;
 
@@ -937,6 +930,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     const size = cache.worldSize('hero');
     const pivotX = toX(p.x - size.w / 2 + HERO_EYE_X * size.w);
     const pivotY = toY(p.y + size.h / 2);
+    drawRewards(drawRewardBehind);
     const lashes = world.effects.filter((e) => e.kind === 'lash');
     const lash = lashes.length === 0 ? null : {
       feet: lashes.flatMap(lashFeet),
@@ -1009,6 +1003,8 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     }
   }
 
+  drawRewards(drawRewardAir);
+
   // 7. Enemy shots, over the hero's effects: a threat is never hidden.
   for (const s of world.shots.items) {
     const x = toX(s.x);
@@ -1020,11 +1016,10 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     drawSpits(ctx, fx, 'hit', (dx) => toX(p.x + dx), (dy) => toY(p.y + dy), zd, cw, ch); // it stays on the hero
   }
 
-  // Particles, level-up bursts, damage numbers (only with effects).
+  // Particles, damage numbers (only with effects).
   if (fx) {
     drawParticles(ctx, fx, toX, toY, zd, cw, ch);
     drawShards(ctx, fx, toX, toY, zd, cw, ch);
-    drawBursts(ctx, fx, toX, toY, zd);
     if (numbers) drawNumbers(ctx, fx, toX, toY, zd, cw, ch);
   }
 

@@ -6,7 +6,7 @@ import { SHOP, SHOP_ORDER } from '../src/data/shop.js';
 import { costOf, buy, refundAll, buyAndCheck } from '../src/game/shop.js';
 import { computeStats } from '../src/data/passives.js';
 import { damagePlayer, updatePlayer } from '../src/game/player.js';
-import { HERO } from '../src/data/balance.js';
+import { HERO, SECOND_CHANCE } from '../src/data/balance.js';
 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 const STILL = { x: 0, y: 0 };
@@ -119,20 +119,21 @@ test('Boss Rush uses the shop too', () => {
   assert.deepEqual(w.heroStats, computeStats(HERO, w.inventory.passives, { vitality: 1, swiftness: 2 }));
 });
 
-test('Second Chance revives once at half life, with a short invulnerability', () => {
+test('Second Chance revives once at half life, with 3 s of invulnerability', () => {
   const w = createWorld({ seed: 3, shop: { secondChance: 1 } });
   assert.equal(damagePlayer(w, 200), 200);
   assert.equal(w.state, 'playing');
   assert.equal(w.player.hp, HERO.maxHp / 2);
   assert.equal(w.secondChance, false);
-  assert.equal(w.player.invulnT, 2);
+  assert.equal(w.player.invulnT, SECOND_CHANCE.invuln);
+  assert.equal(SECOND_CHANCE.invuln, 3);
   assert.ok(w.events.some((ev) => ev.type === 'revive'), 'revive event');
 });
 
 test('the second death after Second Chance is a real death', () => {
   const w = createWorld({ seed: 3, shop: { secondChance: 1 } });
   damagePlayer(w, 200);
-  updatePlayer(w, 2.5, STILL); // the invulnerability runs out
+  updatePlayer(w, 3.1, STILL); // the invulnerability runs out
   assert.equal(damagePlayer(w, 200), 200);
   assert.equal(w.state, 'dead');
   assert.equal(w.player.hp, 0);

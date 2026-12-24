@@ -1,4 +1,5 @@
 import { ENEMIES, ELITE, hpScale } from '../data/enemies.js';
+import { KNOCK_DECAY } from '../data/balance.js';
 import { visibleRect } from '../core/camera.js';
 import { spawnPoint } from './spawner.js';
 import { fireShot } from './shots.js';
@@ -6,7 +7,6 @@ import { hordeScale } from './endless.js';
 
 const SEP_MAX = 60; // max separation speed per enemy, in units/s
 const WAVE_AMP = 0.6; // sideways bend of the 'wave' movement, relative to the direction to the hero
-const KNOCK_DECAY = 8; // knockback fades with exp(-8 * dt)
 const RESPAWN_FACTOR = 1.5; // enemies beyond this many diagonals of the view are moved back
 const KEEP_MAX = 250; // keepAway enemies hold about this far from the hero...
 const KEEP_VIEW = 0.4; // ...or this fraction of the visible width, whichever is smaller

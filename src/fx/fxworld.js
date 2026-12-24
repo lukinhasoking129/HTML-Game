@@ -1,4 +1,4 @@
-// Visual effects state: particles, ground decals, damage numbers, level-up bursts and screen-shake trauma.
+// Visual effects state: particles, ground decals, damage numbers, reward bursts and screen-shake trauma.
 // Pure logic, no DOM. Uses its own rng and never reads or writes the game world.
 import { createRng } from '../core/rng.js';
 
@@ -6,7 +6,11 @@ export const BONE = '#f1ffd4';
 export const BOSS_COLORS = { hi: '#b83a9e', base: '#872a74' }; // the Matriarch's magenta
 export const NUMBER_LIFE = 0.6;
 export const DECAL_LIFE = 4;
-export const BURST_LIFE = 0.4;
+// Seconds that a level gained, a Second Chance and an opened chest are shown (render/rewardfx.js draws them).
+export const BURST_LIFE = { level: 0.68, revive: 1.14, chest: 1.08 };
+const BURST_CAP = 6;
+const CHEST_AWAY = 52; // units from the hero to the chest that opens behind him; a big one is farther
+const BIG_CHEST_AWAY = 68;
 export const DEBRIS_LIFE = 1.1; // seconds a loose puppet piece stays visible
 
 export const IMPACT_LIFE = 0.17; // seconds the mark of a blow stays on the foe
@@ -21,6 +25,7 @@ export const SLAM_LIFE = 2.6; // seconds the floor she broke stays broken
 export const SHUT_LIFE = 0.28; // seconds her gaze takes to shut after a sweep
 export const BOSS_DEATH_LIFE = 5; // seconds of real time from her death until the last of her is gone
 const SLAM_TRAUMA = 0.35;
+const PUSH_TRAUMA = 0.35; // the Second Chance pushes the foes away
 
 const PARTICLE_CAP = 800;
 const DECAL_CAP = 80;
@@ -228,6 +233,24 @@ function pushSpit(fx, kind, e, still) {
   pushCapped(fx.spits, SPIT_CAP, { kind, x: e.x, y: e.y, ang: e.ang ?? 0, facing: e.facing ?? 1, scale: e.scale ?? 1, seed, still, life: SPIT_LIFE[kind], t: 0 });
 }
 
+// A level, a Second Chance or a chest. The first two stay on the hero, so a new one takes the place of the last; a chest
+// opens on the floor behind him, and the gold runs after him.
+function pushBurst(fx, kind, p, still, big = false) {
+  const chest = kind === 'chest';
+  if (!chest) fx.bursts = fx.bursts.filter((b) => b.kind !== kind);
+  const side = p.facing > 0 ? -1 : 1;
+  pushCapped(fx.bursts, BURST_CAP, {
+    kind,
+    x: chest ? p.x + side * (big ? BIG_CHEST_AWAY : CHEST_AWAY) : p.x,
+    y: chest ? p.y + FEET : p.y,
+    side,
+    big,
+    still,
+    life: BURST_LIFE[kind],
+    t: 0,
+  });
+}
+
 // The pieces a dead foe leaves whole. The flyer's wings do not: they come down in scraps (render/deathfx.js).
 const TORN = { flyer: ['wing_l', 'wing_r'] };
 const wholePieces = (pieces, type) => (pieces[type] ?? []).filter((id) => !TORN[type]?.includes(id));
@@ -260,7 +283,7 @@ function onKill(fx, e, player, pieces, debris, effect, still) {
   if (e.enemyType === 'brute' || e.elite) addTrauma(fx, TRAUMA_ADD);
 }
 
-// Turns this frame's world events into effects. Ignores events it does not draw (gem, chest, shot, ...).
+// Turns this frame's world events into effects. Ignores events it does not draw (gem, chest, ...).
 // pieces: piece ids per enemy type that is drawn as a puppet; a kill of those types leaves them behind as loose pieces.
 export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effect = null, reducedMotion = false } = {}) {
   // The pieces this batch makes: the newest DEBRIS_CAP survive, so the first ones are not made, and the oldest pieces
@@ -298,9 +321,17 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
       case 'playerHurt':
         addTrauma(fx, TRAUMA_ADD);
         break;
-      case 'revive': // Second Chance reuses the level-up burst
+      case 'revive':
+        pushBurst(fx, 'revive', world.player, reducedMotion);
+        break;
+      case 'revivePush': // his arms fling the foes away
+        if (!reducedMotion) addTrauma(fx, PUSH_TRAUMA);
+        break;
       case 'levelup':
-        fx.bursts.push({ x: world.player.x, y: world.player.y, t: 0 });
+        pushBurst(fx, 'level', world.player, reducedMotion);
+        break;
+      case 'item':
+        if (e.kind === 'chest' || e.kind === 'bigChest') pushBurst(fx, 'chest', world.player, reducedMotion, e.kind === 'bigChest');
         break;
       case 'bossIntro':
         addTrauma(fx, 0.8);
@@ -388,7 +419,7 @@ export function updateFx(fx, gameDt, realDt) {
   for (const n of fx.numbers) n.y -= 30 * gameDt;
   age(fx.numbers, gameDt, NUMBER_LIFE);
   age(fx.decals, gameDt, DECAL_LIFE);
-  age(fx.bursts, gameDt, BURST_LIFE);
+  age(fx.bursts, gameDt, 0);
   age(fx.debris, gameDt, DEBRIS_LIFE);
   age(fx.ink, gameDt, INK_LIFE);
   age(fx.impacts, gameDt, IMPACT_LIFE);

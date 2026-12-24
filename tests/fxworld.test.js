@@ -68,14 +68,14 @@ test('damage numbers are big from 50 up', () => {
   assert.equal(fx.numbers[1].big, true);
 });
 
-test('levelup adds an explosion at the hero', () => {
+test('levelup adds a burst at the hero', () => {
   const fx = createFx(1);
   const world = { player: { x: 300, y: -40 } };
   fxEvents(fx, [{ type: 'levelup', level: 2 }], world);
   assert.equal(fx.bursts.length, 1);
   assert.equal(fx.bursts[0].x, 300);
   assert.equal(fx.bursts[0].y, -40);
-  updateFx(fx, 0.41, 0.41);
+  updateFx(fx, 0.69, 0.69);
   assert.equal(fx.bursts.length, 0);
 });
 

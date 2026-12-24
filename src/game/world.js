@@ -5,7 +5,7 @@ import { HERO } from '../data/balance.js';
 import { ELITE } from '../data/enemies.js';
 import { BOSS } from '../data/boss.js';
 import { computeStats } from '../data/passives.js';
-import { createPlayer, updatePlayer } from './player.js';
+import { createPlayer, updatePlayer, updateRevivePush } from './player.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
 import { updateShots } from './shots.js';
 import { updateSpawner, updateDirector } from './spawner.js';
@@ -77,6 +77,7 @@ export function stepWorld(world, dt, move, { ignoreLevelUp = false } = {}) {
   if (!world.bossSpawned && world.time >= world.nextBossAt) spawnBoss(world);
   world.grid.clear();
   for (const e of world.enemies.items) if (!e.buried) world.grid.insert(e); // buried foes are not in the grid, so grid hits skip them
+  updateRevivePush(world, dt);
   updateEnemies(world, dt);
   if (world.boss) updateBoss(world, dt);
   updateShots(world, dt);

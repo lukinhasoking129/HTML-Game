@@ -239,6 +239,7 @@ A real service and store plug into `createAds` (`src/ads/ads.js`) with the funct
 ```
 index.html            page shell and canvas
 style.css             screen and HUD styles
+privacy.html          privacy policy, linked from Credits
 src/
   main.js             entry point: loop, screens, sprite loading
   core/               engine basics: camera, keyboard, gamepad, touch, loop, grid, object pool, seeded RNG, save, settings

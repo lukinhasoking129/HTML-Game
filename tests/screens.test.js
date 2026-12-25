@@ -518,6 +518,17 @@ test('credits: the three lines and a link to the source in a new tab', () => {
   assert.equal(link.rel, 'noopener noreferrer');
 });
 
+test('credits: a link to the public privacy policy in a new tab', () => {
+  const root = new FakeEl('div');
+  credits.mount(root, { onBack() {} });
+  const link = find(root, (el) => el._text === 'Privacy policy');
+  assert.equal(link.tagName, 'a');
+  // A full address: inside the app a relative one would open over the game, with no way back.
+  assert.equal(link.href, 'https://lukinhasoking129.github.io/HTML-Game/privacy.html');
+  assert.equal(link.target, '_blank');
+  assert.equal(link.rel, 'noopener noreferrer');
+});
+
 test('credits: Back has focus, and Back or Esc call onBack', () => {
   const root = new FakeEl('div');
   let back = 0;

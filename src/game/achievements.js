@@ -8,6 +8,58 @@ export function achievementNotice(id) {
   return `Achievement: ${ACHIEVEMENTS[id].name} · +${ACHIEVEMENTS[id].ichor} Ichor`;
 }
 
+// The six that can be earned in the middle of a run. Their conditions are the ones checkAchievements uses at the end.
+const LIVE = ['firstEvolution', 'thousandKills', 'eliteSlayer', 'allEvolutions', 'untouched', 'endless20'];
+
+// Live grants: pays and returns the ids earned so far in this run, and keeps them on world.liveAchievements.
+// eliteSlayer and allEvolutions count the save plus this run, without writing the counters (bankRun does that).
+// Nothing is granted for an invincible world or a stress run.
+export function liveGrants(save, world, { stress = false } = {}) {
+  if (world.invincible || stress) return [];
+  const elites = { counters: { eliteKills: save.counters.eliteKills + world.stats.eliteKills } };
+  const evolved = { counters: { evolvedWeapons: [...save.counters.evolvedWeapons, ...world.stats.evolved] } };
+  const reached = (id, run) => {
+    const [now, goal] = ACHIEVEMENTS[id].progress(run);
+    return now >= goal;
+  };
+  const checks = {
+    firstEvolution: world.stats.evolved.length > 0,
+    thousandKills: world.stats.kills >= 1000 && world.mode !== 'bossrush',
+    eliteSlayer: reached('eliteSlayer', elites),
+    allEvolutions: reached('allEvolutions', evolved),
+    untouched: world.mode !== 'bossrush' && world.time >= 180 && (world.stats.firstHurtAt === null || world.stats.firstHurtAt >= 180),
+    endless20: world.mode === 'endless' && world.time >= 1200,
+  };
+  const granted = LIVE.filter((id) => checks[id] && grantAchievement(save, id));
+  world.liveAchievements.push(...granted);
+  return granted;
+}
+
+// The gate for liveGrants: true only when something it checks may have changed since the last call (a kill milestone,
+// an evolution, an elite kill, or the clock passing 3:00 or 20:00). Keeps the save from being read on every frame.
+export function liveDue(world) {
+  const seen = world.liveSeen;
+  let due = false;
+  if (world.stats.evolved.length !== seen.evolved) {
+    seen.evolved = world.stats.evolved.length;
+    due = true;
+  }
+  if (world.stats.eliteKills !== seen.elite) {
+    seen.elite = world.stats.eliteKills;
+    due = true;
+  }
+  if (!seen.kills && world.stats.kills >= 1000) {
+    seen.kills = true;
+    due = true;
+  }
+  const mark = world.time >= 1200 ? 2 : world.time >= 180 ? 1 : 0;
+  if (mark > seen.time) {
+    seen.time = mark;
+    due = true;
+  }
+  return due;
+}
+
 // run: { won, mode ('normal' | 'bossrush' | 'endless'), hard, kills, time, passives, evolved, shopEmpty, firstHurtAt }.
 // Returns the ids granted by this run, in ACHIEVEMENTS order.
 export function checkAchievements(save, run) {

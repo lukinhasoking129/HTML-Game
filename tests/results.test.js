@@ -180,3 +180,27 @@ test('a quit followed by the death screen does not bank twice', () => {
   assert.equal(save.ichor, 30);
   assert.equal(save.records.normal.bestTime, 0);
 });
+
+// Live grants (src/game/achievements.js liveGrants) are paid during the run and listed at the end, without a second payment.
+import { liveGrants } from '../src/game/achievements.js';
+
+test('an achievement granted during the run is listed at the end and paid only once', () => {
+  const save = freshSave();
+  const world = normalRun({ time: 100, kills: 1000, ichor: 30 });
+  world.stats.evolved.push('clawSwipe');
+  liveGrants(save, world); // firstEvolution (50) and thousandKills (75), paid during the run
+  assert.equal(save.ichor, 125);
+  const out = bankRun(save, world);
+  assert.deepEqual(out.newAchievements, ['firstEvolution', 'thousandKills']);
+  assert.equal(save.ichor, 155); // 125 from the run's grants plus the 30 banked, nothing paid again
+});
+
+test('a quit keeps the live achievements in the save but reports none as a result', () => {
+  const save = freshSave();
+  const world = normalRun({ time: 100, kills: 1000, ichor: 0 });
+  liveGrants(save, world);
+  const out = bankRun(save, world, { quit: true });
+  assert.deepEqual(out.newAchievements, []);
+  assert.equal(save.achievements.thousandKills !== undefined, true);
+  assert.equal(save.ichor, 75);
+});

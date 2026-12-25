@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, stepWorld } from '../src/game/world.js';
 import { setupBossRush } from '../src/game/bossrush.js';
-import { WEAPON_ORDER } from '../src/data/weapons.js';
+import { WEAPONS, WEAPON_ORDER } from '../src/data/weapons.js';
 import { PASSIVES, computeStats } from '../src/data/passives.js';
 import { HERO } from '../src/data/balance.js';
 import { BOSS } from '../src/data/boss.js';
@@ -39,26 +39,48 @@ test('setupBossRush: next elite is the first one after 7:30 on the normal grid',
   assert.equal(rush(1).nextEliteAt, 540); // ELITE.every is 90: 450 floors to 5 steps, the next is 6 * 90
 });
 
-test('setupBossRush: Claw Swipe at level 4 plus exactly 2 other weapons at level 4', () => {
-  const w = rush(1);
-  const owned = Object.entries(w.inventory.weapons).filter(([, lv]) => lv > 0);
-  assert.equal(owned.length, 3);
-  assert.equal(w.inventory.weapons.clawSwipe, 4);
-  for (const [id, lv] of owned) {
-    assert.ok(WEAPON_ORDER.includes(id), id);
-    assert.equal(lv, 4, id);
+const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1);
+const owned = (inv) => Object.entries(inv).filter(([, lv]) => lv > 0);
+const total = (inv) => owned(inv).reduce((sum, [, lv]) => sum + lv, 0);
+
+test('setupBossRush: 3 weapons with levels adding to 12, each 3 to 6', () => {
+  for (const s of SEEDS) {
+    const list = owned(rush(s).inventory.weapons);
+    assert.equal(list.length, 3, `seed ${s}`);
+    assert.equal(total(rush(s).inventory.weapons), 12, `seed ${s}`);
+    for (const [id, lv] of list) assert.ok(WEAPON_ORDER.includes(id) && lv >= 3 && lv <= 6, `seed ${s}: ${id} ${lv}`);
   }
 });
 
-test('setupBossRush: exactly 2 passives at level 3, within their max level', () => {
-  const w = rush(1);
-  const owned = Object.entries(w.inventory.passives).filter(([, lv]) => lv > 0);
-  assert.equal(owned.length, 2);
-  for (const [id, lv] of owned) {
-    assert.ok(id in PASSIVES, id);
-    assert.equal(lv, 3, id);
-    assert.ok(lv <= PASSIVES[id].maxLevel);
+test('setupBossRush: 2 to 4 passives with levels adding to 6 (4 with an evolved weapon), within their max level', () => {
+  for (const s of SEEDS) {
+    const list = owned(rush(s).inventory.passives);
+    assert.ok(list.length >= 2 && list.length <= 4, `seed ${s}: ${list.length}`);
+    const evolved = Object.values(rush(s).inventory.weapons).includes(6);
+    assert.equal(total(rush(s).inventory.passives), evolved ? 4 : 6, `seed ${s}`);
+    for (const [id, lv] of list) assert.ok(lv <= PASSIVES[id].maxLevel, `seed ${s}: ${id} ${lv}`);
   }
+});
+
+test('setupBossRush: Claw Swipe is not guaranteed and every weapon and passive shows up', () => {
+  const worlds = SEEDS.map(rush);
+  assert.ok(worlds.some((w) => !(w.inventory.weapons.clawSwipe > 0)));
+  for (const id of WEAPON_ORDER) assert.ok(worlds.some((w) => w.inventory.weapons[id] > 0), id);
+  for (const id of Object.keys(PASSIVES)) assert.ok(worlds.some((w) => w.inventory.passives[id] > 0), id);
+});
+
+test('setupBossRush: some runs start with one evolved weapon, always with its passive, and it does not count as evolving', () => {
+  let evolved = 0;
+  for (const s of SEEDS) {
+    const w = rush(s);
+    const six = owned(w.inventory.weapons).filter(([, lv]) => lv === 6);
+    assert.ok(six.length <= 1, `seed ${s}`);
+    assert.deepEqual(w.stats.evolved, [], `seed ${s}`);
+    if (six.length === 0) continue;
+    evolved++;
+    assert.ok(w.inventory.passives[WEAPONS[six[0][0]].evolution.passive] >= 1, `seed ${s}`);
+  }
+  assert.ok(evolved > SEEDS.length * 0.15 && evolved < SEEDS.length * 0.45, `${evolved} evolved runs`);
 });
 
 test('setupBossRush: heroStats recalculated from the passives, life full', () => {

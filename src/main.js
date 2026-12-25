@@ -11,7 +11,7 @@ import { SAVE_KEY, defaultSave, loadSave, writeSave } from './core/save.js';
 import { spawnEnemy } from './game/enemies.js';
 import { bankRun } from './game/results.js';
 import { buyAndCheck, refundAll } from './game/shop.js';
-import { achievementNotice } from './game/achievements.js';
+import { achievementNotice, liveDue, liveGrants } from './game/achievements.js';
 import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
 import { applyCard, levelCards } from './game/levelup.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
@@ -46,6 +46,7 @@ import * as settingsScreen from './ui/settings.js';
 import * as gameover from './ui/gameover.js';
 import * as upgrades from './ui/upgrades.js';
 import * as achievements from './ui/achievements.js';
+import * as toast from './ui/toast.js';
 import * as wardrobe from './ui/wardrobe.js';
 import * as credits from './ui/credits.js';
 import * as howto from './ui/howto.js';
@@ -73,6 +74,7 @@ const INTRO_ID = INTRO_BY_PARAM.get(params.get('cutscene')) ?? 'intro';
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const ui = document.getElementById('ui');
+toast.mount(ui); // achievement cards: one box for the whole session, over every screen
 
 // Debug timing: frames and update/draw milliseconds in the current 1 s window.
 const perf = { frames: 0, updateWork: 0, drawWork: 0, since: performance.now(), fps: 0, ms: 0, update: 0, draw: 0 };
@@ -426,7 +428,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
     });
   }
   if (next === 'paused') {
-    pause.mount(ui, { onResume: () => show('run'), onSettings: openSettings, onQuit: quitRun });
+    pause.mount(ui, { world, onResume: () => show('run'), onSettings: openSettings, onQuit: quitRun });
   }
   if (next === 'gameover') {
     // Boss Rush: the fight runs from the Matriarch's birth (or from 7:30 if she never came) to the end.
@@ -443,6 +445,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
     const save = readSave();
     const { ichorGained, newRecords, newAchievements } = bankRun(save, world);
     persist(save);
+    toast.announce(newAchievements.filter((id) => !world.liveAchievements.includes(id))); // the ones paid during the run were announced then
     gameover.mount(ui, {
       stats: {
         time: world.time,
@@ -604,6 +607,15 @@ function beginRun({ mode = 'normal' } = {}) {
   else show('howto', { runAs: mode });
 }
 
+// Achievements earned mid-run are paid and saved at once (liveGrants), then announced on a card.
+function grantLive() {
+  const save = readSave();
+  const ids = liveGrants(save, world);
+  if (ids.length === 0) return;
+  persist(save);
+  toast.announce(ids);
+}
+
 // Quit from the pause keeps the Ichor but is not a result, so it sets no records.
 // Endless always counts as a quit, even after a Matriarch fell: each fall is a round, not a win.
 // Normal and Boss Rush: once the Matriarch has fallen, leaving still counts as the win.
@@ -747,6 +759,7 @@ startLoop({
     } else if (mode === 'run') {
       const k = tickTime(tf, dt);
       if (k > 0) stepWorld(world, dt * k, moveVector(keyboard.vector(), pad, joystick.vector()), { ignoreLevelUp: isSlow(tf) });
+      if (!stressOn && liveDue(world)) grantLive(); // only when a condition may have changed; the save is not read every frame
       if (k > 0 && wornEffect === 'inkTrail' && world.player.moving) stepTrail(fx, world.player.x, world.player.y, settings.reducedMotion);
       if (stressOn && k > 0) stress(world);
       updateFx(fx, dt * k, dt); // effects freeze in hit-stop; the shake still fades in real time
@@ -867,4 +880,4 @@ startLoop({
 
 window.__game = world;
 // Test hook for the browser checks: read the mode, jump to a screen, or play a cutscene and jump to a time in it.
-window.__ui = { get mode() { return mode; }, setMode: show, playCutscene, seekCutscene: (t) => { cutT = t; } };
+window.__ui = { get mode() { return mode; }, setMode: show, playCutscene, seekCutscene: (t) => { cutT = t; }, announceAchievement: (...ids) => toast.announce(ids) };

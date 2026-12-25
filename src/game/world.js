@@ -39,6 +39,8 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     bossKills: 0, // endless: deaths so far
     nextBombAt: 0, // endless: no bomb falls before this time (src/game/items.js)
     ichorAt8: null, // endless: the Ichor when the clock reached 8:00
+    liveAchievements: [], // achievements paid during this run (liveGrants), listed on the end screen
+    liveSeen: { evolved: 0, elite: 0, kills: false, time: 0 }, // what liveDue last saw, so the save is read only on a change
     victoryT: 0, // seconds left before state becomes won after her death
     player: createPlayer(heroStats),
     enemies: createPool(() => ({}), MAX_ALIVE),

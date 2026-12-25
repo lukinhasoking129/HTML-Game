@@ -1,5 +1,6 @@
 // End of a run: banks the Ichor once and updates the records. Pure: main.js writes the save.
 import { BOSS } from '../data/boss.js';
+import { ACHIEVEMENTS } from '../data/achievements.js';
 import { checkAchievements } from './achievements.js';
 
 // Banks the run into the save (mutates it) and returns what the end screen needs.
@@ -15,7 +16,8 @@ export function bankRun(save, world, { quit = false } = {}) {
   counters.eliteKills += world.stats.eliteKills;
   for (const id of world.stats.evolved) if (!counters.evolvedWeapons.includes(id)) counters.evolvedWeapons.push(id);
   const newRecords = quit ? [] : bankRecords(save, world, won);
-  const newAchievements = quit ? [] : checkAchievements(save, {
+  // Achievements paid during the run (liveGrants) are listed here too, but were paid already: grantAchievement skips them.
+  const finals = quit ? [] : checkAchievements(save, {
     won,
     mode: world.mode,
     hard: world.hard === true,
@@ -26,6 +28,8 @@ export function bankRun(save, world, { quit = false } = {}) {
     shopEmpty: Object.values(world.shop).every((level) => level === 0),
     firstHurtAt: world.stats.firstHurtAt,
   });
+  const live = quit ? [] : world.liveAchievements;
+  const newAchievements = Object.keys(ACHIEVEMENTS).filter((id) => live.includes(id) || finals.includes(id));
   return { ichorGained, newRecords, newAchievements };
 }
 

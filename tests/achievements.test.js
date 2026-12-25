@@ -278,3 +278,116 @@ test('the table has twelve entries with a goal and Ichor; only the two run-count
   }
   assert.deepEqual(entries.filter(([, a]) => a.progress).map(([id]) => id), ['eliteSlayer', 'allEvolutions']);
 });
+
+// Live grants: the six achievements that can be earned in the middle of a run (liveGrants), and the gate that says when to look (liveDue).
+import { liveGrants, liveDue } from '../src/game/achievements.js';
+
+test('firstEvolution is granted as soon as a weapon evolves, paid once and kept on the world', () => {
+  const save = freshSave();
+  const world = createWorld({ seed: 1 });
+  world.stats.evolved.push('clawSwipe');
+  assert.deepEqual(liveGrants(save, world), ['firstEvolution']);
+  assert.equal(save.achievements.firstEvolution, today());
+  assert.equal(save.ichor, ACHIEVEMENTS.firstEvolution.ichor);
+  assert.deepEqual(world.liveAchievements, ['firstEvolution']);
+  assert.deepEqual(liveGrants(save, world), []);
+  assert.equal(save.ichor, ACHIEVEMENTS.firstEvolution.ichor);
+});
+
+test('eliteSlayer adds this run elites to the save count, and writes nothing to the counters', () => {
+  const save = freshSave();
+  save.counters.eliteKills = 40;
+  const world = createWorld({ seed: 1 });
+  world.stats.eliteKills = 10;
+  assert.ok(liveGrants(save, world).includes('eliteSlayer'));
+  assert.equal(save.counters.eliteKills, 40);
+});
+
+test('eliteSlayer is not granted at 49 elites in total', () => {
+  const save = freshSave();
+  save.counters.eliteKills = 40;
+  const world = createWorld({ seed: 1 });
+  world.stats.eliteKills = 9;
+  assert.ok(!liveGrants(save, world).includes('eliteSlayer'));
+});
+
+test('allEvolutions counts the save evolved list plus the weapon evolved in this run', () => {
+  const save = freshSave();
+  const ids = Object.keys(WEAPONS);
+  save.counters.evolvedWeapons = ids.slice(0, -1);
+  const world = createWorld({ seed: 1 });
+  world.stats.evolved.push(ids[ids.length - 1]);
+  assert.ok(liveGrants(save, world).includes('allEvolutions'));
+  assert.deepEqual(save.counters.evolvedWeapons, ids.slice(0, -1));
+});
+
+test('thousandKills at 1000 kills in a normal run, never in Boss Rush', () => {
+  const save = freshSave();
+  const world = createWorld({ seed: 1 });
+  world.stats.kills = 1000;
+  assert.ok(liveGrants(save, world).includes('thousandKills'));
+  const rush = createWorld({ seed: 1 });
+  rush.mode = 'bossrush';
+  rush.stats.kills = 1000;
+  assert.ok(!liveGrants(freshSave(), rush).includes('thousandKills'));
+});
+
+test('untouched at 3:00 with no hit taken, not when hurt before 3:00, never in Boss Rush', () => {
+  const world = createWorld({ seed: 1 });
+  world.time = 180;
+  assert.ok(liveGrants(freshSave(), world).includes('untouched'));
+
+  const early = createWorld({ seed: 1 });
+  early.time = 200;
+  early.stats.firstHurtAt = 100;
+  assert.ok(!liveGrants(freshSave(), early).includes('untouched'));
+
+  const late = createWorld({ seed: 1 });
+  late.time = 179.9;
+  assert.ok(!liveGrants(freshSave(), late).includes('untouched'));
+
+  const rush = createWorld({ seed: 1 });
+  rush.mode = 'bossrush';
+  rush.time = 200;
+  assert.ok(!liveGrants(freshSave(), rush).includes('untouched'));
+});
+
+test('endless20 at 20:00 in Endless only', () => {
+  const endless = createWorld({ seed: 1 });
+  endless.mode = 'endless';
+  endless.time = 1200;
+  assert.ok(liveGrants(freshSave(), endless).includes('endless20'));
+  const normal = createWorld({ seed: 1 });
+  normal.time = 1200;
+  assert.ok(!liveGrants(freshSave(), normal).includes('endless20'));
+});
+
+test('invincible or stress runs grant nothing live', () => {
+  const world = createWorld({ seed: 1 });
+  world.stats.kills = 1000;
+  world.stats.evolved.push('clawSwipe');
+  world.invincible = true;
+  assert.deepEqual(liveGrants(freshSave(), world), []);
+  world.invincible = false;
+  assert.deepEqual(liveGrants(freshSave(), world, { stress: true }), []);
+});
+
+test('liveDue is true once per change: a kill milestone, an evolution, an elite, or 3:00 and 20:00', () => {
+  const world = createWorld({ seed: 1 });
+  assert.equal(liveDue(world), false);
+  world.stats.kills = 1000;
+  assert.equal(liveDue(world), true);
+  assert.equal(liveDue(world), false);
+  world.stats.evolved.push('clawSwipe');
+  assert.equal(liveDue(world), true);
+  assert.equal(liveDue(world), false);
+  world.stats.eliteKills = 1;
+  assert.equal(liveDue(world), true);
+  assert.equal(liveDue(world), false);
+  world.time = 180;
+  assert.equal(liveDue(world), true);
+  assert.equal(liveDue(world), false);
+  world.time = 1200;
+  assert.equal(liveDue(world), true);
+  assert.equal(liveDue(world), false);
+});

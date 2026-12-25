@@ -1,9 +1,11 @@
 // A stand-in for a real ad service and store, for ?ads=test: a full-screen placeholder with a countdown, and a purchase that
 // charges nothing. The real ones plug into createAds (ads.js) with the same functions.
-// Service: rewardedReady() and interstitialReady() say whether an ad is loaded; showRewarded() resolves to true only when it
-// was watched to the end; showInterstitial() resolves to true when one was shown.
+// Service: rewardedReady() and interstitialReady() say whether an ad is loaded; showRewarded({ onShown }) resolves to true only
+// when it was watched to the end; showInterstitial({ onShown }) resolves to true when one was shown. onShown() is called once
+// the ad is on the screen.
 // Store: price() is the text for the button; buy() gives 'bought' (also when it was already owned), 'pending', 'cancelled' or
 // 'failed'; restore() gives 'restored', 'none' or 'failed'.
+// Privacy: required() is true, and open() shows a placeholder form and resolves when it is closed.
 import { make, button } from '../ui/dom.js';
 
 const REWARDED_SECONDS = 5;
@@ -31,7 +33,8 @@ export function createSimulatedAds(root) {
   }
 
   // Opens a full-screen box; build(box, close) fills it, and close(value) removes it and resolves the promise.
-  function overlay(title, text, build) {
+  // onShown() runs once the box is on the screen.
+  function overlay(title, text, build, onShown) {
     return new Promise((resolve) => {
       const box = make('div', 'ag-testad');
       box.setAttribute('role', 'dialog');
@@ -44,6 +47,7 @@ export function createSimulatedAds(root) {
       build(box, close);
       root.append(box);
       box.querySelector('button')?.focus();
+      onShown?.();
     });
   }
 
@@ -64,7 +68,7 @@ export function createSimulatedAds(root) {
     service: {
       rewardedReady: () => true,
       interstitialReady: () => true,
-      showRewarded: () => overlay('Test ad', 'A rewarded ad plays here.', (box, close) => {
+      showRewarded: ({ onShown } = {}) => overlay('Test ad', 'A rewarded ad plays here.', (box, close) => {
         const line = make('p', 'ag-testad-text');
         let watched = false;
         const leave = button('ag-btn', 'Close without the reward', () => {
@@ -76,8 +80,8 @@ export function createSimulatedAds(root) {
           leave.textContent = 'Close';
         });
         box.append(line, leave);
-      }),
-      showInterstitial: () => overlay('Test ad', 'A full-screen ad plays here.', (box, close) => {
+      }, onShown),
+      showInterstitial: ({ onShown } = {}) => overlay('Test ad', 'A full-screen ad plays here.', (box, close) => {
         const line = make('p', 'ag-testad-text');
         const leave = button('ag-btn', 'Close', () => close(true));
         leave.disabled = true;
@@ -86,6 +90,12 @@ export function createSimulatedAds(root) {
           leave.focus();
         });
         box.append(line, leave);
+      }, onShown),
+    },
+    privacy: {
+      required: () => true,
+      open: () => overlay('Test privacy options', 'The consent form opens here.', (box, close) => {
+        box.append(button('ag-btn', 'Close', () => close('closed')));
       }),
     },
     store: {

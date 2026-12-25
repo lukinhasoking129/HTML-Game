@@ -3462,6 +3462,20 @@ button.ag-item:focus-visible {
   }
 }
 
+/* Three buttons on one line: a second line would make Settings scroll on a laptop. */
+@media (min-width: 601px) {
+  .ag-store-buttons {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .ag-store-buttons .ag-btn {
+    padding-inline: 9px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+}
+
 /* With the store there, Fullscreen and Back share a row, so it all fits a laptop's screen. */
 @media (min-width: 601px) {
   .ag-settings:has(> .ag-store) > .ag-stack {

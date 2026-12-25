@@ -210,3 +210,43 @@ test('a later gesture resumes a suspended context', async () => {
     globalThis.OfflineAudioContext = saved;
   }
 });
+
+// A context that records what it is asked to do.
+function fakeContext(log) {
+  return class {
+    constructor() {
+      this.state = 'running';
+      this.sampleRate = 48000;
+      this.destination = {};
+      const node = () => ({ gain: { value: 1 }, threshold: {}, ratio: {}, connect: (to) => to });
+      this.createGain = node;
+      this.createDynamicsCompressor = node;
+    }
+    suspend() { log.push('suspend'); this.state = 'suspended'; return Promise.resolve(); }
+    resume() { log.push('resume'); this.state = 'running'; return Promise.resolve(); }
+  };
+}
+
+test('sleep stops the sound of the whole game, and wake brings it back', () => {
+  const log = [];
+  const audio = createAudio(fakeContext(log));
+  audio.sleep();
+  audio.wake();
+  assert.deepEqual(log, [], 'nothing to do before the first gesture');
+  audio.unlock();
+  log.length = 0;
+  audio.wake();
+  assert.deepEqual(log, [], 'a context that is not asleep is left alone');
+  audio.sleep();
+  audio.wake();
+  assert.deepEqual(log, ['suspend', 'resume']);
+});
+
+test('sleep and wake never throw on a broken context', () => {
+  const Broken = fakeContext([]);
+  const audio = createAudio(class extends Broken {
+    suspend() { throw new Error('x'); }
+  });
+  audio.unlock();
+  assert.doesNotThrow(() => { audio.sleep(); audio.wake(); });
+});

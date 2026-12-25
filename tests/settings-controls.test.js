@@ -199,3 +199,21 @@ test('a purchase that did not go through says why and stays on offer', async () 
   await click(root, 'Restore Purchases');
   assert.match(messageOf(root), /No purchase found/);
 });
+
+test('Privacy options is there only when the store asks for it, also after the purchase', async () => {
+  let opened = 0;
+  const onPrivacy = async () => { opened += 1; return true; };
+  const root = openStore({ ...BOTH, onPrivacy });
+  assert.deepEqual(buttonNames(root), ['Remove Ads', 'Restore Purchases', 'Privacy options', 'Back']);
+  await click(root, 'Privacy options');
+  assert.equal(opened, 1);
+  assert.equal(messageOf(root), '');
+  await click(root, 'Remove Ads');
+  assert.deepEqual(buttonNames(root), ['Restore Purchases', 'Privacy options', 'Back']);
+});
+
+test('Privacy options that do not open say so', async () => {
+  const root = openStore({ ...BOTH, onPrivacy: async () => false });
+  await click(root, 'Privacy options');
+  assert.match(messageOf(root), /privacy options/i);
+});

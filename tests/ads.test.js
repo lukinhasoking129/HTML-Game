@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSave } from '../src/core/save.js';
-import { countRun, interstitialDue, interstitialShown } from '../src/ads/policy.js';
+import { applyOwnership, countRun, interstitialDue, interstitialShown } from '../src/ads/policy.js';
 import { createAds } from '../src/ads/ads.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 // A promise the test settles by hand, so no timer decides the outcome.
 function manual() {
@@ -30,6 +31,14 @@ function fakeStore(over = {}) {
     price: () => 'R$ 9,90',
     buy: () => Promise.resolve('bought'),
     restore: () => Promise.resolve('restored'),
+    ...over,
+  };
+}
+
+function fakePrivacy(over = {}) {
+  return {
+    required: () => true,
+    open: () => Promise.resolve('closed'),
     ...over,
   };
 }
@@ -431,4 +440,250 @@ test('price is the store text, or null with no store, a non-text answer or a thr
     }).price(),
     null,
   );
+});
+
+test('an ad that stays open past the time limit keeps busy, and its true answer still pays out', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const m = manual();
+  const ads = createAds({
+    service: fakeService({
+      showRewarded: ({ onShown }) => {
+        onShown();
+        return m.promise;
+      },
+    }),
+  });
+  const pending = ads.reward();
+  t.mock.timers.tick(10 * 60 * 1000);
+  assert.equal(ads.busy, true);
+  m.settle(true);
+  assert.equal(await pending, true);
+});
+
+test('without timeoutMs an ad that never opens gives false after 20 seconds, not before', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ads = createAds({ service: fakeService({ showRewarded: () => new Promise(() => {}) }) });
+  let answer = 'pending';
+  ads.reward().then((value) => {
+    answer = value;
+  });
+  t.mock.timers.tick(19999);
+  await flush();
+  assert.equal(answer, 'pending');
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(answer, false);
+});
+
+test('onShown does nothing when called twice, after the ad ended, or after the time limit', async () => {
+  let shownLate;
+  const ads = createAds({
+    service: fakeService({
+      showRewarded: ({ onShown }) => {
+        shownLate = onShown;
+        onShown();
+        onShown();
+        return Promise.resolve(true);
+      },
+    }),
+    timeoutMs: 20,
+  });
+  assert.equal(await ads.reward(), true);
+  assert.doesNotThrow(() => shownLate());
+  assert.equal(ads.busy, false);
+
+  let lateAfterTimeout;
+  const slow = createAds({
+    service: fakeService({
+      showRewarded: ({ onShown }) => {
+        lateAfterTimeout = onShown;
+        return new Promise(() => {});
+      },
+    }),
+    timeoutMs: 20,
+  });
+  assert.equal(await slow.reward(), false);
+  assert.doesNotThrow(() => lateAfterTimeout());
+  assert.equal(slow.busy, false);
+});
+
+test('sync passes through restored, none and failed', async () => {
+  for (const answer of ['restored', 'none', 'failed']) {
+    const ads = createAds({ store: fakeStore({ restore: () => Promise.resolve(answer) }) });
+    assert.equal(await ads.sync(), answer);
+  }
+});
+
+test('sync turns an unknown answer, a rejection, a throw or a missing store into failed', async () => {
+  const unknown = createAds({ store: fakeStore({ restore: () => Promise.resolve('bought') }) });
+  assert.equal(await unknown.sync(), 'failed');
+  const rejects = createAds({ store: fakeStore({ restore: () => Promise.reject(new Error('x')) }) });
+  assert.equal(await rejects.sync(), 'failed');
+  const throws = createAds({
+    store: fakeStore({
+      restore: () => {
+        throw new Error('x');
+      },
+    }),
+  });
+  assert.equal(await throws.sync(), 'failed');
+  assert.equal(await createAds().sync(), 'failed');
+});
+
+test('sync with an ad open returns failed without calling the store', async () => {
+  let asked = 0;
+  const m = manual();
+  const ads = createAds({
+    service: fakeService({ showRewarded: ({ onShown }) => {
+      onShown();
+      return m.promise;
+    } }),
+    store: fakeStore({
+      restore: () => {
+        asked += 1;
+        return Promise.resolve('none');
+      },
+    }),
+  });
+  const pending = ads.reward();
+  assert.equal(await ads.sync(), 'failed');
+  assert.equal(asked, 0);
+  m.settle(true);
+  assert.equal(await pending, true);
+});
+
+test('sync does not change busy or call onBusy', async () => {
+  const log = busyLog();
+  const ads = createAds({ store: fakeStore(), onBusy: log.onBusy });
+  assert.equal(await ads.sync(), 'restored');
+  assert.equal(ads.busy, false);
+  assert.deepEqual(log.calls, []);
+});
+
+test('two syncs at the same time make one store query and share its answer', async () => {
+  let asked = 0;
+  const m = manual();
+  const ads = createAds({
+    store: fakeStore({
+      restore: () => {
+        asked += 1;
+        return m.promise;
+      },
+    }),
+  });
+  const first = ads.sync();
+  const second = ads.sync();
+  m.settle('none');
+  assert.equal(await first, 'none');
+  assert.equal(await second, 'none');
+  assert.equal(asked, 1);
+});
+
+test('a buy started during a sync makes the sync return failed, even when the store said none', async () => {
+  const restore = manual();
+  const bought = manual();
+  const ads = createAds({ store: fakeStore({ restore: () => restore.promise, buy: () => bought.promise }) });
+  const sync = ads.sync();
+  const pending = ads.buy();
+  restore.settle('none');
+  assert.equal(await sync, 'failed');
+  bought.settle('bought');
+  assert.equal(await pending, 'bought');
+});
+
+test('privacyRequired is true only when the form says exactly true, and does not depend on busy', async () => {
+  assert.equal(createAds().privacyRequired(), false);
+  assert.equal(createAds({ privacy: fakePrivacy({ required: () => 'yes' }) }).privacyRequired(), false);
+  assert.equal(
+    createAds({
+      privacy: fakePrivacy({
+        required: () => {
+          throw new Error('x');
+        },
+      }),
+    }).privacyRequired(),
+    false,
+  );
+  assert.equal(createAds({ privacy: fakePrivacy() }).privacyRequired(), true);
+
+  const m = manual();
+  const ads = createAds({
+    service: fakeService({ showRewarded: ({ onShown }) => {
+      onShown();
+      return m.promise;
+    } }),
+    privacy: fakePrivacy(),
+  });
+  const pending = ads.reward();
+  assert.equal(ads.privacyRequired(), true);
+  m.settle(true);
+  await pending;
+});
+
+test('privacy opens nothing and gives false when the form is not required or an ad is open', async () => {
+  let opened = 0;
+  const open = () => {
+    opened += 1;
+    return Promise.resolve('closed');
+  };
+  const idle = createAds({ privacy: fakePrivacy({ required: () => false, open }) });
+  assert.equal(await idle.privacy(), false);
+  assert.equal(opened, 0);
+
+  const m = manual();
+  const ads = createAds({
+    service: fakeService({ showRewarded: ({ onShown }) => {
+      onShown();
+      return m.promise;
+    } }),
+    privacy: fakePrivacy({ open }),
+  });
+  const pending = ads.reward();
+  assert.equal(await ads.privacy(), false);
+  assert.equal(opened, 0);
+  m.settle(true);
+  assert.equal(await pending, true);
+});
+
+test('privacy keeps busy up while the form is open, with no time limit, and is true whatever the form resolves with', async () => {
+  const log = busyLog();
+  const m = manual();
+  const ads = createAds({ privacy: fakePrivacy({ open: () => m.promise }), onBusy: log.onBusy, timeoutMs: 20 });
+  const pending = ads.privacy();
+  await wait(40);
+  assert.equal(ads.busy, true);
+  m.settle('closed');
+  assert.equal(await pending, true);
+  assert.deepEqual(log.calls, [true, false]);
+  assert.equal(ads.busy, false);
+});
+
+test('privacy is false when the form rejects or throws, and never rejects', async () => {
+  const rejects = createAds({ privacy: fakePrivacy({ open: () => Promise.reject(new Error('x')) }) });
+  assert.equal(await rejects.privacy(), false);
+  assert.equal(rejects.busy, false);
+  const throws = createAds({
+    privacy: fakePrivacy({
+      open: () => {
+        throw new Error('x');
+      },
+    }),
+  });
+  assert.equal(await throws.privacy(), false);
+  assert.equal(throws.busy, false);
+});
+
+test('the store answer turns the ads off, turns them back on after a refund, and changes nothing when it failed', () => {
+  const save = defaultSave();
+  assert.equal(applyOwnership(save, 'none'), false);
+  assert.equal(applyOwnership(save, 'restored'), true);
+  assert.equal(save.noAdsPurchased, true);
+  assert.equal(applyOwnership(save, 'restored'), false);
+  assert.equal(applyOwnership(save, 'failed'), false);
+  assert.equal(applyOwnership(save, 'pending'), false);
+  assert.equal(save.noAdsPurchased, true);
+  assert.equal(applyOwnership(save, 'none'), true);
+  assert.equal(save.noAdsPurchased, false);
+  assert.equal(applyOwnership(save, 'bought'), true);
+  assert.equal(save.noAdsPurchased, true);
 });

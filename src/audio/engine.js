@@ -11,8 +11,9 @@ export function createAudio(AC = globalThis.AudioContext) {
   let sfxBuffers = null;
   let pending = null;
   let made = null; // the context of the current attempt, closed if the attempt fails
+  let asleep = false; // stopped by sleep(), so only wake() starts it again
 
-  const audio = { ctx: null, musicBus: null, unlock, play, setVolumes };
+  const audio = { ctx: null, musicBus: null, unlock, play, setVolumes, sleep, wake: wakeUp };
 
   // Pushes the current volumes onto the live gain nodes (no-op until the graph exists).
   function applyVolumes() {
@@ -75,6 +76,24 @@ export function createAudio(AC = globalThis.AudioContext) {
       woke = wake(audio.ctx);
     }
     return woke ? pending.then(() => woke) : pending;
+  }
+
+  // The app went to the background: everything stops where it is, the music too.
+  function sleep() {
+    if (!audio.ctx || asleep) return;
+    asleep = true;
+    try {
+      Promise.resolve(audio.ctx.suspend()).catch(() => {});
+    } catch {
+      // Sound is optional.
+    }
+  }
+
+  // Back on screen: goes on from where sleep() stopped it.
+  function wakeUp() {
+    if (!audio.ctx || !asleep) return;
+    asleep = false;
+    wake(audio.ctx);
   }
 
   // pan runs from -1 (left) to 1 (right); a context without StereoPanner plays centred, as before.

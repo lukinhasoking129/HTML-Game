@@ -23,3 +23,13 @@ export function interstitialDue(save, { sinceReward = Infinity } = {}) {
 export function interstitialShown(save) {
   save.ads.runsSinceAd = 0;
 }
+
+// Writes the store's answer about Remove Ads in the save: owned turns the forced ads off, and 'none' (a refund) turns them back on.
+// Any other answer, such as a failed question, changes nothing. True when the save changed.
+export function applyOwnership(save, answer) {
+  const owned = answer === 'bought' || answer === 'restored';
+  if (!owned && answer !== 'none') return false;
+  if (save.noAdsPurchased === owned) return false;
+  save.noAdsPurchased = owned;
+  return true;
+}

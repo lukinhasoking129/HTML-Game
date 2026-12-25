@@ -17,7 +17,8 @@ import { applyCard, canReroll, levelCards, rerollCards } from './game/levelup.js
 import { reviveByAd } from './game/player.js';
 import { createAds } from './ads/ads.js';
 import { createSimulatedAds } from './ads/simulated.js';
-import { countRun, interstitialDue, interstitialShown } from './ads/policy.js';
+import { applyOwnership, countRun, interstitialDue, interstitialShown } from './ads/policy.js';
+import { backAction, connectAppShell, isNativeApp } from './core/appshell.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { loadRig, loadEliteRigs, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
@@ -170,7 +171,9 @@ function persist(save) {
 }
 
 // Ads and the purchase that removes them. While one is open the game under it is silent and takes no input.
-const ads = createAds({ ...(adsOn ? createSimulatedAds(document.body) : {}), onBusy: coverGame });
+// The Android app has the real ones, in a file the site never loads.
+const nativeAds = isNativeApp() ? await import('./ads/native.js').then((m) => m.createNativeAds(), () => null) : null;
+const ads = createAds({ ...(nativeAds ?? (adsOn ? createSimulatedAds(document.body) : {})), onBusy: coverGame });
 let focusUnderAd = null;
 const NO_AD = 'The ad did not finish, so there is no reward.';
 
@@ -215,10 +218,22 @@ function rerollOption(dealt, adUsed) {
   };
 }
 
-function removeAds() {
+// Keeps the store's answer about Remove Ads in the save. True when it changed something.
+function keepOwnership(answer) {
   const save = readSave();
-  save.noAdsPurchased = true;
+  if (!applyOwnership(save, answer)) return false;
   persist(save);
+  return true;
+}
+
+// Asks the store, with nothing on screen, whether the purchase still stands: a payment may have cleared, or been refunded.
+async function syncPurchase() {
+  if (keepOwnership(await ads.sync()) && mode === 'settings' && settingsFrom === 'title') show('settings');
+}
+
+// The consent form belongs over the title, never over a run. The game under it is not covered: if it never opens, nothing is stuck.
+function askConsent() {
+  if (mode === 'title' && nativeAds?.consent.formDue()) nativeAds.consent.showForm();
 }
 
 // Continue on the end screen: Retry and Title come up first, and the ad opens over them, so no ad stands between a button and
@@ -439,6 +454,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
       hardBest: save.records.hard.bestTime > 0 ? { time: save.records.hard.bestTime, kills: save.records.hard.bestKills } : null,
       ichor: save.ichor,
     });
+    askConsent();
   }
   if (next === 'upgrades') {
     upgrades.mount(ui, {
@@ -525,14 +541,15 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
       price: ads.price(),
       onBuy: async () => {
         const result = await ads.buy();
-        if (result === 'bought') removeAds();
+        keepOwnership(result);
         return result;
       },
       onRestore: async () => {
         const result = await ads.restore();
-        if (result === 'restored') removeAds();
+        keepOwnership(result);
         return result;
       },
+      onPrivacy: ads.privacyRequired() ? () => ads.privacy() : null,
     };
     settingsScreen.mount(ui, { settings, onChange: applySettings, onBack: () => show(settingsFrom), store: store || null });
   }
@@ -837,10 +854,36 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('blur', pauseIfRunning);
 
+// The Back button of the phone.
+function goBack() {
+  const action = backAction(mode, { covered: ads.busy });
+  if (action === 'leave') shell.leave();
+  else if (action === 'pause') show('paused');
+  else if (action === 'resume') show('run');
+  else if (action === 'title') toTitle();
+  else if (action === 'escape') pressEscape();
+}
+
+const shell = connectAppShell({
+  App: isNativeApp() ? globalThis.Capacitor.Plugins?.App : null,
+  onBack: goBack,
+  onPause: () => {
+    pauseIfRunning();
+    audio.sleep();
+  },
+  onResume: () => {
+    audio.wake();
+    syncPurchase();
+  },
+});
+
 spawnTitleCrowd(world);
 if (stressOn) startRun(); // a stress run measures the game, so it skips the menus
 else show(bossRushFocus ? 'title' : 'start'); // the Boss Rush link goes straight to the title
 if (debugOn) debug.mount(ui);
+nativeAds?.start();
+nativeAds?.consent.check().then(askConsent);
+if (ads.enabled) syncPurchase();
 
 // Browsers block sound until a gesture, so the audio context is made on the first one.
 // The music starts after that; a failed unlock simply leaves the game silent.

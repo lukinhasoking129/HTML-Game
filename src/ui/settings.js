@@ -20,7 +20,7 @@ const TOGGLES = [
 
 const BUY_TEXT = {
   bought: 'Thank you! The ads between runs are gone.',
-  pending: 'Payment pending. The ads go away once the store confirms it: use Restore Purchases then.',
+  pending: 'Payment pending. The ads go away on their own once the store confirms it.',
   cancelled: 'Purchase cancelled.',
   failed: 'Could not reach the store. Try again later.',
 };
@@ -30,7 +30,10 @@ const RESTORE_TEXT = {
   failed: BUY_TEXT.failed,
 };
 
-// store: { owned, price, onBuy, onRestore }; onBuy and onRestore resolve to a key of the texts above.
+const PRIVACY_FAILED = 'Could not open the privacy options. Try again later.';
+
+// store: { owned, price, onBuy, onRestore, onPrivacy }; onBuy and onRestore resolve to a key of the texts above.
+// onPrivacy, when the privacy law asks for that button, resolves to false when the options did not open.
 function adsPanel(store) {
   const panel = make('div', 'ag-panel ag-options ag-store');
   const about = make('p', 'ag-store-text');
@@ -54,6 +57,11 @@ function adsPanel(store) {
   }
   about.textContent = 'One payment removes the full-screen ads between runs. The ones you choose to watch for a reward stay.';
   buttons.append(buy, restore);
+  if (store.onPrivacy) {
+    buttons.append(button('ag-btn ag-btn-small', 'Privacy options', async () => {
+      message.textContent = (await store.onPrivacy()) ? '' : PRIVACY_FAILED;
+    }));
+  }
   panel.append(make('h2', 'ag-tagline', 'Ads'), about, buttons, message);
   if (store.owned) setOwned();
   return panel;

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
 import { spawnBoss } from '../src/game/boss.js';
-import { bankRun, runProgress } from '../src/game/results.js';
+import { bankRun, doubleIchor, runProgress } from '../src/game/results.js';
 import { BOSS } from '../src/data/boss.js';
 
 // Same shape as a version 3 save (src/core/save.js), built by hand to keep the test self-contained.
@@ -213,4 +213,26 @@ test('runProgress: time to her, the best before this run, or the life she had le
   assert.equal(runProgress({ ...w, mode: 'endless', time: 960, nextBossAt: 1080 }).goal, 1080);
   assert.deepEqual(runProgress({ ...w, boss: { hp: 23, maxHp: 100 } }), { kind: 'boss', left: 0.23 });
   assert.deepEqual(runProgress({ ...w, mode: 'bossrush' }), { kind: 'boss', left: 1 });
+});
+
+test('doubleIchor pays the Ichor of the run a second time, once, and not the achievements', () => {
+  const save = freshSave();
+  const world = normalRun();
+  world.ichor = 37;
+  assert.equal(doubleIchor(save, world), 0); // not banked yet
+  const { ichorGained } = bankRun(save, world);
+  const after = save.ichor;
+  assert.equal(doubleIchor(save, world), ichorGained);
+  assert.equal(save.ichor, after + ichorGained);
+  assert.equal(doubleIchor(save, world), 0);
+  assert.equal(save.ichor, after + ichorGained);
+});
+
+test('doubleIchor in Boss Rush doubles the half that was banked', () => {
+  const save = freshSave();
+  const world = normalRun();
+  world.mode = 'bossrush';
+  world.ichor = 41;
+  bankRun(save, world);
+  assert.equal(doubleIchor(save, world), 20);
 });

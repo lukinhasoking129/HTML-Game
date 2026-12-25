@@ -1,4 +1,5 @@
-// Settings screen: volume sliders, display toggles, Fullscreen and Back. Each change goes to onChange at once.
+// Settings screen: volume sliders, display toggles, the purchase that removes the ads (where there are any), Fullscreen and Back.
+// Each change goes to onChange at once.
 import { make, button } from './dom.js';
 
 let layer = null;
@@ -17,7 +18,48 @@ const TOGGLES = [
   { key: 'showFps', label: 'Show FPS' },
 ];
 
-export function mount(root, { settings, onChange, onBack }) {
+const BUY_TEXT = {
+  bought: 'Thank you! The ads between runs are gone.',
+  pending: 'Payment pending. The ads go away once the store confirms it: use Restore Purchases then.',
+  cancelled: 'Purchase cancelled.',
+  failed: 'Could not reach the store. Try again later.',
+};
+const RESTORE_TEXT = {
+  restored: 'Purchase restored. The ads between runs are gone.',
+  none: 'No purchase found on this account.',
+  failed: BUY_TEXT.failed,
+};
+
+// store: { owned, price, onBuy, onRestore }; onBuy and onRestore resolve to a key of the texts above.
+function adsPanel(store) {
+  const panel = make('div', 'ag-panel ag-options ag-store');
+  const about = make('p', 'ag-store-text');
+  const buttons = make('div', 'ag-store-buttons');
+  const message = make('p', 'ag-store-text ag-store-message');
+  message.setAttribute('role', 'status');
+  const restore = button('ag-btn ag-btn-small', 'Restore Purchases', async () => {
+    const result = await store.onRestore();
+    message.textContent = RESTORE_TEXT[result];
+    if (result === 'restored') setOwned();
+  });
+  const buy = button('ag-btn ag-btn-small', store.price ? `Remove Ads (${store.price})` : 'Remove Ads', async () => {
+    const result = await store.onBuy();
+    message.textContent = BUY_TEXT[result];
+    if (result === 'bought') setOwned();
+  });
+  function setOwned() {
+    buy.remove();
+    about.textContent = 'Ads removed. The ones you choose to watch for a reward are still there.';
+    restore.focus();
+  }
+  about.textContent = 'One payment removes the full-screen ads between runs. The ones you choose to watch for a reward stay.';
+  buttons.append(buy, restore);
+  panel.append(make('h2', 'ag-tagline', 'Ads'), about, buttons, message);
+  if (store.owned) setOwned();
+  return panel;
+}
+
+export function mount(root, { settings, onChange, onBack, store = null }) {
   unmount();
   // The object we send on is the one main.js keeps, so the M key's in-place mute shows up here too.
   let current = settings;
@@ -76,7 +118,9 @@ export function mount(root, { settings, onChange, onBack }) {
   const columns = make('div', 'ag-settings-columns');
   columns.append(sound, screen);
   const panel = make('div', 'ag-settings');
-  panel.append(columns, buttons);
+  panel.append(columns);
+  if (store) panel.append(adsPanel(store));
+  panel.append(buttons);
 
   layer = make('div', 'ag-layer');
   layer.append(make('h1', 'ag-h2', 'Settings'), panel);

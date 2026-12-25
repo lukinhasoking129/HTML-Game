@@ -1,10 +1,10 @@
 // Hero state and movement. Pure logic: no DOM, no canvas.
 import { ENEMIES } from '../data/enemies.js';
-import { KNOCK_DECAY, SECOND_CHANCE } from '../data/balance.js';
+import { AD_REVIVE, KNOCK_DECAY, SECOND_CHANCE } from '../data/balance.js';
 import { awayFrom } from './geom.js';
 
 export function createPlayer(heroStats) {
-  return { x: 0, y: 0, hp: heroStats.maxHp, facing: 1, moving: false, animT: 0, radius: heroStats.radius, invulnT: 0, pushT: 0 };
+  return { x: 0, y: 0, hp: heroStats.maxHp, facing: 1, moving: false, animT: 0, radius: heroStats.radius, invulnT: 0, pushT: 0, clearT: 0, pushed: false };
 }
 
 // move is a unit (or zero) vector from input.js.
@@ -22,12 +22,14 @@ export function updatePlayer(world, dt, move) {
 
 // Second Chance: a moment after the revive the arms of his mantle fling open and push the foes round him out to
 // pushRadius, the closest ones the hardest. It does no damage and does not move the Matriarch. Needs this step's grid.
+// After an ad's revive (clearT) it repeats, without the thud, so the foes stay away for a while.
 export function updateRevivePush(world, dt) {
   const p = world.player;
   if (p.pushT <= 0) return;
   p.pushT -= dt;
+  p.clearT = Math.max(0, p.clearT - dt);
   if (p.pushT > 0) return;
-  p.pushT = 0;
+  p.pushT = p.clearT > 0 ? AD_REVIVE.every : 0;
   for (const e of world.grid.query(p.x, p.y, SECOND_CHANCE.pushRadius)) {
     if (e.boss || e.hp <= 0) continue;
     const u = awayFrom(p.x, p.y, e.x, e.y, p.facing);
@@ -36,7 +38,30 @@ export function updateRevivePush(world, dt) {
     e.kx += u.x * push;
     e.ky += u.y * push;
   }
-  world.events.push({ type: 'revivePush', x: p.x, y: p.y });
+  if (!p.pushed) world.events.push({ type: 'revivePush', x: p.x, y: p.y });
+  p.pushed = true;
+}
+
+// Half life, a short invulnerability (the hero blinks) and the push. clear: seconds the foes are kept away.
+function revive(world, clear) {
+  const p = world.player;
+  p.hp = world.heroStats.maxHp / 2;
+  p.invulnT = SECOND_CHANCE.invuln;
+  p.pushT = SECOND_CHANCE.pushAt;
+  p.clearT = clear;
+  p.pushed = false;
+  world.events.push({ type: 'revive', x: p.x, y: p.y });
+}
+
+// Brings the dead hero back after an ad, once per run. Returns false when it cannot.
+export function reviveByAd(world) {
+  if (world.state !== 'dead' || world.adRevived) return false;
+  world.adRevived = true;
+  world.death = null;
+  // A level or a chest from the step he died in is still waiting for its cards.
+  world.state = world.pendingLevelUps > 0 || world.pendingBossChests > 0 ? 'levelup' : 'playing';
+  revive(world, AD_REVIVE.clear);
+  return true;
 }
 
 // Armor reduces damage, but every hit does at least 1. Returns the damage applied.
@@ -49,12 +74,8 @@ export function damagePlayer(world, amount, by = null) {
   p.hp -= applied;
   if (world.stats.firstHurtAt === null) world.stats.firstHurtAt = world.time;
   if (p.hp <= 0 && world.secondChance) {
-    // Second Chance: one revive per run, at half life, then a short invulnerability (the hero blinks).
-    world.secondChance = false;
-    p.hp = world.heroStats.maxHp / 2;
-    p.invulnT = SECOND_CHANCE.invuln;
-    p.pushT = SECOND_CHANCE.pushAt;
-    world.events.push({ type: 'revive', x: p.x, y: p.y });
+    world.secondChance = false; // one revive per run
+    revive(world, 0);
   } else if (p.hp <= 0) {
     p.hp = 0;
     world.state = 'dead';

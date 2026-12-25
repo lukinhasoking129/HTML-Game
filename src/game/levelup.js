@@ -80,8 +80,8 @@ function synergyHint(inv, kind, id) {
   return undefined;
 }
 
-// Draws `count` distinct cards. An evolution ready goes first. Weighted: upgrades weigh 2, new items weigh 1.
-export function rollCards(world, count = 3) {
+// Every upgrade and new item the hero can take now, as [card, weight]: upgrades weigh 2, new items weigh 1.
+function candidates(world) {
   const inv = world.inventory;
   const cands = [];
 
@@ -136,20 +136,20 @@ export function rollCards(world, count = 3) {
     }
   }
 
-  const picked = [];
-  const ready = evolutionsReady(world);
-  if (ready.length > 0) {
-    const id = ready.length > 1 ? world.rng.pick(ready) : ready[0];
-    const evo = WEAPONS[id].evolution;
-    picked.push({ kind: 'evolution', id, from: MAX_LEVEL, to: EVOLVED_LEVEL, name: evo.name, text: evo.blurb });
-  }
+  return cands;
+}
+
+// Moves random cards from cands to picked until it has `count` or cands is empty.
+function draw(world, picked, cands, count) {
   while (picked.length < count && cands.length > 0) {
     const card = world.rng.weighted(cands);
     cands.splice(cands.findIndex(([c]) => c === card), 1);
     picked.push(card);
   }
+}
 
-  // Fallbacks, at most one of each, so the pool never runs dry.
+// Fallbacks, at most one of each, so the pool never runs dry.
+function fillUp(picked, count) {
   const fallbacks = [
     { kind: 'heal', name: 'Heal', text: `Restore ${HEAL_AMOUNT} HP.` },
     { kind: 'ichor', name: `+${ICHOR_AMOUNT} Ichor`, text: 'Keep it for the shop.' },
@@ -158,6 +158,35 @@ export function rollCards(world, count = 3) {
     if (picked.length < count) picked.push(fb);
   }
   return picked;
+}
+
+// Draws `count` distinct cards. An evolution ready goes first.
+export function rollCards(world, count = 3) {
+  const picked = [];
+  const ready = evolutionsReady(world);
+  if (ready.length > 0) {
+    const id = ready.length > 1 ? world.rng.pick(ready) : ready[0];
+    const evo = WEAPONS[id].evolution;
+    picked.push({ kind: 'evolution', id, from: MAX_LEVEL, to: EVOLVED_LEVEL, name: evo.name, text: evo.blurb });
+  }
+  draw(world, picked, candidates(world), count);
+  return fillUp(picked, count);
+}
+
+const inHand = (shown, card) => shown.some((s) => s.kind === card.kind && s.id === card.id);
+
+// Whether a reroll would bring at least one card that is not in the hand. The Matriarch's chest always has the same three.
+export function canReroll(world, shown) {
+  return world.pendingBossChests === 0 && candidates(world).some(([card]) => !inHand(shown, card));
+}
+
+// A new hand in place of `shown`: an evolution stays, and the cards just seen come back only when nothing else is left.
+export function rerollCards(world, shown) {
+  const picked = shown.filter((card) => card.kind === 'evolution');
+  const cands = candidates(world);
+  draw(world, picked, cands.filter(([card]) => !inHand(shown, card)), shown.length);
+  draw(world, picked, cands.filter(([card]) => inHand(shown, card)), shown.length);
+  return fillUp(picked, shown.length);
 }
 
 // The cards for the next card screen. A pending Matriarch chest comes first, with its three big boons.

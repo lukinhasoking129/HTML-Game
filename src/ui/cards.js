@@ -1,4 +1,5 @@
 // Card screen (level-up or Matriarch's chest): one card per option from levelCards. Keys 1-4, Left/Right to move focus, Enter or click to pick.
+// Down moves to the reroll button, when there is one, and Up goes back to the cards.
 import { make, button } from './dom.js';
 import { cardIconSrc } from './labels.js';
 
@@ -21,7 +22,8 @@ function tagFor(card) {
 // Gold frame for the evolution and the big boons (the Matriarch's chest). The class name is kept from the evolution card.
 const isGold = (card) => card.kind === 'evolution' || card.big === true;
 
-export function mount(root, { cards, onPick, heading = 'Level Up' }) {
+// reroll: { label, ad, onClick } or null; ad marks the one that plays an ad first. notice: a line over it.
+export function mount(root, { cards, onPick, heading = 'Level Up', reroll = null, notice = null }) {
   unmount();
   shownAt = performance.now();
   const settled = () => performance.now() - shownAt >= SETTLE_MS;
@@ -42,6 +44,8 @@ export function mount(root, { cards, onPick, heading = 'Level Up' }) {
     return b;
   });
 
+  const again = reroll && button(`ag-btn ag-btn-small ag-reroll${reroll.ad ? ' ag-ad' : ''}`, reroll.label, () => { if (settled()) reroll.onClick(); });
+
   onKey = (e) => {
     if (e.repeat || !settled()) { e.preventDefault(); return; } // held keys must not pick several cards
     const i = DIGIT_INDEX[e.code];
@@ -54,6 +58,9 @@ export function mount(root, { cards, onPick, heading = 'Level Up' }) {
       const step = e.code === 'ArrowRight' ? 1 : -1;
       const next = cur < 0 ? 0 : (cur + step + buttons.length) % buttons.length;
       buttons[next].focus();
+    } else if (again && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
+      e.preventDefault();
+      (e.code === 'ArrowDown' ? again : buttons[0]).focus();
     }
   };
   window.addEventListener('keydown', onKey);
@@ -61,6 +68,12 @@ export function mount(root, { cards, onPick, heading = 'Level Up' }) {
   layer = make('div', 'ag-layer');
   layer.append(make('h2', 'ag-h2', heading), make('div', 'ag-cards'));
   layer.lastChild.append(...buttons);
+  if (notice) {
+    const line = make('p', 'ag-notice', notice);
+    line.setAttribute('role', 'status');
+    layer.append(line);
+  }
+  if (again) layer.append(again);
   root.append(layer);
   buttons[0]?.focus();
 }

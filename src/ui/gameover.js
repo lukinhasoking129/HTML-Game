@@ -8,6 +8,12 @@ import { weaponName, weaponIconSrc } from './labels.js';
 
 let layer = null;
 let eyeCanvas = null; // the abyss's eye of a defeat; main.js paints it each frame
+let ichorValue = null; // the number of the Ichor row
+let stack = null;
+let exits = null; // the buttons that leave: Retry and Title
+let next = null; // Continue, in their place when a full-screen ad comes first
+let watch = null; // the ad that doubles the Ichor
+let noticeLine = null;
 
 // Which record each row can beat (Fight is the Boss Rush fight time, Matriarchs the endless count).
 const RECORD_OF = { Time: 'bestTime', Kills: 'bestKills', Fight: 'bestFight', Matriarchs: 'bestBosses' };
@@ -94,7 +100,9 @@ function progressBox(progress) {
 // newRecords: the keys bankRun reports as new ('bestTime', 'bestKills', 'bestFight', 'bestBosses', 'won').
 // cause: one line that says what killed the hero (deathCause); left out of a victory.
 // achievements: the ids bankRun reports as newly unlocked (empty when none).
-export function mount(root, { stats, onRetry, onTitle, victory = false, cause = null, progress = null, newRecords = [], achievements = [] }) {
+// onContinue: when given, Continue stands in place of Retry and Title until openExits is called.
+// double: { onWatch }, or null when the Ichor cannot be doubled.
+export function mount(root, { stats, onRetry, onTitle, victory = false, cause = null, progress = null, newRecords = [], achievements = [], onContinue = null, double = null }) {
   unmount();
   const retry = button('ag-btn', 'Retry', onRetry);
   const beats = (label) => newRecords.includes(RECORD_OF[label]);
@@ -107,7 +115,11 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, cause = 
     ...(stats.extra ?? []),
   ];
   panel.append(...standard.map(([label, value]) => row(label, value, beats(label))));
-  if (stats.ichorGained !== undefined) panel.append(row('Ichor', `+${stats.ichorGained}`));
+  if (stats.ichorGained !== undefined) {
+    const line = row('Ichor', `+${stats.ichorGained}`);
+    ichorValue = line.lastChild;
+    panel.append(line);
+  }
   if (achievements.length > 0) {
     const reward = achievements.reduce((sum, id) => sum + ACHIEVEMENTS[id].ichor, 0);
     panel.append(row('Bonus Ichor', `+${reward}`));
@@ -131,11 +143,51 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, cause = 
   const damage = damageBox(stats.damage, stats.weaponLevels);
   if (damage) layer.append(damage);
   if (achievements.length > 0) layer.append(achievedBox(achievements));
-  const stack = make('div', 'ag-stack');
-  stack.append(retry, button('ag-btn', 'Title', onTitle));
+  stack = make('div', 'ag-stack');
+  exits = [retry, button('ag-btn', 'Title', onTitle)];
+  if (double) {
+    watch = button('ag-btn ag-ad', 'Watch ad: 2x Ichor', double.onWatch);
+    stack.append(watch);
+  }
+  if (onContinue) {
+    next = button('ag-btn', 'Continue', onContinue);
+    stack.append(next);
+  } else {
+    stack.append(...exits);
+  }
   layer.append(stack);
   root.append(layer);
-  retry.focus({ preventScroll: true }); // it opens on the title; where it scrolls, the buttons stay in view by themselves
+  (next ?? retry).focus({ preventScroll: true }); // it opens on the title; where it scrolls, the buttons stay in view by themselves
+}
+
+// Continue gives way to Retry and Title.
+export function openExits() {
+  if (!next) return;
+  next.remove();
+  next = null;
+  stack.append(...exits);
+  exits[0].focus({ preventScroll: true });
+}
+
+// The ad was watched: the row shows the new total, and the offer is gone.
+export function doubled(total) {
+  if (!layer) return;
+  if (ichorValue) ichorValue.textContent = `+${total}`;
+  watch?.remove();
+  watch = null;
+  notice('Ichor doubled!');
+  (next ?? exits[0]).focus({ preventScroll: true });
+}
+
+// One line over the buttons.
+export function notice(text) {
+  if (!layer) return;
+  if (!noticeLine) {
+    noticeLine = make('p', 'ag-notice');
+    noticeLine.setAttribute('role', 'status');
+    stack.prepend(noticeLine);
+  }
+  noticeLine.textContent = text;
 }
 
 // The canvas of the abyss's eye, or null when no defeat is on screen.
@@ -145,6 +197,7 @@ export function eye() {
 
 export function unmount() {
   eyeCanvas = null;
+  ichorValue = stack = exits = next = watch = noticeLine = null;
   layer?.remove();
   layer = null;
 }

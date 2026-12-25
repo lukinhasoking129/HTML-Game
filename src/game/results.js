@@ -12,6 +12,7 @@ export function bankRun(save, world, { quit = false } = {}) {
   const won = world.bossDiedAt != null;
   const ichorGained = bossRush ? Math.floor(world.ichor / 2) : bankedIchor(world);
   save.ichor += ichorGained;
+  world.ichorToDouble = ichorGained;
   const { counters } = save;
   counters.eliteKills += world.stats.eliteKills;
   for (const id of world.stats.evolved) if (!counters.evolvedWeapons.includes(id)) counters.evolvedWeapons.push(id);
@@ -31,6 +32,15 @@ export function bankRun(save, world, { quit = false } = {}) {
   const live = quit ? [] : world.liveAchievements;
   const newAchievements = Object.keys(ACHIEVEMENTS).filter((id) => live.includes(id) || finals.includes(id));
   return { ichorGained, newRecords, newAchievements };
+}
+
+// Pays the run's Ichor a second time, once and only after bankRun. The Ichor of the achievements is not doubled.
+// Mutates the save and returns what was added.
+export function doubleIchor(save, world) {
+  const extra = world.ichorToDouble ?? 0;
+  world.ichorToDouble = 0;
+  save.ichor += extra;
+  return extra;
 }
 
 // How close a lost run came to the Matriarch, for the game over. With her on the field, or in Boss Rush: the share of her

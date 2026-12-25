@@ -9,11 +9,15 @@ import { createFx, fxEvents, updateFx, stepTrail } from './fx/fxworld.js';
 import { loadSettings, saveSettings } from './core/settings.js';
 import { SAVE_KEY, defaultSave, loadSave, writeSave } from './core/save.js';
 import { spawnEnemy } from './game/enemies.js';
-import { runProgress, bankRun } from './game/results.js';
+import { runProgress, bankRun, doubleIchor } from './game/results.js';
 import { buyAndCheck, refundAll } from './game/shop.js';
 import { achievementNotice, liveDue, liveGrants } from './game/achievements.js';
 import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
-import { applyCard, levelCards } from './game/levelup.js';
+import { applyCard, canReroll, levelCards, rerollCards } from './game/levelup.js';
+import { reviveByAd } from './game/player.js';
+import { createAds } from './ads/ads.js';
+import { createSimulatedAds } from './ads/simulated.js';
+import { countRun, interstitialDue, interstitialShown } from './ads/policy.js';
 import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { loadRig, loadEliteRigs, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
@@ -45,6 +49,7 @@ import * as pause from './ui/pause.js';
 import * as settingsScreen from './ui/settings.js';
 import * as gameover from './ui/gameover.js';
 import * as deathScreen from './ui/death.js';
+import * as reviveScreen from './ui/revive.js';
 import { drawKillerEye } from './render/herodeath.js';
 import { DEATH, DEATH_BEATS, RISE, RISE_SKIP_AFTER, RISE_ZOOM, deathScene, riseScene, riseTime, settleDeath, settleTime } from './game/herodeath.js';
 import * as upgrades from './ui/upgrades.js';
@@ -73,6 +78,8 @@ const fixedSeed = Number.isInteger(seedParam) && seedParam >= 0 ? seedParam : nu
 // ?cutscene=win, hard, rush or rushwin plays that scene right after the opening click (to review it); anything else plays the intro.
 const INTRO_BY_PARAM = new Map([['win', 'win'], ['hard', 'hardWin'], ['rush', 'rushIntro'], ['rushwin', 'rushWin']]);
 const INTRO_ID = INTRO_BY_PARAM.get(params.get('cutscene')) ?? 'intro';
+// ?ads=test turns on the ads and the store with stand-ins (src/ads/simulated.js). Without a service nothing about them is shown.
+const adsOn = params.get('ads') === 'test';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -160,6 +167,68 @@ function persist(save) {
   } catch {
     lastWriteOk = false;
   }
+}
+
+// Ads and the purchase that removes them. While one is open the game under it is silent and takes no input.
+const ads = createAds({ ...(adsOn ? createSimulatedAds(document.body) : {}), onBusy: coverGame });
+let focusUnderAd = null;
+const NO_AD = 'The ad did not finish, so there is no reward.';
+
+function swallowKey(e) {
+  e.stopImmediatePropagation(); // keys still work on the ad's own buttons; releases go through, so no key stays held
+}
+
+function coverGame(on) {
+  if (on) focusUnderAd = document.activeElement;
+  ui.inert = on;
+  audio.setVolumes(on ? { ...settings, muted: true } : settings);
+  window[on ? 'addEventListener' : 'removeEventListener']('keydown', swallowKey, true);
+  if (!on && focusUnderAd?.isConnected) focusUnderAd.focus({ preventScroll: true });
+}
+
+// Plays an ad for a reward and pays it if it was watched. The run remembers when, so no forced ad follows close behind.
+async function rewarded(pay, refuse) {
+  if (ads.busy) return;
+  const run = world;
+  const seen = await ads.reward();
+  if (world !== run) return;
+  if (!seen) {
+    refuse();
+    return;
+  }
+  run.lastAdAt = run.time;
+  pay();
+}
+
+// The reroll button of the level-up cards: the free one first, then one for an ad on each card screen. Null: no button.
+function rerollOption(dealt, adUsed) {
+  if (!ads.enabled || !canReroll(world, dealt)) return null;
+  const deal = (used) => show('levelup', { hand: { cards: rerollCards(world, dealt), adUsed: used } });
+  if (world.rerolls > 0) {
+    return { label: 'Free reroll', ad: false, onClick: () => { world.rerolls -= 1; deal(adUsed); } };
+  }
+  if (adUsed || !ads.canReward()) return null;
+  return {
+    label: 'Watch ad: reroll',
+    ad: true,
+    onClick: () => rewarded(() => deal(true), () => show('levelup', { hand: { cards: dealt, adUsed }, notice: NO_AD })),
+  };
+}
+
+function removeAds() {
+  const save = readSave();
+  save.noAdsPurchased = true;
+  persist(save);
+}
+
+// Continue on the end screen: Retry and Title come up first, and the ad opens over them, so no ad stands between a button and
+// what it does, nor right before a run.
+async function continueWithAd() {
+  gameover.openExits();
+  if (!(await ads.interstitial())) return; // none was shown: it stays due
+  const save = readSave();
+  interstitialShown(save);
+  persist(save);
 }
 
 // Sizes the bitmap to the window at the current DPR and rebuilds the sprite cache at that DPR.
@@ -305,13 +374,14 @@ async function applyHeroColor(colorId) {
   }
 }
 
-// Screens: start -> cutscene -> title -> run <-> paused / levelup -> cutscene (normal and Boss Rush wins; Boss Rush starts with one) -> gameover; a death goes run -> death -> gameover, and the other modes start with rise -> run. The HUD is up in every mode except start, title and gameover.
+// Screens: start -> cutscene -> title -> run <-> paused / levelup -> cutscene (normal and Boss Rush wins; Boss Rush starts with one) -> gameover; a death goes run -> death -> gameover (with ads, run -> revive -> run or death), and the other modes start with rise -> run. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
 let hudOn = false;
-const HUD_MODES = new Set(['run', 'paused', 'levelup', 'death', 'rise']); // hidden while the hero dies or comes in (CSS)
+const HUD_MODES = new Set(['run', 'paused', 'levelup', 'revive', 'death', 'rise']); // hidden while the hero dies or comes in (CSS)
 
 // runAs is only read by the How to play screen; focusId and notice only by the Upgrades screen.
-function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
+// hand: the cards already dealt on this level-up, { cards, adUsed }; without it new ones are dealt.
+function show(next, { focusId = null, runAs = 'normal', notice = null, hand = null } = {}) {
   // A direction still held from the last screen waits for a release, so it does not move focus on the new one.
   for (const r of Object.values(padRepeat)) {
     r.wasHeld = true;
@@ -324,6 +394,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   pause.unmount();
   gameover.unmount();
   deathScreen.unmount();
+  reviveScreen.unmount();
   canvas.style.transform = '';
   ui.classList.toggle('ag-scene', next === 'death' || next === 'rise');
   settingsScreen.unmount();
@@ -395,6 +466,14 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
     music?.stop(0.4); // the freeze is silent
     deathScreen.mount(ui, { cause: deathCause(world.death), onDone: () => show('gameover') });
   }
+  if (next === 'revive') {
+    reviveScreen.mount(ui, {
+      canWatch: ads.canReward(),
+      notice,
+      onWatch: () => rewarded(() => { reviveByAd(world); show('run'); }, () => show('revive', { notice: NO_AD })),
+      onDecline: () => show('death'),
+    });
+  }
   if (next === 'rise') {
     riseT = 0;
     leftInRise = false;
@@ -440,12 +519,30 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
     });
   }
   if (next === 'settings') {
-    settingsScreen.mount(ui, { settings, onChange: applySettings, onBack: () => show(settingsFrom) });
+    // The purchase is offered from the title only, never in the middle of a run.
+    const store = ads.enabled && settingsFrom === 'title' && {
+      owned: readSave().noAdsPurchased,
+      price: ads.price(),
+      onBuy: async () => {
+        const result = await ads.buy();
+        if (result === 'bought') removeAds();
+        return result;
+      },
+      onRestore: async () => {
+        const result = await ads.restore();
+        if (result === 'restored') removeAds();
+        return result;
+      },
+    };
+    settingsScreen.mount(ui, { settings, onChange: applySettings, onBack: () => show(settingsFrom), store: store || null });
   }
   if (next === 'levelup') {
+    const { cards: dealt, adUsed } = hand ?? { cards: levelCards(world), adUsed: false };
     cards.mount(ui, {
-      cards: levelCards(world),
+      cards: dealt,
       onPick: pick,
+      reroll: rerollOption(dealt, adUsed),
+      notice,
       heading: world.pendingBossChests > 0 ? "Matriarch's Chest" : 'Level Up',
     });
   }
@@ -468,8 +565,11 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
     const table = { bossrush: save.records.bossRush, endless: save.records.endless }[runMode] ?? (world.hard ? save.records.hard : save.records.normal);
     const progress = runProgress(world, table.bestTime); // before bankRun raises the record
     eyeSince = performance.now();
+    if (ads.enabled && !world.banked) countRun(save);
     const { ichorGained, newRecords, newAchievements } = bankRun(save, world);
     persist(save);
+    const sinceReward = world.lastAdAt === null ? Infinity : world.time - world.lastAdAt;
+    const adNext = interstitialDue(save, { sinceReward }) && ads.canInterstitial();
     toast.announce(newAchievements.filter((id) => !world.liveAchievements.includes(id))); // the ones paid during the run were announced then
     gameover.mount(ui, {
       stats: {
@@ -488,6 +588,18 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
       victory: world.state === 'won',
       cause: world.death && deathCause(world.death),
       progress,
+      onContinue: adNext ? continueWithAd : null,
+      double: ichorGained > 0 && ads.canReward()
+        ? {
+          onWatch: () => rewarded(() => {
+            const latest = readSave();
+            const extra = doubleIchor(latest, world);
+            persist(latest);
+            gameover.doubled(ichorGained + extra);
+            gameover.openExits(); // an ad was just seen: the full-screen one waits for another run
+          }, () => gameover.notice(NO_AD)),
+        }
+        : null,
     });
   }
 }
@@ -755,9 +867,10 @@ startLoop({
     const raw = pollPad();
     const pad = readPad(raw);
     if (padActive(raw)) lastDevice = 'gamepad';
-    const aPress = pad.a && !padPrev.a;
-    const bPress = pad.b && !padPrev.b;
-    const startPress = pad.start && !padPrev.start;
+    const padOn = !ads.busy; // under an ad the pad does nothing
+    const aPress = padOn && pad.a && !padPrev.a;
+    const bPress = padOn && pad.b && !padPrev.b;
+    const startPress = padOn && pad.start && !padPrev.start;
     padPrev = { a: pad.a, b: pad.b, start: pad.start };
     // The press that opens the title is spent here: the title focuses Play, and that press must not also click it in this step.
     const openedTitle = mode === 'start' && (aPress || bPress || startPress);
@@ -817,7 +930,7 @@ startLoop({
       music?.setMinute(world.time / 60);
       music?.setBoss(!!world.boss);
       if (world.state === 'dead') {
-        show('death'); // death beats a pending level-up
+        show(!world.adRevived && ads.canReward() ? 'revive' : 'death'); // death beats a pending level-up
       } else if (world.state === 'won' || (victorySlow && !isSlow(tf))) {
         world.state = 'won'; // the screen covers the end of the slow-mo ramp, so the cut is hidden
         // Normal runs and Boss Rush play their ending first; Endless goes straight to the victory screen. It beats a pending level-up too.

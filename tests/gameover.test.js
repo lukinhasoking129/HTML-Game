@@ -46,7 +46,7 @@ class FakeEl {
 
 globalThis.document = { createElement: (tag) => new FakeEl(tag) };
 
-const { eye, mount, unmount } = await import('../src/ui/gameover.js');
+const { doubled, eye, mount, notice, openExits, unmount } = await import('../src/ui/gameover.js');
 
 const STATS = { time: 83.4, level: 7, kills: 412 };
 
@@ -238,4 +238,56 @@ test('both endings open on the title: focusing Retry does not scroll to it', () 
     assert.equal(find(root, (el) => el.focused).focusOptions.preventScroll, true);
     unmount();
   }
+});
+
+// ---- The ads on the end screen
+const buttonsOf = (root) => find(root, (el) => classes(el).includes('ag-stack')).children.filter((el) => el.tagName === 'button').map((b) => b.textContent);
+const buttonOf = (root, text) => find(root, (el) => el.tagName === 'button' && el.textContent === text);
+const press = (el) => { for (const fn of el.listeners.click ?? []) fn({}); };
+FakeEl.prototype.setAttribute = () => {};
+FakeEl.prototype.prepend = function prepend(node) {
+  node.parent = this;
+  this.children.unshift(node);
+};
+
+test('without ads the end screen has Retry and Title only', () => {
+  const root = new FakeEl('div');
+  mount(root, { stats: { ...STATS, ichorGained: 30 }, onRetry() {}, onTitle() {} });
+  assert.deepEqual(buttonsOf(root), ['Retry', 'Title']);
+});
+
+test('with a full-screen ad due, Continue stands in for Retry and Title until openExits', () => {
+  const root = new FakeEl('div');
+  let went = 0;
+  mount(root, { stats: STATS, onRetry() {}, onTitle() {}, onContinue: () => { went++; } });
+  assert.deepEqual(buttonsOf(root), ['Continue']);
+  assert.ok(buttonOf(root, 'Continue').focused);
+  press(buttonOf(root, 'Continue'));
+  assert.equal(went, 1);
+  openExits();
+  assert.deepEqual(buttonsOf(root), ['Retry', 'Title']);
+  assert.ok(buttonOf(root, 'Retry').focused);
+  openExits();
+  assert.deepEqual(buttonsOf(root), ['Retry', 'Title'], 'a second call changes nothing');
+});
+
+test('the 2x Ichor offer names the ad, and once paid it shows the total and goes away', () => {
+  const root = new FakeEl('div');
+  mount(root, { stats: { ...STATS, ichorGained: 30 }, onRetry() {}, onTitle() {}, onContinue() {}, double: { onWatch() {} } });
+  assert.deepEqual(buttonsOf(root), ['Watch ad: 2x Ichor', 'Continue']);
+  assert.ok(rows(root).some(([label, value]) => label === 'Ichor' && value === '+30'));
+  notice('Not finished');
+  notice('Not finished');
+  assert.equal(find(root, (el) => classes(el).includes('ag-stack')).children.filter((el) => classes(el).includes('ag-notice')).length, 1);
+  doubled(60);
+  openExits();
+  assert.ok(rows(root).some(([label, value]) => label === 'Ichor' && value === '+60'));
+  assert.deepEqual(buttonsOf(root), ['Retry', 'Title']);
+});
+
+test('a late answer after the screen is gone does nothing', () => {
+  unmount();
+  openExits();
+  doubled(10);
+  notice('late');
 });

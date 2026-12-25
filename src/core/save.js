@@ -46,6 +46,8 @@ export function defaultSave() {
     achievements: {},
     counters: { eliteKills: 0, evolvedWeapons: [] },
     cosmetics: { color: null, accessory: null, effect: null },
+    noAdsPurchased: false,
+    ads: { runsFinished: 0, runsSinceAd: 0 },
   };
 }
 
@@ -101,6 +103,15 @@ function cleanCosmetics(saved) {
   return out;
 }
 
+// Run counts for the ad rules. Each is a whole number of 0 or more.
+function cleanAds(saved) {
+  const out = { runsFinished: 0, runsSinceAd: 0 };
+  if (!isObject(saved)) return out;
+  out.runsFinished = Math.floor(num(saved.runsFinished));
+  out.runsSinceAd = Math.floor(num(saved.runsSinceAd));
+  return out;
+}
+
 // The bests of one mode: a normal run and a Hard run have the same fields.
 function cleanRun(run) {
   return { bestTime: num(run.bestTime), bestKills: Math.floor(num(run.bestKills)), won: run.won === true };
@@ -108,6 +119,7 @@ function cleanRun(run) {
 
 const KNOWN_KEYS = new Set([
   'version', 'settings', 'ichor', 'shop', 'records', 'seenHowTo', 'achievements', 'counters', 'cosmetics',
+  'noAdsPurchased', 'ads',
 ]);
 
 // Turns any parsed value into a valid save: bad fields fall back to their default, unknown fields are dropped.
@@ -145,6 +157,8 @@ function cleanSave(raw) {
   out.achievements = cleanAchievements(raw.achievements);
   out.counters = cleanCounters(raw.counters);
   out.cosmetics = cleanCosmetics(raw.cosmetics);
+  out.noAdsPurchased = raw.noAdsPurchased === true;
+  out.ads = cleanAds(raw.ads);
   return out;
 }
 

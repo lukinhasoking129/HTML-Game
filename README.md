@@ -220,7 +220,19 @@ Add these to the URL:
 - `?debug=1` shows a panel with FPS, frame time, entity counts, and buttons for Invincible, +1 minute, Level up, Boss (jumps the clock to 7:59), Elite (spawns an elite next to you) and All weapons (gives every weapon at level 5)
 - `?seed=N` fixes the random seed, so a run can be repeated
 - `?mode=bossrush` skips the start screen and opens the title with the Boss Rush button focused (the run starts on a click, because browsers only allow sound after one)
+- `?ads=test` turns on the ads and the *Remove Ads* purchase with stand-ins: a placeholder ad with a countdown and a store that charges nothing (see [Ads](#ads))
 - `?stress=1` starts a stress run straight away: 450 enemies kept alive, spawner off, hero invincible
+
+## Ads
+
+The site has no ads, and without an ad service none of this is on screen. The rules are ready for a mobile build, and `?ads=test` shows them with stand-ins (`src/ads/simulated.js`):
+
+- **Rewarded ads**, always the player's choice: come back once per run with half the life and the foes pushed away for 2 seconds, reroll the level-up cards after the run's free reroll (once per card screen), or double the Ichor of the run on the end screen
+- **Full-screen ad** between runs: only after *Continue* on the end screen, never after the player's first run, at most once every 3 finished runs, and never within a minute of play of a rewarded ad
+- **Remove Ads**, one payment in Settings, ends the full-screen ads and keeps the rewarded ones. *Restore Purchases* brings it back on a new device
+- An ad that fails, never answers or is closed early gives no reward, and the game goes on
+
+A real service and store plug into `createAds` (`src/ads/ads.js`) with the functions described at the top of `src/ads/simulated.js`.
 
 ## Project structure
 
@@ -237,6 +249,8 @@ src/
   render/             drawing, sprite cache, hero pose, paper puppets (poses, baked walk frames, the hero's passive pieces)
   ui/                 DOM screens: start, title, HUD, cards, pause, game over, settings, upgrades, achievements, wardrobe,
                       credits, how to play, touch joystick, gamepad focus, debug panel
+  ads/                ads and the Remove Ads purchase: when a full-screen ad is due, the one door to the ad service and
+                      the store, and the stand-ins for tests
   fx/                 visual effects: time freeze and slow motion, particles, decals, damage numbers, shake
                       (pure and tested; they read world events and never write to the world)
   audio/              sound: cue rules (pure and tested), synthesized effects, live music

@@ -26,9 +26,13 @@ class FakeEl {
     this._text = String(v);
   }
   append(...nodes) {
+    for (const n of nodes) n.parent = this;
     this.children.push(...nodes);
   }
-  remove() {}
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+  }
+  setAttribute() {}
   getClientRects() {
     return [{}];
   }
@@ -144,4 +148,54 @@ test('nudgeRange does nothing for buttons, checkboxes and nothing focused', () =
   const button = new FakeEl('button');
   assert.equal(nudgeRange(button, 'next'), false);
   assert.equal(nudgeRange(null, 'next'), false);
+});
+
+// ---- The purchase that removes the ads
+function openStore(store) {
+  const root = new FakeEl('div');
+  settingsScreen.mount(root, { settings: SETTINGS, onChange() {}, onBack() {}, store });
+  return root;
+}
+const all = (el, pred, out = []) => {
+  if (pred(el)) out.push(el);
+  for (const c of el.children) all(c, pred, out);
+  return out;
+};
+const buttonNames = (root) => all(root, (el) => el.tagName === 'BUTTON').map((b) => b.textContent);
+const click = async (root, name) => {
+  all(root, (el) => el.tagName === 'BUTTON' && el.textContent === name)[0].dispatchEvent({ type: 'click' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+};
+const messageOf = (root) => root.querySelector('.ag-store-message').textContent;
+const BOTH = { owned: false, price: null, onBuy: async () => 'bought', onRestore: async () => 'restored' };
+
+test('without a store Settings sells nothing', () => {
+  assert.deepEqual(buttonNames(open()), ['Back']);
+});
+
+test('Remove Ads and Restore Purchases are offered, with the price of the store', () => {
+  assert.deepEqual(buttonNames(openStore(BOTH)), ['Remove Ads', 'Restore Purchases', 'Back']);
+  assert.ok(buttonNames(openStore({ ...BOTH, price: 'R$ 9,90' })).includes('Remove Ads (R$ 9,90)'));
+});
+
+test('once bought or restored, only Restore Purchases stays', async () => {
+  for (const name of ['Remove Ads', 'Restore Purchases']) {
+    const root = openStore(BOTH);
+    await click(root, name);
+    assert.deepEqual(buttonNames(root), ['Restore Purchases', 'Back']);
+    assert.match(messageOf(root), /gone/);
+  }
+  assert.deepEqual(buttonNames(openStore({ ...BOTH, owned: true })), ['Restore Purchases', 'Back']);
+});
+
+test('a purchase that did not go through says why and stays on offer', async () => {
+  for (const [answer, text] of [['pending', /pending/], ['cancelled', /cancelled/], ['failed', /Try again/]]) {
+    const root = openStore({ ...BOTH, onBuy: async () => answer });
+    await click(root, 'Remove Ads');
+    assert.match(messageOf(root), text);
+    assert.ok(buttonNames(root).includes('Remove Ads'));
+  }
+  const root = openStore({ ...BOTH, onRestore: async () => 'none' });
+  await click(root, 'Restore Purchases');
+  assert.match(messageOf(root), /No purchase found/);
 });

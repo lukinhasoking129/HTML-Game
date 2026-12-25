@@ -49,6 +49,8 @@ test('defaultSave is version 3 with empty progress', () => {
     achievements: {},
     counters: { eliteKills: 0, evolvedWeapons: [] },
     cosmetics: { color: null, accessory: null, effect: null },
+    noAdsPurchased: false,
+    ads: { runsFinished: 0, runsSinceAd: 0 },
   });
 });
 
@@ -317,4 +319,39 @@ test('a version 2 save gets the Boss Rush and 1,000 kills achievements its recor
   assert.deepEqual(loaded.achievements, { bossRushWin: today(), thousandKills: today() });
   assert.equal(loaded.ichor, 175);
   assert.deepEqual(loadSave(withSave({ version: 2, records: { normal: { bestKills: 999 } } })).achievements, {});
+});
+
+test('noAdsPurchased and the ad counters survive write then load', () => {
+  const storage = fake();
+  const save = defaultSave();
+  save.noAdsPurchased = true;
+  save.ads = { runsFinished: 7, runsSinceAd: 2 };
+  assert.equal(writeSave(storage, save), true);
+  const loaded = loadSave(storage);
+  assert.equal(loaded.noAdsPurchased, true);
+  assert.deepEqual(loaded.ads, { runsFinished: 7, runsSinceAd: 2 });
+});
+
+test('only a real true turns noAdsPurchased on, and the ad counters become whole numbers of 0 or more', () => {
+  const loaded = loadSave(withSave({ version: 3, noAdsPurchased: 'yes', ads: { runsFinished: -1, runsSinceAd: 2.7 } }));
+  assert.equal(loaded.noAdsPurchased, false);
+  assert.deepEqual(loaded.ads, { runsFinished: 0, runsSinceAd: 2 });
+  const nulls = loadSave(withSave({ version: 3, noAdsPurchased: null, ads: { runsFinished: null, runsSinceAd: 'yes' } }));
+  assert.equal(nulls.noAdsPurchased, false);
+  assert.deepEqual(nulls.ads, { runsFinished: 0, runsSinceAd: 0 });
+  assert.equal(loadSave(withSave({ version: 3, noAdsPurchased: 1 })).noAdsPurchased, false);
+});
+
+test('an ads field that is not an object falls back to the default counters', () => {
+  assert.deepEqual(loadSave(withSave({ version: 3, ads: 'x' })).ads, { runsFinished: 0, runsSinceAd: 0 });
+  assert.deepEqual(loadSave(withSave({ version: 3, ads: [1, 2] })).ads, { runsFinished: 0, runsSinceAd: 0 });
+});
+
+test('saving settings keeps noAdsPurchased and the ad counters', () => {
+  const storage = withSave({ version: 3, noAdsPurchased: true, ads: { runsFinished: 4, runsSinceAd: 1 } });
+  assert.equal(saveSettings(storage, { ...DEFAULT_SETTINGS, master: 0.4 }), true);
+  const loaded = loadSave(storage);
+  assert.equal(loaded.noAdsPurchased, true);
+  assert.deepEqual(loaded.ads, { runsFinished: 4, runsSinceAd: 1 });
+  assert.equal(loaded.settings.master, 0.4);
 });

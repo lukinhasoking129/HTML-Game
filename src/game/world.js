@@ -25,6 +25,9 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     shop,
     hard,
     secondChance: shop.secondChance > 0, // one revive per run (damagePlayer in player.js)
+    adRevived: false, // an ad has brought him back this run (reviveByAd in player.js)
+    lastAdAt: null, // the run's time when the last rewarded ad was seen
+    rerolls: 1, // free rerolls of the level-up cards left; only offered where there are ads
     mode: 'normal', // 'bossrush' after setupBossRush (src/game/bossrush.js)
     rng: createRng(seed),
     time: 0,

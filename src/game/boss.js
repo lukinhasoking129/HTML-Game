@@ -23,7 +23,7 @@ export function birthSpot(world) {
   return { x: x + BOSS.birth.dx * facing, y: y + BOSS.birth.dy };
 }
 
-// Places her at (x, y) after the birth cutscene. Returns null when the pool is full, and then leaves the flags alone so the caller can retry.
+// Places her at (x, y) after the birth cutscene. Returns null when no slot can be had, and then leaves the flags alone so the caller can retry.
 export function spawnBossAt(world, x, y) {
   const e = placeBoss(world, x, y);
   if (e === null) return null;
@@ -32,7 +32,7 @@ export function spawnBossAt(world, x, y) {
   return e;
 }
 
-// The birth cutscene ended (or was skipped). With the pool full she cannot be placed now: the cutscene is not replayed, and
+// The birth cutscene ended (or was skipped). If she cannot be placed now, the cutscene is not replayed, and
 // stepWorld brings her in through spawnBoss as soon as there is room.
 export function finishBirth(world, spot) {
   if (spawnBossAt(world, spot.x, spot.y) !== null) return;
@@ -40,9 +40,28 @@ export function finishBirth(world, spot) {
   world.bossBirthPending = false;
 }
 
+// Takes the ordinary foe farthest from the hero out of a full horde: no kill, no drop. False when there is none to take.
+function makeRoom(world) {
+  const { x, y } = world.player;
+  let out = null;
+  let far = -1;
+  for (const e of world.enemies.items) {
+    if (e.boss || e.elite) continue;
+    const d = (e.x - x) ** 2 + (e.y - y) ** 2;
+    if (d > far) {
+      far = d;
+      out = e;
+    }
+  }
+  if (out === null) return false;
+  world.enemies.release(out);
+  return true;
+}
+
 // The shared part of every birth: the enemy, her hp and ai, and the intro event.
 function placeBoss(world, x, y) {
-  const e = spawnEnemy(world, 'matriarch', x, y);
+  // A horde at its limit must not keep her out: she would walk in later from another side than the cutscene showed.
+  const e = spawnEnemy(world, 'matriarch', x, y) ?? (makeRoom(world) ? spawnEnemy(world, 'matriarch', x, y) : null);
   if (e === null) return null;
   e.hp = bossHp(world); // no hpScale: her hp is fixed (endless rounds add to it)
   e.maxHp = e.hp;

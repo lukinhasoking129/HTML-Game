@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createWorld, stepWorld } from '../src/game/world.js';
 import { birthSpot, spawnBossAt, finishBirth } from '../src/game/boss.js';
 import { BOSS } from '../src/data/boss.js';
+import { spawnEnemy } from '../src/game/enemies.js';
+import { MAX_ALIVE } from '../src/data/waves.js';
 import { runFull, runEndless } from '../tools/sim.js';
 
 const DT = 1 / 60;
@@ -86,20 +88,27 @@ test('after spawnBossAt, stepping on never fires bossBirthDue again', () => {
   assert.equal(world.enemies.items.filter((e) => e.type === 'matriarch').length, 1);
 });
 
-test('spawnBossAt with the enemy pool full returns null and leaves the flags alone', () => {
-  const world = createWorld({ seed: 15 });
+// A world at her due time with every enemy slot taken by the horde, the last ones far beyond any natural spawn.
+function crowded(seed) {
+  const world = createWorld({ seed });
   world.invincible = true;
   world.time = BOSS.at - 0.5;
   runToDue(world);
-  world.bossBirthPending = true; // as left by the due event
-  while (world.enemies.spawn() !== null);
+  let farthest = null;
+  for (let i = 0; world.enemies.count < MAX_ALIVE; i++) farthest = spawnEnemy(world, 'crawler', 5000 + i * 2, 0);
+  return { world, farthest };
+}
 
-  const boss = spawnBossAt(world, 100, 100);
-  assert.equal(boss, null);
-  assert.equal(world.boss, null);
-  assert.equal(world.bossSpawned, false);
-  assert.equal(world.bossCutsceneShown, false, 'the cutscene flag is not set on failure');
-  assert.equal(world.bossBirthPending, true, 'the pending flag is not touched on failure');
+test('spawnBossAt with the enemy pool full: the farthest ordinary foe makes room and she is placed on the spot', () => {
+  const { world, farthest } = crowded(16);
+  const kills = world.kills;
+  const e = spawnBossAt(world, 215, -40);
+  assert.notEqual(e, null);
+  assert.equal(world.boss, e);
+  assert.deepEqual([e.x, e.y], [215, -40]);
+  assert.equal(world.enemies.count, MAX_ALIVE);
+  assert.equal(world.enemies.items.filter((o) => o === farthest && o.type === 'crawler').length, 0, 'the farthest one is gone');
+  assert.equal(world.kills, kills, 'leaving to make room is not a kill');
 });
 
 test('once the cutscene has been shown, stepWorld places her through spawnBoss (Endless, round 2 on)', () => {
@@ -127,7 +136,7 @@ test('headless runs (runFull, runEndless) place the Matriarch: no cutscene waits
   }
 });
 
-test('finishBirth (end or Skip of the cutscene) places her; with the pool full she is left to walk in later, never replaying the cutscene', () => {
+test('finishBirth (end or Skip of the cutscene) places her on the spot, also in a full horde, and never replays the cutscene', () => {
   const world = createWorld({ seed: 17 });
   world.invincible = true;
   world.time = BOSS.at - 0.5;
@@ -137,13 +146,10 @@ test('finishBirth (end or Skip of the cutscene) places her; with the pool full s
   assert.equal(world.boss.x, spot.x);
   assert.equal(world.boss.y, spot.y);
 
-  const full = createWorld({ seed: 18 });
-  full.invincible = true;
-  full.time = BOSS.at - 0.5;
-  runToDue(full);
-  while (full.enemies.spawn() !== null);
-  finishBirth(full, { x: 0, y: 0 });
-  assert.equal(full.boss, null);
+  const { world: full } = crowded(18);
+  const there = birthSpot(full);
+  finishBirth(full, there);
+  assert.deepEqual([full.boss.x, full.boss.y], [there.x, there.y]);
   assert.equal(full.bossBirthPending, false, 'the cutscene must not start again');
   assert.equal(full.bossCutsceneShown, true);
 });

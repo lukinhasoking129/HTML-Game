@@ -563,7 +563,7 @@ function drawEffectDemo(ctx, effect, t, toX, toY, zd, w, h, reducedMotion) {
   if (effect === 'inkTrail') {
     drawInk(ctx, { ink: DEMO_INK }, toX, toY, zd);
   } else if (effect === 'wineClaw' && age < 0.18) {
-    drawClaw(ctx, { angle: 0, arcRad: (110 * Math.PI) / 180, range: 58, t: age, life: 0.18 }, toX(0), toY(-30), zd, true, reducedMotion);
+    drawClaw(ctx, { angle: 0, arcRad: (110 * Math.PI) / 180, range: 58, t: age, life: 0.18 }, toX(0), toY(-44), zd, true, reducedMotion);
   } else if (effect === 'boneBurst' && age < 0.4) {
     const out = reducedMotion ? 14 : 4 + 60 * age;
     const shards = [0, 1, 2, 3, 4].map((i) => {

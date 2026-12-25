@@ -6,7 +6,8 @@ let onKey = null;
 
 const REPO_URL = 'https://github.com/lukinhasoking129/HTML-Game';
 
-export function mount(root, { onBack }) {
+// thumb(canvas, kind), optional, paints the hero as he is dressed now.
+export function mount(root, { onBack, thumb }) {
   unmount();
   const link = make('a', 'ag-link', 'Source code on GitHub');
   link.href = REPO_URL;
@@ -22,10 +23,15 @@ export function mount(root, { onBack }) {
   );
   const back = button('ag-btn', 'Back', onBack);
   layer = make('div', 'ag-layer');
-  layer.append(make('h1', 'ag-h2', 'Credits'), panel, make('div', 'ag-stack'));
+  const hero = make('canvas', 'ag-credit-hero');
+  hero.setAttribute('aria-hidden', 'true');
+  const stage = make('div', 'ag-credit-stage');
+  stage.append(hero, panel);
+  layer.append(make('h1', 'ag-h2', 'Credits'), stage, make('div', 'ag-stack'));
   layer.lastChild.append(back);
   root.append(layer);
   back.focus();
+  thumb?.(hero, 'worn');
 
   // Esc goes back, as in Settings.
   onKey = (e) => {

@@ -68,10 +68,14 @@ export function mount(root, { settings, onChange, onBack }) {
   const back = button('ag-btn', 'Back', onBack);
   buttons.append(back);
 
-  const options = make('div', 'ag-options');
-  options.append(...toggleRows);
+  const sound = make('div', 'ag-panel ag-options');
+  sound.append(make('h2', 'ag-tagline', 'Sound'), ...sliderRows);
+  const screen = make('div', 'ag-panel ag-options');
+  screen.append(make('h2', 'ag-tagline', 'Screen'), ...toggleRows);
+  const columns = make('div', 'ag-settings-columns');
+  columns.append(sound, screen);
   const panel = make('div', 'ag-settings');
-  panel.append(...sliderRows, options, buttons);
+  panel.append(columns, buttons);
 
   layer = make('div', 'ag-layer');
   layer.append(make('h1', 'ag-h2', 'Settings'), panel);

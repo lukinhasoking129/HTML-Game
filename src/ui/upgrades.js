@@ -4,6 +4,9 @@ import { make, button } from './dom.js';
 import { SHOP, SHOP_ORDER } from '../data/shop.js';
 import { costOf } from '../game/shop.js';
 
+// The picture of each upgrade, borrowed from the run's icons.
+const ICONS = { vitality: 'thickHide', swiftness: 'quickTendrils', power: 'sharpBone', magnetism: 'abyssalPull', recovery: 'hunger', secondChance: 'ossuaryWard' };
+
 let layer = null;
 let onKey = null;
 
@@ -39,7 +42,10 @@ export function mount(root, { save, onBuy, onRefund, onBack, focusId, notice }) 
     buys[id] = buy;
 
     const rowEl = make('div', 'ag-shop-row');
-    rowEl.append(info, buy);
+    const icon = make('img', 'ag-shop-icon');
+    icon.src = `assets/icons/${ICONS[id]}.svg`;
+    icon.alt = '';
+    rowEl.append(info, buy, icon);
     list.append(rowEl);
   }
 
@@ -63,7 +69,7 @@ export function mount(root, { save, onBuy, onRefund, onBack, focusId, notice }) 
     stack.append(line);
   }
   stack.append(refund, back);
-  layer = make('div', 'ag-layer');
+  layer = make('div', 'ag-layer ag-upgrades');
   layer.append(make('h1', 'ag-h2', 'Upgrades'), make('p', 'ag-tagline', `Ichor: ${save.ichor}`), list, stack);
   root.append(layer);
 

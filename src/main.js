@@ -201,6 +201,31 @@ let padPrev = { a: false, b: false, start: false }; // last frame's buttons, so 
 function swapOf(colorId) {
   return colorId ? COLORS[colorId].swap : null;
 }
+// The still pictures of the hero on the menu cards: kind is 'color', 'accessory' or 'effect' (shown on the plain hero),
+// or 'worn' for everything he has on. Each colour's pieces load once.
+const thumbRigs = new Map();
+let thumbCache = null; // a puppet cache at thumbDpr
+let thumbDpr = 0;
+async function paintThumb(canvas, kind, id = null) {
+  const save = readSave();
+  const worn = kind === 'worn';
+  const color = worn ? equippedColor(save) : kind === 'color' ? id : null;
+  const accessory = worn ? equippedAccessory(save) : kind === 'accessory' ? id : null;
+  const effect = worn ? equippedEffect(save) : kind === 'effect' ? id : null;
+  try {
+    if (!thumbRigs.has(color)) thumbRigs.set(color, loadRig('hero', swapOf(color)));
+    const hero = await thumbRigs.get(color);
+    if (!canvas.isConnected) return; // the screen was left while the pieces loaded
+    if (thumbDpr !== dpr) {
+      thumbCache = createPuppetCache(new Map(), dpr);
+      thumbDpr = dpr;
+    }
+    drawHeroPreview(canvas, { cache: thumbCache, hero, accessory }, cache, 0.1, true, dpr, effect);
+  } catch (err) {
+    thumbRigs.delete(color);
+    console.error('A hero picture did not load.', err);
+  }
+}
 const startSwap = swapOf(equippedColor(readSave()));
 let wornEffect = equippedEffect(readSave()); // the effect drawn with the hero: an EFFECTS id, or null
 try {
@@ -352,10 +377,11 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   }
   if (next === 'start') startScreen.mount(ui, { onStart: startFromStart, coarse: coarsePointer });
   if (next === 'cutscene') cutsceneScreen.mount(ui, { onDone: finishCutscene });
-  if (next === 'achievements') achievements.mount(ui, { save: readSave(), onBack: () => show('title') });
+  if (next === 'achievements') achievements.mount(ui, { save: readSave(), thumb: paintThumb, onBack: () => show('title') });
   if (next === 'wardrobe') {
     wardrobe.mount(ui, {
       save: readSave(),
+      thumb: paintThumb,
       onBack: () => show('title'),
       onPick: (id) => {
         const save = readSave();
@@ -377,7 +403,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
       },
     });
   }
-  if (next === 'credits') credits.mount(ui, { onBack: () => show('title') });
+  if (next === 'credits') credits.mount(ui, { thumb: paintThumb, onBack: () => show('title') });
   if (next === 'howto') {
     howto.mount(ui, {
       device: lastDevice,

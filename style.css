@@ -62,13 +62,6 @@ body {
   justify-content: safe center;
 }
 
-/* The worn Wardrobe colour shows its state by a lit border (aria-pressed), not by the label alone. */
-.ag-wardrobe-row .ag-btn[aria-pressed="true"] {
-  border-color: var(--ag-glow);
-  background: var(--ag-trim);
-  box-shadow: inset 0 0 0 1px var(--ag-bone), 0 0 12px rgba(63, 196, 192, 0.45);
-}
-
 .ag-h1 {
   margin: 0;
   font-family: var(--ag-title);
@@ -1047,182 +1040,6 @@ body {
   }
 }
 
-/* Wardrobe: the hero preview on top, one centred row each for colour, accessory and effect, Back under them. */
-.ag-layer.ag-wardrobe {
-  gap: 10px;
-  padding-top: max(12px, var(--ag-safe-top));
-  padding-bottom: max(12px, var(--ag-safe-bottom));
-}
-
-.ag-wardrobe .ag-h2 {
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1;
-}
-
-.ag-wardrobe .ag-tagline {
-  font-size: 16px;
-}
-
-.ag-wardrobe-preview {
-  height: clamp(96px, 24vh, 200px);
-  aspect-ratio: 7 / 5;
-  max-width: 100%;
-}
-
-.ag-wardrobe-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-
-.ag-wardrobe-row .ag-btn-small {
-  min-width: 110px; /* beats .ag-btn-small's min-width: 0 */
-}
-
-/* Short screens: each row's name sits beside its buttons. */
-@media (max-height: 480px) {
-  .ag-layer.ag-wardrobe {
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 6px 14px;
-    justify-content: center;
-    justify-items: start;
-    align-content: safe center;
-    align-items: center;
-  }
-
-  .ag-wardrobe > * {
-    grid-column: 1 / -1;
-    justify-self: center;
-  }
-
-  .ag-wardrobe > .ag-tagline {
-    grid-column: 1;
-    justify-self: end;
-  }
-
-  .ag-wardrobe > .ag-wardrobe-row {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .ag-wardrobe-preview {
-    height: 88px;
-  }
-}
-
-/* Phones held upright: with everything earned the buttons wrap, so they are narrower and the preview shorter. */
-@media (orientation: portrait) and (max-width: 480px) {
-  .ag-layer.ag-wardrobe {
-    padding-left: 12px;
-    padding-right: 12px;
-  }
-
-  .ag-wardrobe-preview {
-    height: 160px;
-  }
-
-  .ag-wardrobe-row .ag-btn-small {
-    min-width: 96px;
-  }
-}
-
-/* Game over: the new-record badge, the first-victory line and the damage table. */
-.ag-record {
-  margin-left: 12px;
-  color: var(--ag-boss);
-  font-size: 14px;
-  letter-spacing: 0.08em;
-  text-shadow: 0 0 8px var(--ag-boss);
-}
-
-.ag-first-win {
-  margin: 0;
-  color: var(--ag-boss);
-  font-family: var(--ag-title);
-  font-size: 20px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  text-shadow: 0 0 12px var(--ag-boss);
-}
-
-.ag-damage {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 300px;
-  padding: 16px 24px;
-  background: var(--ag-panel);
-  border: 3px solid var(--ag-ink);
-  box-shadow: inset 0 0 0 1px var(--ag-trim);
-}
-
-.ag-dmg-title {
-  font-family: var(--ag-title);
-  font-size: 18px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.ag-dmg-row {
-  display: grid;
-  grid-template-columns: 28px 1fr auto 52px;
-  align-items: center;
-  gap: 12px;
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ag-dmg-icon {
-  width: 28px;
-  height: 28px;
-}
-
-.ag-dmg-num,
-.ag-dmg-pct {
-  text-align: right;
-}
-
-.ag-dmg-pct {
-  color: var(--ag-glow);
-}
-
-/* Achievements unlocked at game over: the damage box's style, placed right above the buttons. */
-.ag-achieved {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 300px;
-  padding: 12px 24px;
-  background: var(--ag-panel);
-  border: 3px solid var(--ag-ink);
-  box-shadow: inset 0 0 0 1px var(--ag-trim);
-}
-
-.ag-achieved-title {
-  font-family: var(--ag-title);
-  font-size: 18px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.ag-achieved-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  font-size: 16px;
-}
-
-.ag-achieved-unlocks {
-  color: var(--ag-glow);
-}
-
-/* How to play and Credits: short lines in the same panel style. */
-.ag-howto-line,
 .ag-credit {
   margin: 0;
   font-size: 18px;
@@ -2262,5 +2079,405 @@ body {
 @media (min-aspect-ratio: 47 / 100) and (max-aspect-ratio: 11 / 10) {
   :is(.ag-title, .ag-start) .ag-logo {
     height: clamp(74px, 13.2vh, 190px);
+  }
+}
+
+/* ---------- Menu screens: Upgrades, Achievements, Wardrobe, Settings, Credits ---------- */
+.ag-layer.ag-upgrades,
+.ag-layer.ag-achievements,
+.ag-layer.ag-wardrobe {
+  gap: 14px;
+  padding-top: max(16px, var(--ag-safe-top));
+  padding-bottom: max(16px, var(--ag-safe-bottom));
+}
+
+.ag-upgrades .ag-h2,
+.ag-achievements .ag-h2,
+.ag-wardrobe .ag-h2 {
+  font-size: clamp(28px, 4vw, 46px);
+  line-height: 1;
+}
+
+/* Wardrobe: the hero in his mirror, the colours on one side, accessories and effects on the other. */
+.ag-wardrobe-body {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 540px) 236px;
+  justify-content: center;
+  align-items: start;
+  gap: 24px;
+  width: 100%;
+}
+
+.ag-wardrobe-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ag-wardrobe .ag-tagline {
+  margin-bottom: 6px;
+  font-family: var(--ag-title);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.ag-wardrobe-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.ag-mirror {
+  border: 3px solid var(--ag-ink);
+  box-shadow: inset 0 0 0 1px var(--ag-trim), 0 0 40px rgba(1, 1, 1, 0.4);
+  background: radial-gradient(ellipse at 50% 85%, #1b5a70, var(--ag-deep) 65%);
+}
+
+.ag-wardrobe-preview {
+  display: block;
+  width: 100%;
+  height: clamp(260px, 62vh, 620px);
+}
+
+.ag-wardrobe-middle .ag-unlock {
+  text-align: center;
+}
+
+.ag-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  background: var(--ag-panel);
+  color: var(--ag-bone);
+  border: 3px solid var(--ag-ink);
+  box-shadow: inset 0 0 0 1px var(--ag-trim);
+  font-family: var(--ag-title);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+button.ag-item {
+  cursor: pointer;
+}
+
+button.ag-item:hover {
+  border-color: var(--ag-glow);
+}
+
+button.ag-item:focus-visible {
+  outline: 3px solid var(--ag-bone);
+  outline-offset: 3px;
+}
+
+.ag-item[aria-pressed="true"] {
+  border-color: var(--ag-glow);
+  background: var(--ag-trim);
+  box-shadow: inset 0 0 0 2px var(--ag-bone), 0 0 14px rgba(63, 196, 192, 0.6);
+}
+
+.ag-item-art {
+  order: -1; /* the picture above the name */
+  width: 100%;
+  height: clamp(56px, 11.5vh, 96px);
+}
+
+.ag-locked {
+  justify-content: flex-start;
+  background: var(--ag-deep);
+}
+
+.ag-locked .ag-item-art {
+  filter: brightness(0) opacity(0.6);
+}
+
+.ag-item-goal {
+  color: var(--ag-glow);
+  font-family: var(--ag-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.15;
+  text-transform: none;
+}
+
+/* Upgrades: six cards. */
+.ag-upgrades .ag-shop-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(820px, 100%);
+}
+
+.ag-upgrades .ag-shop-row {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 14px;
+  text-align: center;
+}
+
+.ag-upgrades .ag-shop-info {
+  flex: 1;
+  align-items: center;
+}
+
+.ag-shop-icon {
+  order: -1;
+  width: 64px;
+  height: 64px;
+}
+
+.ag-upgrades .ag-stack {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Achievements: a wall of medals, each with the prize it opens. */
+.ag-achievements .ag-ach-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  width: min(1000px, 100%);
+  max-height: 68vh;
+}
+
+.ag-achievements .ag-ach-row {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  text-align: center;
+}
+
+.ag-achievements .ag-ach-info,
+.ag-achievements .ag-ach-side {
+  align-items: center;
+}
+
+.ag-achievements .ag-ach-state {
+  white-space: normal;
+}
+
+.ag-ach-locked {
+  opacity: 0.7;
+}
+
+.ag-medal {
+  order: -1;
+  width: 110px;
+  height: 78px;
+}
+
+.ag-ach-locked canvas.ag-medal {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.ag-medal-plain {
+  box-sizing: border-box;
+  width: 58px;
+  height: 58px;
+  margin: 10px 0;
+  transform: rotate(45deg);
+  background: radial-gradient(circle, var(--ag-bone) 18%, var(--ag-wine) 22% 38%, var(--ag-trim) 42%);
+  border: 4px solid var(--ag-ink);
+}
+
+.ag-ach-locked .ag-medal-plain {
+  filter: grayscale(1) brightness(0.5);
+}
+
+.ag-ach-bar {
+  width: 80%;
+  height: 8px;
+  accent-color: var(--ag-glow);
+}
+
+/* Settings: sound and screen side by side. */
+.ag-settings {
+  width: min(720px, 100%);
+  align-items: center;
+}
+
+.ag-settings-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+
+.ag-settings-columns .ag-panel {
+  min-width: 0;
+  gap: 16px;
+}
+
+.ag-settings-columns h2 {
+  font-family: var(--ag-title);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* Credits: the hero, as dressed, beside the text. */
+.ag-credit-stage {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+}
+
+.ag-credit-hero {
+  width: min(320px, 80vw);
+  height: clamp(130px, 40vh, 300px);
+}
+
+/* Narrow or upright screens: one column, the screen scrolls. */
+@media (max-width: 860px) {
+  .ag-wardrobe-body {
+    grid-template-columns: minmax(0, 420px);
+    gap: 12px;
+  }
+
+  .ag-wardrobe-middle {
+    order: -1;
+  }
+
+  .ag-wardrobe-preview {
+    height: 240px;
+  }
+
+  .ag-upgrades .ag-shop-list,
+  .ag-achievements .ag-ach-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .ag-settings-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 480px) {
+  .ag-upgrades .ag-shop-list {
+    max-height: 58vh;
+    overflow-y: auto;
+  }
+
+  .ag-shop-icon {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Short screens and phones held sideways. */
+@media (max-height: 480px) {
+  .ag-layer.ag-upgrades,
+  .ag-layer.ag-achievements,
+  .ag-layer.ag-wardrobe {
+    gap: 6px;
+  }
+
+  .ag-wardrobe-body {
+    grid-template-columns: 228px minmax(0, 1fr) 228px;
+    gap: 12px;
+  }
+
+  .ag-wardrobe-middle {
+    order: 0;
+    position: sticky;
+    top: 0;
+  }
+
+  .ag-wardrobe-preview {
+    height: 58vh;
+  }
+
+  .ag-wardrobe-side {
+    gap: 4px;
+  }
+
+  .ag-wardrobe .ag-tagline {
+    margin-bottom: 2px;
+    font-size: 11px;
+  }
+
+  .ag-wardrobe-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ag-item {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+
+  .ag-item-goal {
+    font-size: 8px;
+  }
+
+  .ag-item-art {
+    height: 32px;
+  }
+
+  .ag-wardrobe .ag-h2 {
+    font-size: 24px;
+  }
+
+  /* Back sits in the corner, so the three columns get the whole height. */
+  .ag-wardrobe > .ag-btn {
+    position: absolute;
+    top: max(6px, var(--ag-safe-top));
+    left: max(16px, var(--ag-safe-left));
+    min-width: 0;
+    padding: 4px 16px;
+    font-size: 13px;
+  }
+
+  .ag-upgrades .ag-shop-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 58vh;
+    overflow-y: auto;
+  }
+
+  .ag-upgrades .ag-shop-row {
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .ag-shop-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ag-achievements .ag-ach-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: none;
+  }
+
+  .ag-medal {
+    height: 56px;
+  }
+
+  .ag-medal-plain {
+    width: 40px;
+    height: 40px;
+    margin: 8px 0;
+  }
+
+  .ag-settings-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ag-settings-columns .ag-panel {
+    gap: 6px;
+    padding: 10px 14px;
   }
 }

@@ -7,6 +7,7 @@ class FakeEl {
     this.tagName = tag;
     this.children = [];
     this.className = '';
+    this.style = {};
     this.parent = null;
     this.focused = false;
     this.listeners = {};
@@ -31,8 +32,9 @@ class FakeEl {
     if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
     this.parent = null;
   }
-  focus() {
+  focus(options) {
     this.focused = true;
+    this.focusOptions = options;
   }
   addEventListener(type, fn) {
     (this.listeners[type] ??= []).push(fn);
@@ -44,7 +46,7 @@ class FakeEl {
 
 globalThis.document = { createElement: (tag) => new FakeEl(tag) };
 
-const { mount, unmount } = await import('../src/ui/gameover.js');
+const { eye, mount, unmount } = await import('../src/ui/gameover.js');
 
 const STATS = { time: 83.4, level: 7, kills: 412 };
 
@@ -91,6 +93,17 @@ test('victory: title "The Abyss Blinks" with ag-h1 ag-win, and no ag-lose', () =
   assert.ok(classes(h1).includes('ag-h1'));
   assert.ok(classes(h1).includes('ag-win'));
   assert.ok(!classes(h1).includes('ag-lose'));
+});
+
+test('cause: one line under the title on a defeat, never on a victory', () => {
+  const causeOf = (root) => find(root, (el) => classes(el).includes('ag-cause'));
+  const cause = 'The Matriarch rose beneath you';
+  const defeat = new FakeEl('div');
+  mount(defeat, { stats: STATS, onRetry() {}, onTitle() {}, cause });
+  assert.equal(causeOf(defeat).textContent, cause);
+  const win = new FakeEl('div');
+  mount(win, { stats: STATS, onRetry() {}, onTitle() {}, cause, victory: true });
+  assert.equal(causeOf(win), null);
 });
 
 test('Time, Level and Kills show the same in both screens', () => {
@@ -189,4 +202,40 @@ test('endless: Mode and Matriarchs rows, and New record! only on the Matriarchs 
   const panel = find(root, (el) => classes(el).includes('ag-panel'));
   const flagged = panel.children.filter((r) => r.children[0].children.length > 0).map((r) => r.children[0].textContent);
   assert.deepEqual(flagged, ['Matriarchs']);
+});
+
+test('the eye and how far the run got are on a defeat only', () => {
+  const progress = { kind: 'time', time: 402, goal: 480, best: 455 };
+  const lost = new FakeEl('div');
+  mount(lost, { stats: STATS, onRetry() {}, onTitle() {}, progress });
+  assert.ok(eye());
+  assert.ok(find(lost, (el) => el.textContent === '1:18 from the Matriarch'));
+  assert.ok(find(lost, (el) => el.textContent === 'Best 7:35'));
+  assert.equal(find(lost, (el) => classes(el).includes('ag-progress-fill')).style.width, '83.75%');
+  unmount();
+  assert.equal(eye(), null);
+  const won = new FakeEl('div');
+  mount(won, { stats: STATS, onRetry() {}, onTitle() {}, progress, victory: true });
+  assert.equal(eye(), null);
+  assert.ok(!find(won, (el) => classes(el).includes('ag-progress')));
+});
+
+test('killed with the Matriarch up: the life she had left, never 0%', () => {
+  const said = (left) => {
+    const root = new FakeEl('div');
+    mount(root, { stats: STATS, onRetry() {}, onTitle() {}, progress: { kind: 'boss', left } });
+    return find(root, (el) => classes(el).includes('ag-progress-text')).textContent;
+  };
+  assert.equal(said(0.23), 'The Matriarch had 23% life left');
+  assert.equal(said(0.001), 'The Matriarch had 1% life left');
+  assert.equal(said(1), 'The Matriarch was unhurt');
+});
+
+test('both endings open on the title: focusing Retry does not scroll to it', () => {
+  for (const victory of [true, false]) {
+    const root = new FakeEl('div');
+    mount(root, { stats: STATS, onRetry() {}, onTitle() {}, victory });
+    assert.equal(find(root, (el) => el.focused).focusOptions.preventScroll, true);
+    unmount();
+  }
 });

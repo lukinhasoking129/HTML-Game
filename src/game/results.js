@@ -33,6 +33,14 @@ export function bankRun(save, world, { quit = false } = {}) {
   return { ichorGained, newRecords, newAchievements };
 }
 
+// How close a lost run came to the Matriarch, for the game over. With her on the field, or in Boss Rush: the share of her
+// life that was left. Before that: the time, when she was due, and the best time before this run (null: none to show).
+export function runProgress(world, best = 0) {
+  if (world.boss || world.mode === 'bossrush') return { kind: 'boss', left: world.boss ? world.boss.hp / world.boss.maxHp : 1 };
+  const goal = world.mode === 'endless' ? world.nextBossAt : BOSS.at;
+  return { kind: 'time', time: Math.min(world.time, goal), goal, best: best > 0 && best < goal ? best : null };
+}
+
 // Endless: the Ichor from after 8:00 counts half. Never reached 8:00: all of it.
 function bankedIchor(world) {
   if (world.mode !== 'endless' || world.ichorAt8 === null) return world.ichor;

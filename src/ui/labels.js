@@ -21,6 +21,24 @@ export function chestToastText(card) {
   return [`CHEST · ${head}`, `+${ITEMS.chest.ichor} ICHOR`];
 }
 
+const BOSS_BLOWS = {
+  burrow: 'The Matriarch rose beneath you',
+  slam: 'Crushed by the Matriarch\'s sickle',
+  sweep: 'Burned by the Matriarch\'s gaze',
+  contact: 'Crushed by the Matriarch\'s body',
+};
+const FOE_BLOWS = { crawler: 'Torn apart by', flyer: 'Slashed by', brute: 'Crushed by', spitter: 'Bitten by' };
+
+// One line that says what killed the hero (world.death, set by damagePlayer).
+export function deathCause(death) {
+  if (death?.by === 'shot') return 'Melted by a Spitter\'s acid';
+  const foe = death?.foe;
+  if (!foe) return 'The abyss took you';
+  if (foe.boss) return BOSS_BLOWS[death.by];
+  const name = foe.type[0].toUpperCase() + foe.type.slice(1);
+  return `${FOE_BLOWS[foe.type]} ${foe.elite ? 'an elite' : 'a'} ${name}`;
+}
+
 // 4 weapon slots, then 4 passive slots. Owned items in insertion order; empty slots are null.
 export function hudSlots(inventory) {
   const owned = (table, kind) => Object.entries(table)

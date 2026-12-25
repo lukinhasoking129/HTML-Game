@@ -29,7 +29,8 @@ const lids = (x, o) => {
   const k = Math.max(0, 1 - Math.abs(x / EYE_W) ** 1.8);
   return [-(36 * o * k ** 0.8 * (1 + 0.1 * Math.sin(x / 26)) + 0.8 * k), 27 * o * k ** 0.95 * (1 - 0.1 * Math.sin(x / 21)) + 0.8 * k];
 };
-function paintEye(g, o) {
+// look: tones takes the place of TEAL; iris and pupil make those parts bigger. pupil(points): paints inside the pupil.
+function paintEye(g, o, { tones = TEAL, iris = 1, pupil = 1, inPupil = null } = {}) {
   const N = 18;
   const xs = steps(N + 1, (i) => (i / N * 2 - 1) * EYE_W);
   const shape = (up, down, wide) => poly(g, [
@@ -37,7 +38,7 @@ function paintEye(g, o) {
     ...xs.slice(1, -1).reverse().map((x) => [x * wide, lids(x, o)[1] + down * (0.35 + 0.65 * (1 - (x / EYE_W) ** 2))]),
   ]);
   fill(g, INK, () => shape(8.5 * o + 2, 5 * o + 1.8, 1.07));
-  fill(g, TEAL[2], () => shape(6 * o + 0.7, 3 * o + 0.6, 1.035));
+  fill(g, tones[2], () => shape(6 * o + 0.7, 3 * o + 0.6, 1.035));
   fill(g, INK, () => shape(2.4 * o, 1.4 * o, 1));
   fill(g, BONE_SHADE, () => shape(0, 0, 0.965));
   if (o < 0.2) return;
@@ -53,24 +54,40 @@ function paintEye(g, o) {
       ribbon(g, inside(steps(5, (j) => [side * (from - (len * j) / 4), y * (1 - 0.1 * j) + (j % 2 ? 2.4 : -1.2) * (hash(i, 7) + 0.4)])), (u) => 0.95 * (1 - u) + 0.1);
     }
   });
-  const disc = (rx, ry, seed, rag) => poly(g, inside(steps(24, (j) => {
+  const round = (rx, ry, seed, rag) => inside(steps(24, (j) => {
     const a = (j / 24) * TAU;
     const k = 1 + rag * Math.sin(5 * a + seed) + rag * 0.7 * Math.sin(8 * a + seed * 2);
     return [Math.cos(a) * rx * k, 1 + Math.sin(a) * ry * k];
-  })));
+  }));
+  const disc = (rx, ry, seed, rag, k = iris) => poly(g, round(rx * k, ry * k, seed, rag));
   fill(g, INK, () => disc(41, 31, 1, 0.012));
-  fill(g, TEAL[1], () => disc(38, 28.5, 1, 0.015));
-  fill(g, TEAL[2], () => disc(33, 24.5, 2, 0.05));
-  fill(g, TEAL[3], () => { // fibres of the iris, long and short
+  fill(g, tones[1], () => disc(38, 28.5, 1, 0.015));
+  fill(g, tones[2], () => disc(33, 24.5, 2, 0.05));
+  fill(g, tones[3], () => { // fibres of the iris, long and short
     for (let i = 0; i < 17; i++) {
       const a = ((i + 0.5 * hash(i, 11)) / 17) * TAU;
-      const r0 = 21;
-      const r1 = 27 + 8 * hash(i, 12);
+      const r0 = 21 * pupil;
+      const r1 = r0 + 6 + 8 * hash(i, 12);
       ribbon(g, inside(steps(4, (j) => { const r = mix(r0, r1, j / 3); const b = a + 0.05 * j; return [Math.cos(b) * r, 1 + Math.sin(b) * r * 0.74]; })), (u) => 1.5 * (1 - u) ** 0.8 + 0.1);
     }
   });
-  fill(g, INK, () => disc(22.5, 16.6, 4, 0.02));
-  fill(g, VOID, () => disc(20.5, 14.8, 4, 0.02));
+  fill(g, INK, () => disc(22.5, 16.6, 4, 0.02, pupil));
+  fill(g, VOID, () => disc(20.5, 14.8, 4, 0.02, pupil));
+  inPupil?.(round(20.5 * pupil, 14.8 * pupil, 4, 0.02));
+}
+
+// How open and how wide the eye is, t seconds into the clock of LEVEL.
+export function eyeAt(t) {
+  const open = t < LEVEL.open ? ease((t - LEVEL.slit * 0.6) / (LEVEL.open - LEVEL.slit * 0.6)) : 1 - ease((t - LEVEL.hold) / (LEVEL.shut - LEVEL.hold));
+  return { open, wide: Math.min(0.15 + 0.85 * out(t / LEVEL.slit), 1 - clamp((t - LEVEL.shut) / (LEVEL.life - LEVEL.shut)) ** 1.6) };
+}
+// The abyss's own eye, painted live at any size (k: px per unit), its middle at x, y; red on Hard.
+const RED = ['#2a0716', '#5c1036', '#85132a', '#d9617c'];
+export function drawAbyssEye(ctx, { open, wide = 1 }, x, y, k, { red = false, ...look } = {}) {
+  if (wide <= 0.02) return;
+  ctx.setTransform(k * wide, 0, 0, k * Math.min(1, 0.4 + wide), x, y);
+  paintEye(ctx, open, { ...look, tones: red ? RED : TEAL });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 const eyeOpen = (f) => ((f + 0.35) / (EYE_FRAMES - 0.65)) ** 1.15;
 const eyes = makeSheet('levelEye', steps(EYE_FRAMES, (f) => (g) => paintEye(g, eyeOpen(f))), 380);
@@ -253,8 +270,7 @@ const FEET = 27; // units from the hero's middle down to the ground he stands on
 export function drawRewardFloor(ctx, b, x, y, zd) {
   if (b.kind === 'level') {
     const t = b.still ? LEVEL.open : b.t;
-    const o = t < LEVEL.open ? ease((t - LEVEL.slit * 0.6) / (LEVEL.open - LEVEL.slit * 0.6)) : 1 - ease((t - LEVEL.hold) / (LEVEL.shut - LEVEL.hold));
-    const wide = Math.min(0.15 + 0.85 * out(t / LEVEL.slit), 1 - clamp((t - LEVEL.shut) / (LEVEL.life - LEVEL.shut)) ** 1.6);
+    const { open: o, wide } = eyeAt(t);
     if (wide <= 0.02) return;
     put(ctx, eyes, Math.min(EYE_FRAMES - 1, Math.floor(o * EYE_FRAMES)), zd, x, y + FEET * zd, 0, wide, Math.min(1, 0.4 + wide));
   } else if (b.kind === 'revive' && !b.still) {
@@ -263,7 +279,8 @@ export function drawRewardFloor(ctx, b, x, y, zd) {
   }
 }
 
-function drawArms(ctx, b, x, y, zd, front) {
+// The arms of his mantle at time b.t of REVIVE: the ones behind him, or the ones in front.
+export function drawArms(ctx, b, x, y, zd, front) {
   const t = b.still ? REVIVE.open + 0.01 : b.t;
   const f = armFrame(t);
   const beat = t > REVIVE.shut && t < REVIVE.beat ? 0.07 * Math.sin(((t - REVIVE.shut) / (REVIVE.beat - REVIVE.shut)) * Math.PI) : 0;

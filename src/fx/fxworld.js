@@ -1,8 +1,11 @@
 // Visual effects state: particles, ground decals, damage numbers, reward bursts and screen-shake trauma.
 // Pure logic, no DOM. Uses its own rng and never reads or writes the game world.
 import { createRng } from '../core/rng.js';
+import { noise1 } from '../core/noise.js';
+import { HERO } from '../data/balance.js';
 
 export const BONE = '#f1ffd4';
+const GEM_COLOR = '#3fc4c0';
 export const BOSS_COLORS = { hi: '#b83a9e', base: '#872a74' }; // the Matriarch's magenta
 export const NUMBER_LIFE = 0.6;
 export const DECAL_LIFE = 4;
@@ -37,6 +40,14 @@ const CROWD_LIFE = 2.2; // seconds its stain stays then
 const NUMBER_CAP = 60;
 const EXPLOSION_CAP = 4;
 const TRAUMA_ADD = 0.3;
+const BRUTE_TRAUMA_CAP = 0.45; // brutes die in groups late in a run: alone they never shake the screen harder than this
+const ELITE_TRAUMA = 0.5;
+const SHAKE_HZ = 14; // how many times a second the shake changes its mind: slow enough to read as a blow, not as a buzz
+const SHAKE_MAX = 14; // units the screen moves at full trauma
+export const HURT_LIFE = 0.45; // seconds the red edge stays on the side a blow came from
+const HURT_CAP = 4;
+const HURT_JOIN = 0.6; // radians: a blow from about the same side feeds the edge that is already lit
+const GEM_SPARKS = 2; // sparks per crystal that reaches the hero
 const TRAUMA_DECAY = 1.5; // per real second
 const BIG_NUMBER = 50;
 const PHASE_BURST = 16; // particles when she changes phase
@@ -63,7 +74,7 @@ const BROOD_EARTH = 5; // clods per brood birth, at each point
 const BROOD_TRAUMA = 0.15; // once per birth, not per point
 
 export function createFx(seed = 7) {
-  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], blasts: [], explosions: [], gazes: [], debris: [], shards: [], ink: [], impacts: [], spits: [], trauma: 0 };
+  return { rng: createRng(seed), particles: [], decals: [], numbers: [], bursts: [], blasts: [], explosions: [], gazes: [], debris: [], shards: [], ink: [], impacts: [], spits: [], hurts: [], trauma: 0, shakeT: 0 };
 }
 
 // Pushes onto a capped list; when full, the oldest item is dropped to make room.
@@ -72,8 +83,41 @@ function pushCapped(list, cap, item) {
   list.push(item);
 }
 
-function addTrauma(fx, amount) {
-  fx.trauma = Math.min(1, fx.trauma + amount);
+// cap: how far this kind of event may push the trauma; one already above it is left alone.
+function addTrauma(fx, amount, cap = 1) {
+  fx.trauma = Math.max(fx.trauma, Math.min(cap, fx.trauma + amount));
+}
+
+// The hero is hurt: the shake grows with the share of his life the blow took. It does not add up, so a crowd of Crawlers
+// nibbling at him does not shake the screen all the time. The edge of the screen lights on the side the blow came from.
+function onHurt(fx, e, world) {
+  const share = (e.amount ?? 0) / (world.heroStats?.maxHp ?? HERO.maxHp);
+  const shake = Math.min(0.6, 0.15 + 2.2 * share);
+  addTrauma(fx, shake, shake);
+  const ang = Number.isFinite(e.x) ? Math.atan2(e.y - world.player.y, e.x - world.player.x) : null;
+  const k = Math.min(1, 0.12 + 5 * share);
+  const lit = fx.hurts.find((h) => (h.ang === null || ang === null ? h.ang === ang : Math.abs(Math.atan2(Math.sin(h.ang - ang), Math.cos(h.ang - ang))) < HURT_JOIN));
+  if (!lit) pushCapped(fx.hurts, HURT_CAP, { ang, k, t: 0 });
+  else Object.assign(lit, { k: Math.max(k, lit.k * (1 - lit.t / HURT_LIFE)), t: 0 });
+}
+
+// A crystal reaches the hero: a couple of sparks in its colour.
+function spawnGemSparks(fx, e, p) {
+  const rng = fx.rng;
+  for (let i = 0; i < GEM_SPARKS && fx.particles.length < PARTICLE_CAP; i++) {
+    const angle = rng.range(-Math.PI, 0); // upward
+    const speed = rng.range(70, 130);
+    fx.particles.push({
+      x: p.x + rng.range(-10, 10),
+      y: p.y + rng.range(-6, 14),
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      t: 0,
+      life: rng.range(0.22, 0.36),
+      color: e.value >= 5 && e.value < 20 ? BONE : GEM_COLOR,
+      size: rng.range(2.5, 4),
+    });
+  }
 }
 
 function spawnParticle(fx, x, y, color) {
@@ -283,10 +327,11 @@ function onKill(fx, e, player, pieces, debris, effect, still) {
     still,
     t: 0,
   });
-  if (e.enemyType === 'brute' || e.elite) addTrauma(fx, TRAUMA_ADD);
+  if (e.elite) addTrauma(fx, ELITE_TRAUMA);
+  else if (e.enemyType === 'brute') addTrauma(fx, TRAUMA_ADD, BRUTE_TRAUMA_CAP);
 }
 
-// Turns this frame's world events into effects. Ignores events it does not draw (gem, chest, ...).
+// Turns this frame's world events into effects. Ignores events it does not draw (chest, claw, ...).
 // pieces: piece ids per enemy type that is drawn as a puppet; a kill of those types leaves them behind as loose pieces.
 export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effect = null, reducedMotion = false } = {}) {
   // The pieces this batch makes: the newest DEBRIS_CAP survive, so the first ones are not made, and the oldest pieces
@@ -322,7 +367,10 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
         pushSpit(fx, e.hit ? 'hit' : 'miss', e.hit ? { ...e, x: e.x - world.player.x, y: e.y - world.player.y } : e, reducedMotion);
         break;
       case 'playerHurt':
-        addTrauma(fx, TRAUMA_ADD);
+        onHurt(fx, e, world);
+        break;
+      case 'gem':
+        if (!reducedMotion) spawnGemSparks(fx, e, world.player);
         break;
       case 'revive':
         pushBurst(fx, 'revive', world.player, reducedMotion);
@@ -434,6 +482,7 @@ export function updateFx(fx, gameDt, realDt) {
   age(fx.impacts, gameDt, IMPACT_LIFE);
   age(fx.spits, gameDt, 0);
   age(fx.gazes, gameDt, SHUT_LIFE);
+  age(fx.hurts, realDt, HURT_LIFE);
   for (let i = fx.shards.length - 1; i >= 0; i--) {
     const s = fx.shards[i];
     s.t += gameDt;
@@ -448,12 +497,13 @@ export function updateFx(fx, gameDt, realDt) {
     s.y += s.vy * gameDt;
   }
   fx.trauma = Math.max(0, fx.trauma - TRAUMA_DECAY * realDt);
+  fx.shakeT += realDt;
 }
 
-// Screen offset for this frame: trauma squared times maxU, in a random direction from the fx rng.
-export function shakeOffset(fx, maxU = 6) {
+// Screen offset for this frame: up to trauma squared times maxU on each axis. It follows a smooth noise in time, so the
+// screen swings instead of jumping to a new place every frame.
+export function shakeOffset(fx, maxU = SHAKE_MAX) {
   if (fx.trauma <= 0) return { x: 0, y: 0 };
-  const angle = fx.rng.range(0, Math.PI * 2);
   const m = fx.trauma * fx.trauma * maxU;
-  return { x: Math.cos(angle) * m, y: Math.sin(angle) * m };
+  return { x: noise1(fx.shakeT * SHAKE_HZ, 1) * m, y: noise1(fx.shakeT * SHAKE_HZ, 2) * m };
 }

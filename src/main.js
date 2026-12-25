@@ -9,7 +9,7 @@ import { createFx, fxEvents, updateFx, stepTrail } from './fx/fxworld.js';
 import { loadSettings, saveSettings } from './core/settings.js';
 import { SAVE_KEY, defaultSave, loadSave, writeSave } from './core/save.js';
 import { spawnEnemy } from './game/enemies.js';
-import { bankRun } from './game/results.js';
+import { runProgress, bankRun } from './game/results.js';
 import { buyAndCheck, refundAll } from './game/shop.js';
 import { achievementNotice, liveDue, liveGrants } from './game/achievements.js';
 import { spawnTitleCrowd, updateTitleCrowd } from './game/titlecrowd.js';
@@ -39,11 +39,14 @@ import * as cutsceneScreen from './ui/cutscene.js';
 import * as hud from './ui/hud.js';
 import { joystick } from './ui/joystick.js';
 import { moveFocus, nudgeRange } from './ui/focusnav.js';
-import { chestToastText } from './ui/labels.js';
+import { chestToastText, deathCause } from './ui/labels.js';
 import * as cards from './ui/cards.js';
 import * as pause from './ui/pause.js';
 import * as settingsScreen from './ui/settings.js';
 import * as gameover from './ui/gameover.js';
+import * as deathScreen from './ui/death.js';
+import { drawKillerEye } from './render/herodeath.js';
+import { DEATH, DEATH_BEATS, RISE, RISE_SKIP_AFTER, RISE_ZOOM, deathScene, riseScene, riseTime, settleDeath, settleTime } from './game/herodeath.js';
 import * as upgrades from './ui/upgrades.js';
 import * as achievements from './ui/achievements.js';
 import * as toast from './ui/toast.js';
@@ -98,6 +101,11 @@ let slowStarted = false; // level-up slow motion already started for the current
 let victorySlow = false; // the Matriarch's slow motion already started for this run
 let mode = 'title'; // the screen on show; resize() below already reads it
 let cutId = 'intro', cutT = 0, cutThen = 'title'; // the cutscene on screen: its id, its time, and the screen after it ('title', 'gameover' or 'run')
+let deathT = 0; // seconds since the hero died: the frozen scene and his end play in the 'death' mode, before the game over
+let riseT = 0, riseRetry = false; // seconds since the run was started: he comes up out of the ink in the 'rise' mode, then the run begins; shorter on a Retry
+let eyeSince = 0; // performance.now() when the game over opened
+let leftInRise = false; // the window lost the focus during it: the run then opens paused
+let sceneEnded = false; // a scene has just given way to the run: the Escape that skipped it must not pause it
 let skipRoar = false; // the cutscene already played her roar: the event at the end stays silent
 let cutBirth = null; // while her birth plays: { spot (world), backdrop (the frozen picture), origin (cutsceneAt) }
 let runMode = 'normal'; // 'normal', 'bossrush' or 'endless'; Retry keeps the mode
@@ -297,10 +305,10 @@ async function applyHeroColor(colorId) {
   }
 }
 
-// Screens: start -> cutscene -> title -> run <-> paused / levelup -> cutscene (normal and Boss Rush wins; Boss Rush starts with one) -> gameover. The HUD is up in every mode except start, title and gameover.
+// Screens: start -> cutscene -> title -> run <-> paused / levelup -> cutscene (normal and Boss Rush wins; Boss Rush starts with one) -> gameover; a death goes run -> death -> gameover, and the other modes start with rise -> run. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
 let hudOn = false;
-const HUD_MODES = new Set(['run', 'paused', 'levelup']);
+const HUD_MODES = new Set(['run', 'paused', 'levelup', 'death', 'rise']); // hidden while the hero dies or comes in (CSS)
 
 // runAs is only read by the How to play screen; focusId and notice only by the Upgrades screen.
 function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
@@ -315,6 +323,9 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   cards.unmount();
   pause.unmount();
   gameover.unmount();
+  deathScreen.unmount();
+  canvas.style.transform = '';
+  ui.classList.toggle('ag-scene', next === 'death' || next === 'rise');
   settingsScreen.unmount();
   upgrades.unmount();
   achievements.unmount();
@@ -326,6 +337,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
   if (!wantHud && hudOn) hud.unmount();
   hudOn = wantHud;
   hud.setPauseEnabled(next === 'run');
+  sceneEnded = next === 'run' && (mode === 'cutscene' || mode === 'rise');
   mode = next;
   menuMood = null;
   if (next === 'gameover') music?.stop();
@@ -378,6 +390,16 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
     });
   }
   if (next === 'start') startScreen.mount(ui, { onStart: startFromStart, coarse: coarsePointer });
+  if (next === 'death') {
+    deathT = 0;
+    music?.stop(0.4); // the freeze is silent
+    deathScreen.mount(ui, { cause: deathCause(world.death), onDone: () => show('gameover') });
+  }
+  if (next === 'rise') {
+    riseT = 0;
+    leftInRise = false;
+    deathScreen.mount(ui, { skipAfter: RISE_SKIP_AFTER, onDone: endRise });
+  }
   if (next === 'cutscene') cutsceneScreen.mount(ui, { onDone: finishCutscene });
   if (next === 'achievements') achievements.mount(ui, { save: readSave(), thumb: paintThumb, onBack: () => show('title') });
   if (next === 'wardrobe') {
@@ -443,6 +465,9 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
           : [];
     // bankRun counts a run once, so a second visit to this screen adds nothing.
     const save = readSave();
+    const table = { bossrush: save.records.bossRush, endless: save.records.endless }[runMode] ?? (world.hard ? save.records.hard : save.records.normal);
+    const progress = runProgress(world, table.bestTime); // before bankRun raises the record
+    eyeSince = performance.now();
     const { ichorGained, newRecords, newAchievements } = bankRun(save, world);
     persist(save);
     toast.announce(newAchievements.filter((id) => !world.liveAchievements.includes(id))); // the ones paid during the run were announced then
@@ -461,6 +486,8 @@ function show(next, { focusId = null, runAs = 'normal', notice = null } = {}) {
       onRetry: () => startRun({ mode: runMode, retry: true }),
       onTitle: toTitle,
       victory: world.state === 'won',
+      cause: world.death && deathCause(world.death),
+      progress,
     });
   }
 }
@@ -493,7 +520,7 @@ function stress(w) {
 }
 
 // 'bossrush' starts the run at 7:30 with the seeded level-20 build (see src/game/bossrush.js); 'endless' repeats the Matriarch.
-// retry skips the Boss Rush opening scene: it was already seen this session.
+// retry skips the Boss Rush opening scene, already seen this session, and shortens the start of the other modes.
 function startRun({ mode = 'normal', retry = false } = {}) {
   runMode = mode;
   world = createWorld({
@@ -518,7 +545,15 @@ function startRun({ mode = 'normal', retry = false } = {}) {
   cam.y = world.player.y;
   window.__game = world;
   if (mode === 'bossrush' && !retry) playCutscene('rushIntro', 'run'); // the fight starts after the scene; the world stays frozen until then
-  else show('run');
+  else if (mode === 'bossrush' || stressOn) show('run');
+  else {
+    riseRetry = retry;
+    show('rise');
+  }
+}
+
+function endRise() {
+  show(leftInRise ? 'paused' : 'run');
 }
 
 function openSettings() {
@@ -646,8 +681,18 @@ function pick(card) {
   show(world.state === 'levelup' ? 'levelup' : 'run');
 }
 
+// The death's slow push in, and the way back out at the start: CSS scales the canvas round the hero, so no sprite is painted
+// again at every step of the zoom.
+const DEATH_PUSH = 0.22;
+function zoomCanvas(scale) {
+  const { zoom } = world.view;
+  canvas.style.transformOrigin = `${window.innerWidth / 2 + (world.player.x - cam.x) * zoom}px ${window.innerHeight / 2 + (world.player.y - cam.y) * zoom}px`;
+  canvas.style.transform = `scale(${scale})`;
+}
+
 function pauseIfRunning() {
   if (mode === 'run') show('paused');
+  if (mode === 'rise') leftInRise = true;
 }
 
 // A pad counts as in use when a button or a stick (past the dead zone) is active.
@@ -722,7 +767,8 @@ startLoop({
     // Drain both keys every step so a press made on another screen cannot pause the run later.
     const esc = keyboard.consume('Escape');
     const p = keyboard.consume('KeyP');
-    if ((esc || p || startPress) && (mode === 'run' || mode === 'paused')) show(mode === 'run' ? 'paused' : 'run');
+    if ((esc || p || startPress) && !sceneEnded && (mode === 'run' || mode === 'paused')) show(mode === 'run' ? 'paused' : 'run');
+    sceneEnded = false;
     if (mode !== 'run') {
       if (menuSteps.length > 0) { // one step per frame, so a diagonal moves once
         const [name, dir] = menuSteps[0];
@@ -771,7 +817,7 @@ startLoop({
       music?.setMinute(world.time / 60);
       music?.setBoss(!!world.boss);
       if (world.state === 'dead') {
-        show('gameover'); // death beats a pending level-up
+        show('death'); // death beats a pending level-up
       } else if (world.state === 'won' || (victorySlow && !isSlow(tf))) {
         world.state = 'won'; // the screen covers the end of the slow-mo ramp, so the cut is hidden
         // Normal runs and Boss Rush play their ending first; Endless goes straight to the victory screen. It beats a pending level-up too.
@@ -788,6 +834,27 @@ startLoop({
           show('levelup');
         }
       }
+    } else if (mode === 'death') {
+      const before = deathT;
+      deathT += dt;
+      const k = settleTime(world.death, deathT, dt);
+      settleDeath(world, k);
+      updateFx(fx, k, dt); // the effects freeze with the world; the shake still fades
+      if (DEATH_BEATS.some((at) => before < at && deathT >= at)) audio.play('heart');
+      if (before < DEATH.shut && deathT >= DEATH.shut) audio.play('death', 0.5); // he goes under
+      if (aPress || bPress || startPress) deathScreen.press();
+      else if (deathScene(deathT, settings.reducedMotion).done) show('gameover');
+    } else if (mode === 'rise') {
+      const at = (real) => (settings.reducedMotion ? real : riseTime(real, riseRetry));
+      const before = at(riseT);
+      riseT += dt;
+      world.player.animT += dt; // he breathes; nothing else in the world moves yet
+      updateFx(fx, dt, dt);
+      const now = at(riseT);
+      if (before < RISE.eye && now >= RISE.eye) audio.play('heart');
+      if (before < RISE.fling && now >= RISE.fling) world.events.push({ type: 'revivePush', x: world.player.x, y: world.player.y }); // the thud and the shake of the arms opening
+      if (aPress || bPress || startPress) deathScreen.press();
+      else if (riseScene(now, settings.reducedMotion).done) endRise();
     } else if (mode === 'cutscene') {
       // The world is frozen while a scene plays. The scene clock waits for its art; no art in time (or a failed load) ends the scene.
       if (cutReady()) cutT += dt;
@@ -817,16 +884,36 @@ startLoop({
       menuScene.step(ctx, cutArt, canvas.width, canvas.height);
       menuScene.draw(ctx, canvas.width, canvas.height, menuT, settings.reducedMotion);
     } else {
-      drawFrame(ctx, world, cam, world.view, cache, world.player.animT, fx, {
-        shake: settings.shake && mode === 'run', // no tremor under the pause or the card screen
+      // The game over keeps the last picture of the death behind it.
+      const still = settings.reducedMotion;
+      let scene = null;
+      if (mode === 'rise') scene = riseScene(still ? riseT : riseTime(riseT, riseRetry), still);
+      else if (world.death && (mode === 'death' || mode === 'gameover')) scene = deathScene(mode === 'death' ? deathT : Infinity, still);
+      if (scene) scene.red = world.hard;
+      if (mode === 'death' || mode === 'rise') {
+        deathScreen.update(mode === 'rise' ? riseT : deathT);
+      }
+      let { view } = world;
+      if (mode === 'death') zoomCanvas(1 + DEATH_PUSH * (scene?.push ?? 0));
+      if (mode === 'rise' && !still) {
+        // Close up the picture is painted at that size, so it is sharp; only the quick way back is the canvas scaled.
+        if (scene.pull === 0) view = { ...view, zoom: view.zoom * RISE_ZOOM };
+        else zoomCanvas(RISE_ZOOM + (1 - RISE_ZOOM) * scene.pull);
+      }
+      drawFrame(ctx, world, cam, view, cache, world.player.animT, fx, {
+        scene,
+        shake: settings.shake && (mode === 'run' || mode === 'death' || mode === 'rise'), // no tremor under the pause or the card screen
         numbers: settings.damageNumbers,
         reducedMotion: settings.reducedMotion,
+        atmosphere: settings.atmosphere,
         coarse: coarsePointer,
         puppets,
         effect: wornEffect,
       });
     }
     if (mode === 'run' && world.bossBirthPending) startBirth(); // the canvas holds this frame, and the camera matches it
+    const eyeCanvas = gameover.eye();
+    if (eyeCanvas) drawKillerEye(eyeCanvas, { death: world.death, t: (performance.now() - eyeSince) / 1000, red: world.hard, still: settings.reducedMotion, dpr, cache, puppets });
     const previewCanvas = wardrobe.preview();
     if (mode === 'wardrobe' && previewCanvas) drawHeroPreview(previewCanvas, puppets, cache, world.player.animT, settings.reducedMotion, dpr, wornEffect);
     lerpOut(world, cam);
@@ -834,7 +921,8 @@ startLoop({
     const soundNow = performance.now() / 1000;
     const heard = skipRoar ? world.events.filter((ev) => ev.type !== 'bossIntro') : world.events;
     skipRoar = false; // her bossIntro is in this very frame's events
-    for (const c of cuesFor(cues, heard, soundNow)) audio.play(c.id, c.rate);
+    const ear = { x: world.player.x, half: world.view.w / 2 / world.view.zoom };
+    for (const c of cuesFor(cues, heard, soundNow, Math.random, ear)) audio.play(c.id, c.rate, c.pan);
     if (mode === 'run' && heartDue(cues, soundNow, world.player.hp / world.heroStats.maxHp)) audio.play('heart');
     for (const ev of world.events) {
       if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);

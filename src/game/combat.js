@@ -81,7 +81,7 @@ export function updateContact(world, dt) {
     e.contactCd = Math.max(0, e.contactCd - dt);
     if (e.contactCd > 0 || e.buried) continue;
     if (Math.hypot(e.x - p.x, e.y - p.y) < e.radius + p.radius) {
-      damagePlayer(world, e.boss ? e.damage * bossDamageScale(world) : e.damage);
+      damagePlayer(world, e.boss ? e.damage * bossDamageScale(world) : e.damage, { by: 'contact', foe: e });
       e.contactCd = CONTACT_COOLDOWN;
     }
   }

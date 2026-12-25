@@ -29,8 +29,9 @@ export function mount(root, { onPause } = {}) {
   const xpFill = make('div', 'ag-xp-fill');
   xpTrack.append(xpFill);
   const hpTrack = make('div', 'ag-hp-track');
+  const hpLost = make('div', 'ag-hp-lost'); // the life just lost: CSS makes it follow the fill late
   const hpFill = make('div', 'ag-hp-fill');
-  hpTrack.append(hpFill);
+  hpTrack.append(hpLost, hpFill);
   // Boss bar: name, track, and thin marks at the phase changes (66 % and 33 %).
   const boss = make('div', 'ag-boss');
   const bossTrack = make('div', 'ag-boss-track');
@@ -60,6 +61,8 @@ export function mount(root, { onPause } = {}) {
     ichor: make('div', 'ag-ichor'),
     hpText: make('div', 'ag-hp-text'),
     hpFill,
+    hpLost,
+    hpTrack,
     slots: make('div', 'ag-slots'),
     toast: make('div', 'ag-toast'),
     boss,
@@ -147,6 +150,13 @@ function slotEl(slot) {
   return el;
 }
 
+// Plays a short CSS animation again from its start: two classes with the same look take turns, so nothing has to reflow.
+function pulse(el, name) {
+  last[name] = !last[name];
+  el.classList.toggle(`${name}-a`, last[name]);
+  el.classList.toggle(`${name}-b`, !last[name]);
+}
+
 function set(key, value, apply) {
   if (last[key] === value) return;
   last[key] = value;
@@ -165,7 +175,14 @@ export function update(world) {
   const slots = hudSlots(world.inventory);
   set('slots', JSON.stringify(slots), () => els.slots.replaceChildren(...slots.map(slotEl)));
   set('hpText', `HP ${Math.ceil(world.player.hp)} / ${world.heroStats.maxHp}`, (v) => { els.hpText.textContent = v; });
-  set('hpFill', `${hpRatio * 100}%`, (v) => { els.hpFill.style.width = v; });
+  const hurt = hpRatio < (last.hpRatio ?? 0) - 0.05; // a blow worth noticing, not a nibble
+  last.hpRatio = hpRatio;
+  set('hpFill', `${hpRatio * 100}%`, (v) => {
+    els.hpFill.style.width = v;
+    if (hurt) pulse(els.hpTrack, 'ag-hp-hit');
+  });
+  // In whole steps: a slow heal must not restart its CSS transition on every frame.
+  set('hpLost', `${Math.ceil(hpRatio * 50) * 2}%`, (v) => { els.hpLost.style.width = v; });
   const boss = world.boss;
   set('bossOn', boss ? 'on' : 'off', (v) => {
     els.boss.classList.toggle('on', v === 'on');

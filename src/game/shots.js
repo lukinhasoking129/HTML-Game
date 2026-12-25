@@ -43,7 +43,7 @@ export function updateShots(world, dt) {
     s.y += s.vy * dt;
     s.t += dt;
     if (Math.hypot(s.x - p.x, s.y - p.y) < s.radius + p.radius) {
-      damagePlayer(world, s.damage);
+      damagePlayer(world, s.damage, { by: 'shot', shot: { ...s } }); // a copy: the shot goes back to the pool
       endShot(world, s, true);
       shots.release(s);
     } else if (s.t >= s.life) {

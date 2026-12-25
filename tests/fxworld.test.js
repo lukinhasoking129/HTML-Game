@@ -79,7 +79,7 @@ test('levelup adds a burst at the hero', () => {
   assert.equal(fx.bursts.length, 0);
 });
 
-test('trauma: brute kill adds 0.3, crawler kill adds 0, caps at 1, decays in real time even when gameDt is 0', () => {
+test('trauma: brute kill adds 0.3 up to a cap of 0.45, crawler kill adds 0, decays in real time even when gameDt is 0', () => {
   const brute = createFx(1);
   fxEvents(brute, [kill('brute')], fakeWorld);
   assert.equal(brute.trauma, 0.3);
@@ -90,7 +90,10 @@ test('trauma: brute kill adds 0.3, crawler kill adds 0, caps at 1, decays in rea
 
   const many = createFx(1);
   fxEvents(many, [kill('brute'), kill('brute'), kill('brute'), kill('brute')], fakeWorld);
-  assert.equal(many.trauma, 1);
+  assert.equal(many.trauma, 0.45, 'brutes that die together do not shake the screen harder and harder');
+  many.trauma = 1;
+  fxEvents(many, [kill('brute')], fakeWorld);
+  assert.equal(many.trauma, 1, 'the cap never lowers a stronger shake');
 
   updateFx(many, 0, 0.5);
   assert.ok(Math.abs(many.trauma - 0.25) < 1e-9, `trauma ${many.trauma}`);
@@ -98,23 +101,67 @@ test('trauma: brute kill adds 0.3, crawler kill adds 0, caps at 1, decays in rea
   assert.equal(many.trauma, 0);
 });
 
-test('elite kill and playerHurt add trauma too', () => {
+test('elite kill adds 0.5 trauma', () => {
   const fx = createFx(1);
   fxEvents(fx, [kill('crawler', true)], fakeWorld);
-  assert.equal(fx.trauma, 0.3);
-  fxEvents(fx, [{ type: 'playerHurt', amount: 5 }], fakeWorld);
-  assert.ok(Math.abs(fx.trauma - 0.6) < 1e-9, `trauma ${fx.trauma}`);
+  assert.equal(fx.trauma, 0.5);
 });
 
-test('shakeOffset is trauma squared times maxU in a random direction', () => {
+test('playerHurt shakes by the share of life lost, and a crowd of small bites does not add up', () => {
+  const hurt = (...amounts) => {
+    const fx = createFx(1);
+    fxEvents(fx, amounts.map((amount) => ({ type: 'playerHurt', amount })), fakeWorld);
+    return fx.trauma;
+  };
+  assert.ok(hurt(15) > hurt(2), 'a Brute shakes more than a Crawler');
+  assert.equal(hurt(2, 2, 2, 2, 2, 2), hurt(2));
+  assert.equal(hurt(500), 0.6);
+});
+
+test('playerHurt lights the edge on the side of the blow; blows from one side share it, and it goes out', () => {
+  const fx = createFx(1);
+  const p = fakeWorld.player;
+  const from = (dx, dy, amount = 15) => fxEvents(fx, [{ type: 'playerHurt', amount, x: p.x + dx, y: p.y + dy }], fakeWorld);
+  from(50, 0);
+  from(50, 5, 2);
+  assert.equal(fx.hurts.length, 1);
+  assert.ok(Math.abs(fx.hurts[0].ang) < 0.01);
+  assert.ok(fx.hurts[0].k > 0.5, 'the bite does not dim the blow');
+  from(-50, 0);
+  assert.equal(fx.hurts.length, 2);
+  fxEvents(fx, [{ type: 'playerHurt', amount: 5 }], fakeWorld);
+  assert.equal(fx.hurts[2].ang, null, 'a blow from nowhere has no side');
+  updateFx(fx, 0, 0.5);
+  assert.equal(fx.hurts.length, 0);
+});
+
+test('gem: a couple of sparks at the hero, none with reduced motion', () => {
+  const sparks = (reducedMotion) => {
+    const fx = createFx(1);
+    fxEvents(fx, [{ type: 'gem', value: 1 }], fakeWorld, { reducedMotion });
+    return fx.particles.length;
+  };
+  assert.equal(sparks(false), 2);
+  assert.equal(sparks(true), 0);
+});
+
+test('shakeOffset: nothing with no trauma, at most trauma squared times maxU on each axis, and it swings smoothly', () => {
   const fx = createFx(1);
   assert.deepEqual(shakeOffset(fx), { x: 0, y: 0 });
-  fx.trauma = 0.5;
-  const s = shakeOffset(fx, 6);
-  assert.ok(Math.abs(Math.hypot(s.x, s.y) - 1.5) < 1e-9);
-  fx.trauma = 1;
-  const full = shakeOffset(fx);
-  assert.ok(Math.abs(Math.hypot(full.x, full.y) - 6) < 1e-9);
+  let top = 0;
+  let jump = 0;
+  let before = null;
+  for (let i = 0; i < 240; i++) {
+    fx.trauma = 0.5;
+    const s = shakeOffset(fx, 8);
+    assert.ok(Math.abs(s.x) <= 2 && Math.abs(s.y) <= 2);
+    top = Math.max(top, Math.abs(s.x));
+    if (before) jump = Math.max(jump, Math.abs(s.x - before.x));
+    before = s;
+    updateFx(fx, 0, 1 / 120);
+  }
+  assert.ok(top > 1, `it moves the screen: ${top}`);
+  assert.ok(jump < 1, `no jump from frame to frame: ${jump}`);
 });
 
 // Same level-up resolution as runSim in tools/sim.js (the UI picks cards in this order).

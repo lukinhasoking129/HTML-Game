@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
 import { spawnBoss } from '../src/game/boss.js';
-import { bankRun } from '../src/game/results.js';
+import { bankRun, runProgress } from '../src/game/results.js';
 import { BOSS } from '../src/data/boss.js';
 
 // Same shape as a version 3 save (src/core/save.js), built by hand to keep the test self-contained.
@@ -203,4 +203,14 @@ test('a quit keeps the live achievements in the save but reports none as a resul
   assert.deepEqual(out.newAchievements, []);
   assert.equal(save.achievements.thousandKills !== undefined, true);
   assert.equal(save.ichor, 75);
+});
+
+test('runProgress: time to her, the best before this run, or the life she had left', () => {
+  const w = { mode: 'normal', time: 402, boss: null, nextBossAt: null };
+  assert.deepEqual(runProgress(w, 455), { kind: 'time', time: 402, goal: BOSS.at, best: 455 });
+  assert.equal(runProgress(w, 0).best, null); // first run
+  assert.equal(runProgress(w, BOSS.at + 30).best, null); // he has already reached her
+  assert.equal(runProgress({ ...w, mode: 'endless', time: 960, nextBossAt: 1080 }).goal, 1080);
+  assert.deepEqual(runProgress({ ...w, boss: { hp: 23, maxHp: 100 } }), { kind: 'boss', left: 0.23 });
+  assert.deepEqual(runProgress({ ...w, mode: 'bossrush' }), { kind: 'boss', left: 1 });
 });

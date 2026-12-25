@@ -64,5 +64,6 @@ export function fireTentacleLash(world, lv, mods) {
     lash(angle + Math.PI / 4, false);
     lash(angle + (3 * Math.PI) / 4, false);
   }
+  world.events.push({ type: 'lash', x: p.x, y: p.y }); // one sound per shot, however many tentacles
   return true;
 }

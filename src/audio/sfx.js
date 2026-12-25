@@ -245,6 +245,115 @@ export const SFX_RECIPES = {
       noise(ctx, { t: 0.03, len: 1.3, peak: 0.35, filter: 'lowpass', from: 1400, to: 90, q: 0.7 });
     },
   },
+
+  // Lash: a tentacle whip, a bandpass whoosh rising 700 -> 3200 Hz, a tiny crack at its end and a soft low body.
+  lash: {
+    dur: 0.22,
+    build(ctx) {
+      noise(ctx, { len: 0.09, peak: 0.5, filter: 'bandpass', from: 700, to: 3200, q: 1.5 });
+      noise(ctx, { t: 0.09, len: 0.02, peak: 0.4, filter: 'bandpass', from: 3500, q: 2 });
+      tone(ctx, { from: 160, to: 90, len: 0.12, peak: 0.16 });
+    },
+  },
+
+  // Nova: a deep thud falling 150 -> 45 Hz, under a wet wave of noise closing from 1600 to 200 Hz.
+  nova: {
+    dur: 0.5,
+    build(ctx) {
+      tone(ctx, { from: 150, to: 45, len: 0.35, peak: 0.28 });
+      noise(ctx, { len: 0.5, peak: 0.24, filter: 'lowpass', from: 1600, to: 200, q: 0.8 });
+    },
+  },
+
+  // Pool: bubbles, three short sines rising in turn, over a low murmur of noise.
+  pool: {
+    dur: 0.45,
+    build(ctx) {
+      tone(ctx, { from: 180, to: 320, t: 0, len: 0.14, peak: 0.13 });
+      tone(ctx, { from: 140, to: 260, t: 0.1, len: 0.14, peak: 0.13 });
+      tone(ctx, { from: 210, to: 380, t: 0.19, len: 0.14, peak: 0.13 });
+      noise(ctx, { len: 0.45, peak: 0.08, filter: 'lowpass', from: 400, q: 0.7 });
+    },
+  },
+
+  // Orbit: bone shards, three dry high ticks and a short breath of air after them.
+  orbit: {
+    dur: 0.35,
+    build(ctx) {
+      noise(ctx, { t: 0, len: 0.045, peak: 0.9, filter: 'bandpass', from: 2000, q: 4 });
+      noise(ctx, { t: 0.08, len: 0.045, peak: 0.9, filter: 'bandpass', from: 2600, q: 4 });
+      noise(ctx, { t: 0.16, len: 0.045, peak: 0.9, filter: 'bandpass', from: 3200, q: 4 });
+      noise(ctx, { t: 0.2, len: 0.15, peak: 0.22, filter: 'bandpass', from: 1500, to: 800, q: 1 });
+    },
+  },
+
+  // Elite death: a fall 180 -> 38 Hz, a bone snap at the start and a short sawtooth snarl through a closing lowpass.
+  eliteDeath: {
+    dur: 0.9,
+    build(ctx) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 800;
+      f.connect(ctx.destination);
+      tone(ctx, { from: 180, to: 38, len: 0.6, peak: 0.36 });
+      noise(ctx, { len: 0.03, peak: 0.22, filter: 'bandpass', from: 2800, q: 1.5 });
+      tone(ctx, { type: 'sawtooth', from: 70, to: 55, t: 0.12, len: 0.6, peak: 0.45, out: f });
+    },
+  },
+
+  // Boss death: the climax. A bone snap, a sine falling 110 -> 24 Hz for 2 s, a roar through a lowpass that
+  // closes, a long noise that fades, and an open D chord (MIDI 38, 45, 50) on a soft triangle at 1.4 s.
+  bossDeath: {
+    dur: 2.4,
+    build(ctx) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.Q.value = 3;
+      f.frequency.setValueAtTime(2000, 0);
+      f.frequency.exponentialRampToValueAtTime(200, 1.6);
+      f.connect(ctx.destination);
+      noise(ctx, { len: 0.04, peak: 0.18, filter: 'bandpass', from: 2200, q: 1.2 });
+      tone(ctx, { from: 110, to: 24, len: 2.0, peak: 0.3 });
+      tone(ctx, { type: 'sawtooth', from: 165, to: 55, len: 1.6, peak: 0.42, out: f }); // the part a phone's speaker can play
+      noise(ctx, { len: 1.8, peak: 0.1, filter: 'lowpass', from: 600, to: 90, q: 0.7 });
+      [38, 45, 50].forEach((m) => {
+        tone(ctx, { type: 'triangle', from: midiHz(m), t: 1.4, len: 0.95, peak: 0.2 });
+      });
+    },
+  },
+
+  // Evolve: five notes climbing D, A, D, F, D (MIDI 50, 57, 62, 65, 74) on soft triangles, over a low sine that swells,
+  // and a bright D at the end.
+  evolve: {
+    dur: 1.4,
+    build(ctx) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = midiHz(38);
+      g.gain.setValueAtTime(0.0001, 0);
+      g.gain.exponentialRampToValueAtTime(0.12, 0.9);
+      g.gain.exponentialRampToValueAtTime(0.0001, 1.4);
+      o.connect(g).connect(ctx.destination);
+      o.start(0);
+      o.stop(1.4);
+      [50, 57, 62, 65, 74].forEach((m, i) => {
+        tone(ctx, { type: 'triangle', from: midiHz(m), t: i * 0.14, len: 0.6, peak: 0.19 });
+      });
+      tone(ctx, { type: 'triangle', from: midiHz(86), t: 1.1, len: 0.28, peak: 0.14 });
+    },
+  },
+
+  // Revive: a double heartbeat, a rising breath of noise, then a soft D-A fifth (MIDI 50, 57).
+  revive: {
+    dur: 1.1,
+    build(ctx) {
+      tone(ctx, { from: 90, to: 50, len: 0.18, peak: 0.3 });
+      tone(ctx, { from: 90, to: 50, t: 0.22, len: 0.18, peak: 0.26 });
+      noise(ctx, { t: 0.4, len: 0.6, peak: 0.2, filter: 'bandpass', from: 300, to: 2200, q: 0.8 });
+      tone(ctx, { from: midiHz(50), t: 0.6, len: 0.45, peak: 0.1 });
+      tone(ctx, { from: midiHz(57), t: 0.6, len: 0.45, peak: 0.1 });
+    },
+  },
 };
 
 // Bakes every recipe at sampleRate. A recipe that fails is left out; the others still render.

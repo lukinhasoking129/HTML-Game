@@ -25,7 +25,8 @@ test('a recipe for every sfx id', () => {
 });
 
 // Longest allowed recipe per id; everything else is a short hit (0.6 s).
-const MAX_DUR = { levelup: 1.2, bossIntro: 1.6, sweepCharge: 1.2, bomb: 1.6 };
+// The new ids use their exact lengths, so a recipe can only grow on purpose.
+const MAX_DUR = { levelup: 1.2, bossIntro: 1.6, sweepCharge: 1.2, bomb: 1.6, bossDeath: 2.4, evolve: 1.4, revive: 1.1, eliteDeath: 0.9 };
 
 test('recipe durations', () => {
   for (const [id, { dur }] of Object.entries(SFX_RECIPES)) {
@@ -66,10 +67,83 @@ test('renderSfx makes one OfflineAudioContext per recipe, sized by its duration'
   const sites = await renderSfx(8000, FakeOAC);
   assert.equal(made.length, SFX_IDS.length);
   assert.equal(sites.size, SFX_IDS.length);
+  const longest = Math.max(...Object.values(SFX_RECIPES).map((r) => r.dur));
   for (const { channels, length, rate } of made) {
     assert.equal(channels, 1);
     assert.equal(rate, 8000);
-    assert.ok(length > 0 && length <= 1.6 * 8000 + 1);
+    assert.ok(length > 0 && length <= Math.ceil(longest * 8000));
+  }
+});
+
+// Records every node and connection, so a test can see how play() routed a sound.
+function recordingContext({ panner }) {
+  const log = [];
+  const node = () => {
+    const n = {
+      gain: { value: 1 },
+      pan: { value: 0 },
+      playbackRate: { value: 1 },
+      connect(to) { log.push({ from: n, to }); return to; },
+      start() {},
+    };
+    return n;
+  };
+  class AC {
+    constructor() {
+      this.sampleRate = 8000;
+      this.state = 'running';
+      this.destination = { connect(to) { return to; } };
+      this.resume = async () => {};
+      this.createGain = node;
+      this.createDynamicsCompressor = () => ({ ...node(), threshold: { value: 0 }, ratio: { value: 0 } });
+      this.createBufferSource = node;
+      if (panner) this.createStereoPanner = node;
+    }
+  }
+  return { AC, log };
+}
+
+// A fake sfx bake, so unlock() gets buffers without Web Audio. Tone-only recipes (gem) bake under the stub;
+// noise recipes throw on the stub's sampleRate, and renderSfx leaves them out.
+function bakeWithStubs() {
+  const saved = globalThis.OfflineAudioContext;
+  globalThis.OfflineAudioContext = class { constructor() { return stub(); } };
+  return () => { globalThis.OfflineAudioContext = saved; };
+}
+
+test('play with a pan routes the sound through a StereoPanner to the sfx bus', async () => {
+  const restore = bakeWithStubs();
+  try {
+    const { AC, log } = recordingContext({ panner: true });
+    const audio = createAudio(AC);
+    await audio.unlock();
+    audio.play('gem', 1, 0); // centre: straight to the bus, which is the source's target
+    const bus = log.find((e) => e.from.buffer !== undefined && e.from.buffer !== null).to;
+    log.length = 0;
+    audio.play('gem', 1, 0.5);
+    const toPanner = log.find((e) => e.from.buffer !== undefined && e.from.buffer !== null).to;
+    assert.notEqual(toPanner, bus, 'the source goes to a panner, not the bus');
+    assert.equal(toPanner.pan.value, 0.5);
+    const fromPanner = log.find((e) => e.from === toPanner);
+    assert.equal(fromPanner.to, bus, 'the panner feeds the same sfx bus');
+  } finally {
+    restore();
+  }
+});
+
+test('play with a pan but no StereoPanner plays centred, without throwing', async () => {
+  const restore = bakeWithStubs();
+  try {
+    const { AC, log } = recordingContext({ panner: false });
+    const audio = createAudio(AC);
+    await audio.unlock();
+    log.length = 0;
+    assert.doesNotThrow(() => audio.play('gem', 1, 0.5));
+    const src = log.find((e) => e.from.buffer !== undefined && e.from.buffer !== null);
+    assert.ok(src, 'the sound still plays');
+    assert.equal(log.filter((e) => e.from !== src.from).length, 0, 'no extra node, straight to the bus');
+  } finally {
+    restore();
   }
 });
 

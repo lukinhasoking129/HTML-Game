@@ -1,10 +1,13 @@
-// Game over and victory screen: the run's numbers, the Ichor it banked, achievements unlocked, damage per weapon, then Retry (focused) or Title.
+// Game over and victory screen: the run's numbers, the Ichor it banked, achievements unlocked, damage per weapon, then Retry
+// (focused) or Title. A defeat has its own layout (.ag-defeat in style.css), with what killed the hero in the abyss's eye and
+// how close the run came to the Matriarch.
 import { make, button, formatTime } from './dom.js';
 import { WEAPONS } from '../data/weapons.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { weaponName, weaponIconSrc } from './labels.js';
 
 let layer = null;
+let eyeCanvas = null; // the abyss's eye of a defeat; main.js paints it each frame
 
 // Which record each row can beat (Fight is the Boss Rush fight time, Matriarchs the endless count).
 const RECORD_OF = { Time: 'bestTime', Kills: 'bestKills', Fight: 'bestFight', Matriarchs: 'bestBosses' };
@@ -51,7 +54,37 @@ function damageBox(damage, weaponLevels) {
       make('span', 'ag-dmg-num', Math.round(dealt).toLocaleString('en-US')),
       make('span', 'ag-dmg-pct', `${Math.round((dealt / total) * 100)}%`),
     );
+    const bar = make('span', 'ag-dmg-bar'); // the longest one is the weapon that did the most
+    bar.style.width = `${(dealt / entries[0][1]) * 100}%`;
+    line.append(bar);
     box.append(line);
+  }
+  return box;
+}
+
+// progress: from runProgress. A line of text over a bar; with a time it also marks the best run before this one.
+function progressBox(progress) {
+  const box = make('div', 'ag-progress');
+  const track = make('div', 'ag-progress-track');
+  const fill = make('div', 'ag-progress-fill');
+  track.append(fill);
+  if (progress.kind === 'boss') {
+    const left = Math.max(1, Math.ceil(progress.left * 100));
+    box.className += ' ag-progress--boss';
+    fill.style.width = `${left}%`;
+    box.append(make('p', 'ag-progress-text', left === 100 ? 'The Matriarch was unhurt' : `The Matriarch had ${left}% life left`), track);
+    return box;
+  }
+  const at = (time) => `${(time / progress.goal) * 100}%`;
+  fill.style.width = at(progress.time);
+  box.append(make('p', 'ag-progress-text', `${formatTime(Math.max(0, progress.goal - progress.time))} from the Matriarch`), track);
+  if (progress.best !== null) {
+    const mark = make('div', 'ag-progress-best');
+    mark.style.left = at(progress.best);
+    const label = make('span', null, `Best ${formatTime(progress.best)}`);
+    label.style.transform = `translateX(-${at(progress.best)})`; // leans in as the mark nears an end, so it never leaves the bar
+    mark.append(label);
+    track.append(mark);
   }
   return box;
 }
@@ -59,8 +92,9 @@ function damageBox(damage, weaponLevels) {
 // stats.extra: [label, value] pairs after Kills (Boss Rush adds its mode and fight time here).
 // stats.ichorGained (Ichor banked this run) and stats.damage (weaponId → damage) come from bankRun and world.stats.
 // newRecords: the keys bankRun reports as new ('bestTime', 'bestKills', 'bestFight', 'bestBosses', 'won').
+// cause: one line that says what killed the hero (deathCause); left out of a victory.
 // achievements: the ids bankRun reports as newly unlocked (empty when none).
-export function mount(root, { stats, onRetry, onTitle, victory = false, newRecords = [], achievements = [] }) {
+export function mount(root, { stats, onRetry, onTitle, victory = false, cause = null, progress = null, newRecords = [], achievements = [] }) {
   unmount();
   const retry = button('ag-btn', 'Retry', onRetry);
   const beats = (label) => newRecords.includes(RECORD_OF[label]);
@@ -69,7 +103,7 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, newRecor
   const standard = [
     ['Time', formatTime(stats.time)],
     ['Level', String(stats.level)],
-    ['Kills', String(stats.kills)],
+    ['Kills', stats.kills.toLocaleString('en-US')],
     ...(stats.extra ?? []),
   ];
   panel.append(...standard.map(([label, value]) => row(label, value, beats(label))));
@@ -79,15 +113,21 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, newRecor
     panel.append(row('Bonus Ichor', `+${reward}`));
   }
 
-  layer = make('div', 'ag-layer');
+  layer = make('div', victory ? 'ag-layer ag-victory' : 'ag-layer ag-defeat');
   layer.append(
     victory
       ? make('h1', 'ag-h1 ag-win', 'The Abyss Blinks')
       : make('h1', 'ag-h1 ag-lose', 'Consumed'),
   );
+  if (!victory) {
+    eyeCanvas = make('canvas', 'ag-eye');
+    layer.append(eyeCanvas);
+    if (cause) layer.append(make('p', 'ag-cause', cause));
+  }
   const hard = stats.extra?.some(([label, value]) => label === 'Mode' && value === 'Hard'); // Hard keeps its own records
   if (newRecords.includes('won')) layer.append(make('p', 'ag-first-win', hard ? 'First Hard victory!' : 'First victory!'));
   layer.append(panel);
+  if (progress && !victory) layer.append(progressBox(progress));
   const damage = damageBox(stats.damage, stats.weaponLevels);
   if (damage) layer.append(damage);
   if (achievements.length > 0) layer.append(achievedBox(achievements));
@@ -95,10 +135,16 @@ export function mount(root, { stats, onRetry, onTitle, victory = false, newRecor
   stack.append(retry, button('ag-btn', 'Title', onTitle));
   layer.append(stack);
   root.append(layer);
-  retry.focus();
+  retry.focus({ preventScroll: true }); // it opens on the title; where it scrolls, the buttons stay in view by themselves
+}
+
+// The canvas of the abyss's eye, or null when no defeat is on screen.
+export function eye() {
+  return eyeCanvas;
 }
 
 export function unmount() {
+  eyeCanvas = null;
   layer?.remove();
   layer = null;
 }

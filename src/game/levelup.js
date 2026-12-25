@@ -178,7 +178,10 @@ export function grantCard(world, card) {
     world.ichor += ICHOR_AMOUNT;
   } else if (card.kind === 'newWeapon' || card.kind === 'weaponUp' || card.kind === 'evolution') {
     inv.weapons[card.id] = card.to;
-    if (card.kind === 'evolution') world.stats.evolved.push(card.id);
+    if (card.kind === 'evolution') {
+      world.stats.evolved.push(card.id);
+      world.events.push({ type: 'evolve', id: card.id });
+    }
   } else if (card.kind === 'newPassive' || card.kind === 'passiveUp') {
     inv.passives[card.id] = card.to;
   } else if (card.kind === 'boon') {

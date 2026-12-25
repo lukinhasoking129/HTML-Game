@@ -41,7 +41,8 @@ export function updateRevivePush(world, dt) {
 
 // Armor reduces damage, but every hit does at least 1. Returns the damage applied.
 // Outside 'playing' (level-up slow motion, death), during the victory delay and while invulnerable the hero takes no damage.
-export function damagePlayer(world, amount) {
+// by: what hit him, { by: 'contact' | 'shot' | 'sweep' | 'slam' | 'burrow', foe?, shot? }; the hit that kills is kept in world.death.
+export function damagePlayer(world, amount, by = null) {
   const p = world.player;
   if (world.invincible || world.state !== 'playing' || world.victoryT > 0 || p.invulnT > 0) return 0;
   const applied = Math.max(1, amount - world.heroStats.armor);
@@ -57,7 +58,9 @@ export function damagePlayer(world, amount) {
   } else if (p.hp <= 0) {
     p.hp = 0;
     world.state = 'dead';
+    world.death = by ?? { by: null };
   }
-  world.events.push({ type: 'playerHurt', amount: applied });
+  const from = by?.foe ?? by?.shot; // where the blow came from, for the sound and the lit edge of the screen
+  world.events.push(from ? { type: 'playerHurt', amount: applied, x: from.x, y: from.y } : { type: 'playerHurt', amount: applied });
   return applied;
 }

@@ -7,6 +7,7 @@ class FakeEl {
     this.tagName = tag;
     this.children = [];
     this.className = '';
+    this.style = {};
     this.parent = null;
     this.focused = false;
     this.listeners = {};

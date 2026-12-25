@@ -21,8 +21,9 @@ async function setup(ticks, zoom) {
   for (let i = 0; i < 100 && !window.__ui; i++) await wait(100);
   window.__ui.setMode('title');
   await wait(300);
-  document.querySelector('.ag-btn-big').click();
+  document.querySelector('.ag-mode--play .ag-strip').click();
   if (window.__ui.mode === 'howto') [...document.querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)).click();
+  window.__ui.setMode('run'); // past the scene that starts a run
   window.requestAnimationFrame = () => 0; // freeze the game's own loop
   await wait(200);
 

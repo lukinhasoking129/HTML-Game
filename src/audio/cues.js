@@ -1,7 +1,7 @@
 // Pure sound-cue rules: which sound plays, how fast, and when.
 // No Web Audio here; the caller turns each { id, rate } into a sound.
 
-export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam', 'bomb'];
+export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive'];
 
 const LIMIT_COUNT = 4;      // max sounds of one id...
 const LIMIT_WINDOW = 0.05;  // ...in this many seconds
@@ -10,6 +10,15 @@ const GEM_MAX_STEP = 12;    // one octave of semitones
 const HEART_PERIOD = 1 / 1.1;
 const HEART_HP = 0.25;
 const JITTER = 0.03;
+const PAN_DEPTH = 0.6;      // a sound at the screen edge pans to 60 % of the way to the side
+const PAN_MIN = 0.02;       // smaller pans are centre: the cue gets no pan field at all
+
+// Hard-hit sounds vary more in pitch, so they sound less like a loop.
+const JITTER_OF = new Map([
+  ['impact', 0.08],
+  ['death', 0.08],
+  ['claw', 0.08],
+]);
 
 const ID_OF = new Map([
   ['claw', 'claw'],
@@ -18,7 +27,7 @@ const ID_OF = new Map([
   ['kill', 'death'],
   ['gem', 'gem'],
   ['levelup', 'levelup'],
-  ['revive', 'levelup'],
+  ['revive', 'revive'],
   ['revivePush', 'slam'],
   ['playerHurt', 'hurt'],
   ['chest', 'chest'],
@@ -27,7 +36,12 @@ const ID_OF = new Map([
   ['bomb', 'bomb'],
   ['bossIntro', 'bossIntro'],
   ['bossPhase', 'bossIntro'],
-  ['bossDeath', 'death'],
+  ['bossDeath', 'bossDeath'],
+  ['lash', 'lash'],
+  ['nova', 'nova'],
+  ['pool', 'pool'],
+  ['orbit', 'orbit'],
+  ['evolve', 'evolve'],
   // The sinking (bossBurrow) is silent: the sound comes when the disc appears (bossDisc), the same warning sound as a slam.
   ['bossDisc', 'slam'],
   // There is no separate impact sound, so her emergence repeats the slam sound.
@@ -42,14 +56,24 @@ const ATTACK_ID = new Map([
 
 const RATE_OF = new Map([
   ['bossPhase', 1.15],
-  ['bossDeath', 0.5],
 ]);
 
 // The Matriarch's chest is a bigger pickup, so it gets the chest sound rather than the pickup one.
+// An elite's death gets its own, heavier sound; a plain kill stays 'death'.
 function idOf(ev) {
   if (ev.type === 'bossAttack') return ATTACK_ID.get(ev.attack);
   if (ev.type === 'item' && ev.kind === 'bigChest') return 'chest';
+  if (ev.type === 'kill' && ev.elite) return 'eliteDeath';
   return ID_OF.get(ev.type);
+}
+
+// Stereo: a sound at the left or right edge of the screen pans most of the way to that side.
+// Returns the cue with a pan field only when the pan is audible; centre stays { id, rate }.
+function withPan(cue, ev, ear) {
+  if (!ear || typeof ev.x !== 'number') return cue;
+  const pan = Math.min(1, Math.max(-1, (ev.x - ear.x) / ear.half)) * PAN_DEPTH;
+  if (Math.abs(pan) > PAN_MIN) cue.pan = pan;
+  return cue;
 }
 
 export function createCues() {
@@ -73,19 +97,22 @@ function gemRate(c, now) {
   return 2 ** (c.step / 12);
 }
 
-export function cuesFor(c, events, now, rand = Math.random) {
+// ear = { x, half }: the hero's x and half the screen width, in world units. Without it there is no pan.
+export function cuesFor(c, events, now, rand = Math.random, ear = null) {
   const out = [];
   for (const ev of events) {
     const id = idOf(ev);
     if (!id) continue;
     if (ev.type === 'gem') {
       const rate = gemRate(c, now);
-      if (admit(c, id, now)) out.push({ id, rate });
+      if (admit(c, id, now)) out.push(withPan({ id, rate }, ev, ear));
       continue;
     }
-    const base = ev.type === 'kill' && (ev.enemyType === 'brute' || ev.elite) ? 0.7 : (RATE_OF.get(ev.type) ?? 1);
+    // A plain brute dies lower; an elite keeps the full pitch of its own sound.
+    const base = ev.type === 'kill' && !ev.elite && ev.enemyType === 'brute' ? 0.7 : (RATE_OF.get(ev.type) ?? 1);
     if (!admit(c, id, now)) continue;
-    out.push({ id, rate: base * (1 + (rand() * 2 - 1) * JITTER) });
+    const jitter = JITTER_OF.get(id) ?? JITTER;
+    out.push(withPan({ id, rate: base * (1 + (rand() * 2 - 1) * jitter) }, ev, ear));
   }
   return out;
 }

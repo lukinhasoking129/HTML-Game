@@ -65,6 +65,7 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     level: 1,
     xp: 0,
     state: 'playing',
+    death: null, // what killed the hero (see damagePlayer)
     invincible: false, // debug: damagePlayer does nothing
     spawning: true, // debug: stepWorld skips updateSpawner when false
   };

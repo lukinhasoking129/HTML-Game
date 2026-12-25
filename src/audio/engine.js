@@ -77,14 +77,21 @@ export function createAudio(AC = globalThis.AudioContext) {
     return woke ? pending.then(() => woke) : pending;
   }
 
-  function play(id, rate = 1) {
+  // pan runs from -1 (left) to 1 (right); a context without StereoPanner plays centred, as before.
+  function play(id, rate = 1, pan = 0) {
     try {
       const buf = sfxBuffers?.get(id);
       if (!audio.ctx || !sfxBus || !buf) return;
       const src = audio.ctx.createBufferSource();
       src.buffer = buf;
       src.playbackRate.value = rate;
-      src.connect(sfxBus);
+      if (pan !== 0 && audio.ctx.createStereoPanner) {
+        const panner = audio.ctx.createStereoPanner();
+        panner.pan.value = pan;
+        src.connect(panner).connect(sfxBus);
+      } else {
+        src.connect(sfxBus);
+      }
       src.start();
     } catch {
       // Sound is optional: a failed play must never break the game.

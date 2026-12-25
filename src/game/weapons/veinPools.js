@@ -18,6 +18,7 @@ export function fireVeinPools(world, lv, mods) {
 
   const radius = lv.radius * mods.areaMul;
   const damage = lv.damage * mods.damageMul;
+  let first = null; // the first pool opened this shot, where its sound plays
   // Pick up to lv.pools different foes, one pool each; a full pool list makes no more.
   for (let n = 0; n < lv.pools && candidates.length > 0; n++) {
     const k = world.rng.int(0, candidates.length - 1);
@@ -26,6 +27,7 @@ export function fireVeinPools(world, lv, mods) {
     candidates.pop();
     const pool = world.pools.spawn();
     if (pool === null) break;
+    first ??= { x: e.x, y: e.y };
     pool.x = e.x;
     pool.y = e.y;
     pool.radius = radius;
@@ -38,6 +40,7 @@ export function fireVeinPools(world, lv, mods) {
     pool.maxTicks = Math.round(lv.duration / lv.tick); // a fixed count, so float sums never add a tick
     pool.pull = lv.pull ?? 0;
   }
+  if (first) world.events.push({ type: 'pool', x: first.x, y: first.y }); // one sound per shot
   return true;
 }
 

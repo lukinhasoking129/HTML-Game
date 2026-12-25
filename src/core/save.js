@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   shake: true,
   reducedMotion: false,
   damageNumbers: true,
+  atmosphere: true, // mist, shadows and light on the arena floor; off is lighter on a weak computer
   showFps: false,
 });
 
@@ -27,7 +28,7 @@ export const SHOP_MAX = Object.freeze({
 });
 
 const VOLUME_KEYS = ['master', 'music', 'sfx'];
-const BOOLEAN_KEYS = ['muted', 'shake', 'reducedMotion', 'damageNumbers', 'showFps'];
+const BOOLEAN_KEYS = ['muted', 'shake', 'reducedMotion', 'damageNumbers', 'atmosphere', 'showFps'];
 
 export function defaultSave() {
   return {

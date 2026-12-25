@@ -28,6 +28,7 @@ export function fireBloodNova(world, lv, mods) {
       hit: new Set(), // foes this ring has already hit
     });
   }
+  world.events.push({ type: 'nova', x: p.x, y: p.y }); // one sound per nova, not per ring
   return true;
 }
 

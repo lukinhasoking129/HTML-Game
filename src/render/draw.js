@@ -7,7 +7,7 @@ import { heroPuppetPose, tipPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.
 import { bossDeathPose, bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
 import { frameIndex, FRAMES, WINDUP_FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
-import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
+import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, HURT_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { createRng } from '../core/rng.js';
 import { drawBeam, drawClaw, drawImpact, drawLashes, drawNova, drawPool, drawShardTrail, lashFeet } from './weaponfx.js';
@@ -15,8 +15,10 @@ import { drawFlame, ELITES } from './elitefx.js';
 import { drawShot, drawSpit, drawSwell, SHOT_REACH } from './shotfx.js';
 import { drawDeathAir, drawDeathFloor, deathReach, prepareDeaths } from './deathfx.js';
 import { drawCharge, drawDeathPool, drawGush, drawSlamAir, drawSlamFloor, drawSlamWarn, drawSocket, drawSweep, drawSweepEnd, drawSweepWarn, BOSS_DEATH } from './bossfx.js';
+import { drawHeroDeath } from './herodeath.js';
 import { drawRewardAir, drawRewardBehind, drawRewardFloor } from './rewardfx.js';
 import { drawBombGlow, drawBlast } from './bombfx.js';
+import { coverAlpha, drawAtmosphere } from './atmosphere.js';
 import { HERO } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 
@@ -440,6 +442,8 @@ export function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+const NUMBER_POP = 0.12; // seconds a number takes to settle to its size
+
 // Damage numbers: cream with a black outline. Two font settings per frame, one normal and one for big hits.
 function drawNumbers(ctx, fx, toX, toY, zd, cw, ch) {
   if (fx.numbers.length === 0) return;
@@ -457,8 +461,17 @@ function drawNumbers(ctx, fx, toX, toY, zd, cw, ch) {
       const x = toX(n.x);
       const y = toY(n.y);
       if (offCanvas(x, y, 4 * px, cw, ch)) continue; // room for a four-digit number
-      ctx.globalAlpha = 1 - n.t / NUMBER_LIFE;
+      ctx.globalAlpha = 1 - (n.t / NUMBER_LIFE) ** 3; // solid while it is read, then gone
       const text = String(Math.round(n.amount));
+      const left = 1 - n.t / NUMBER_POP;
+      if (left > 0) { // it lands big and settles
+        const k = 1 + (n.big ? 0.9 : 0.5) * left * left;
+        ctx.setTransform(k, 0, 0, k, x, y);
+        ctx.strokeText(text, 0, 0);
+        ctx.fillText(text, 0, 0);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        continue;
+      }
       ctx.strokeText(text, x, y);
       ctx.fillText(text, x, y);
     }
@@ -481,6 +494,52 @@ function drawVignette(ctx, world, t, cw, ch) {
   g.addColorStop(1, `rgba(${WINE_RGB}, ${alpha})`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, cw, ch);
+}
+
+// The edge of the screen lights red on the side a blow came from; a blow with no place lights the whole rim faintly.
+let hurtSprite = null;
+function drawHurtEdge(ctx, fx, cw, ch) {
+  if (fx.hurts.length === 0) return;
+  if (!hurtSprite) {
+    hurtSprite = makeSpriteCanvas(128);
+    const g = hurtSprite.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, a] of [[0, 0.95], [0.35, 0.6], [0.7, 0.18], [1, 0]]) grad.addColorStop(at, `rgba(${WINE_RGB}, ${a})`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  }
+  const long = Math.max(cw, ch) * 0.42;
+  const deep = Math.min(cw, ch) * 0.24;
+  for (const h of fx.hurts) {
+    const u = h.t / HURT_LIFE;
+    ctx.globalAlpha = h.k * (1 - u) * (1 - u);
+    const sides = h.ang === null ? [0, Math.PI / 2, Math.PI, -Math.PI / 2] : [h.ang];
+    for (const ang of sides) {
+      const cs = Math.cos(ang);
+      const sn = Math.sin(ang);
+      const far = Math.min(cw / 2 / Math.max(1e-6, Math.abs(cs)), ch / 2 / Math.max(1e-6, Math.abs(sn))); // to the edge of the screen
+      const side = cw * Math.abs(sn) > ch * Math.abs(cs); // the ray leaves by the top or the bottom
+      const rx = side ? long : deep;
+      const ry = side ? deep : long;
+      ctx.drawImage(hurtSprite, cw / 2 + cs * far - rx, ch / 2 + sn * far - ry, 2 * rx, 2 * ry);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// The life he has just lost stays on his bar as a pale strip for a moment, then drains. Render-only, like his timers.
+const LAG_WAIT = 0.25; // seconds before it drains
+const LAG_SPEED = 0.9; // share of the bar per second
+const hpLag = { world: null, frac: 1, from: 0, last: -1, now: 1 };
+export function trackHpLag(s, world, t) {
+  const frac = Math.max(0, world.player.hp / world.heroStats.maxHp);
+  if (s.world !== world || t < s.last) Object.assign(s, { world, frac, now: frac, from: t, last: t });
+  if (frac < s.now) s.from = t; // a new blow: the strip waits again
+  s.now = frac;
+  if (t - s.from > LAG_WAIT) s.frac -= LAG_SPEED * (t - s.last);
+  s.frac = Math.max(s.frac, frac);
+  s.last = t;
+  return s.frac;
 }
 
 // The Matriarch's effects. They keep their own fades, so the generic alpha of step 7 skips them.
@@ -836,10 +895,13 @@ function orbitScale(world) {
 }
 
 // fx: effects state from createFx, or null for no effects (the screenshot tool draws that way).
+// opts.scene: the state from deathScene or riseScene while he dies or comes into the run: he is drawn over the world, with what killed him (world.death).
+// opts.atmosphere: stains, mist, shadows and light on the floor (render/atmosphere.js).
 // opts: shake, numbers, reducedMotion and puppets ({ cache, rigs, hero, boss }; the enemy types, the hero and the Matriarch drawn as paper puppets). The shake moves a local camera copy only, never cam.
 export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {}) {
-  const { shake = true, numbers = true, reducedMotion = false } = opts;
+  const { shake = true, numbers = true, reducedMotion = false, atmosphere = false } = opts;
   const puppets = opts.puppets ?? null;
+  const scene = opts.scene ?? null;
   const zd = view.zoom * (view.dpr || 1); // device pixels per world unit
   const zoom = view.zoom;
   const cw = ctx.canvas.width;
@@ -860,7 +922,11 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   };
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (fx && prepareDeaths(ctx, zd)) prepareElites(ctx, puppets, cache, zoom, reducedMotion); // under the floor, which covers them
+  if (scene?.black) { // nothing of the world shows
+    drawHeroDeath(ctx, scene, { x: toX(p.x), y: toY(p.y), zd, cw, ch });
+    return;
+  }
+  if (fx && !scene && prepareDeaths(ctx, zd)) prepareElites(ctx, puppets, cache, zoom, reducedMotion); // under the floor, which covers them
 
   // 1. Floor: a 256-unit tile used as a repeating pattern, shifted by the camera.
   const tile = cache.get('floor', FLOOR_TILE, zoom);
@@ -876,6 +942,8 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   if (fx) for (const d of fx.explosions) drawDeathPool(ctx, d, toX(d.x), toY(d.y + BOSS_FEET - 14), zd);
   if (fx) drawSpits(ctx, fx, 'miss', toX, toY, zd, cw, ch);
   if (fx) drawInk(ctx, fx, toX, toY, zd);
+
+  if (atmosphere) drawAtmosphere(ctx, world, toX, toY, zd, cw, ch, t, { still: reducedMotion, scene: !!scene });
 
   // 2. Vein Pools lie on the floor, under everything else.
   for (const pool of world.pools.items) {
@@ -920,22 +988,14 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   const blinking = heroBlinking(t) || (p.invulnT > 0 && Math.floor(p.invulnT / 0.1) % 2 === 0);
   const bossState = puppets?.boss && world.boss ? trackBossTimers(bossTimers, world, t, bossTimerOut, reducedMotion) : null;
 
-  for (const a of actors) {
-    if (a.still !== undefined) { // her body falling apart: only an item of fx.explosions has the field
-      drawBossCorpse(ctx, a, puppets, cache, zoom, zd, toX(a.x), toY(a.y));
-      continue;
-    }
-    if (a !== p) {
-      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState, world.time);
-      continue;
-    }
-
+  // down: px he is drawn lower; shut: his eye is closed; again: only his body, seen through the Matriarch.
+  const drawHero = (down, shut, again = false) => {
     // Hero: pivot at the eye, on the ground (bottom of the sprite).
     const size = cache.worldSize('hero');
     const pivotX = toX(p.x - size.w / 2 + HERO_EYE_X * size.w);
-    const pivotY = toY(p.y + size.h / 2);
-    drawRewards(drawRewardBehind);
-    const lashes = world.effects.filter((e) => e.kind === 'lash');
+    const pivotY = toY(p.y + size.h / 2) + down;
+    if (!again) drawRewards(drawRewardBehind);
+    const lashes = scene || again ? [] : world.effects.filter((e) => e.kind === 'lash');
     const lash = lashes.length === 0 ? null : {
       feet: lashes.flatMap(lashFeet),
       draw: () => drawLashes(ctx, lashes, toX(p.x), toY(p.y), zd, reducedMotion, p.facing),
@@ -945,14 +1005,14 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
       const pose = heroPuppetPose(p.animT, { moving: p.moving, swipeT: heroTimerOut.swipeT, hurtT: heroTimerOut.hurtT, reducedMotion });
       const extras = heroExtras(puppets.hero, world.inventory?.passives ?? {}, puppets.accessory); // the title's world has none
       const tipState = { moving: p.moving, reducedMotion };
-      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, blinking, extras, (x) => tipPose(p.animT, tipState, x), lash);
-      continue;
+      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, shut, extras, (x) => tipPose(p.animT, tipState, x), lash);
+      return;
     }
     // No puppet parts (they did not load): the whole sprite with the breathing and hop pose, over his tentacles.
     ctx.setTransform(1, 0, 0, 1, 0, 0); // the hero's translate builds on the transform, so start from identity
     lash?.draw();
     const heroPoseNow = heroPose(p.animT, p.moving, heroPoseOut);
-    const c = cache.get(blinking ? 'hero-blink' : 'hero', size.h, zoom);
+    const c = cache.get(shut ? 'hero-blink' : 'hero', size.h, zoom);
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.rotate(heroPoseNow.rot * p.facing);
@@ -960,6 +1020,30 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.translate(0, heroPoseNow.oy * zd);
     ctx.drawImage(c, -HERO_EYE_X * c.width, -c.height);
     ctx.restore();
+  };
+
+  let heroDrawn = false;
+  for (const a of actors) {
+    if (a.still !== undefined) { // her body falling apart: only an item of fx.explosions has the field
+      drawBossCorpse(ctx, a, puppets, cache, zoom, zd, toX(a.x), toY(a.y));
+      continue;
+    }
+    if (a !== p) {
+      const through = heroDrawn && !scene ? coverAlpha(a, p) : 1;
+      if (through < 1) ctx.globalAlpha = through;
+      drawEnemy(ctx, a, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState, world.time);
+      if (through < 1) ctx.globalAlpha = 1;
+      if (heroDrawn && !scene && a === world.boss && !a.buried && Math.abs(a.x - p.x) < a.radius && Math.abs(a.y - p.y) < a.radius) {
+        ctx.globalAlpha = 0.6; // she covers him: he shows through her
+        drawHero(0, blinking, true);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+      }
+      continue;
+    }
+
+    heroDrawn = true;
+    if (!scene) drawHero(0, blinking); // in a scene he is drawn over everything (step 11)
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); // enemies leave their own matrix set; the shots below draw in screen space
   if (fx) {
@@ -1029,16 +1113,41 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   }
 
   // 8. Hero health bar, 36 units below the hero's centre.
-  const barX = toX(p.x - 20);
-  const barY = toY(p.y + 36);
-  ctx.fillStyle = '#010101';
-  ctx.fillRect(barX, barY, 40 * zd, 5 * zd);
-  ctx.fillStyle = '#b0213a';
-  ctx.fillRect(barX, barY, 40 * zd * Math.max(0, p.hp / world.heroStats.maxHp), 5 * zd);
+  if (!scene) {
+    const barX = toX(p.x - 20);
+    const barY = toY(p.y + 36);
+    ctx.fillStyle = '#010101';
+    ctx.fillRect(barX, barY, 40 * zd, 5 * zd);
+    if (fx) {
+      ctx.fillStyle = BONE;
+      ctx.fillRect(barX, barY, 40 * zd * trackHpLag(hpLag, world, t), 5 * zd);
+    }
+    ctx.fillStyle = '#b0213a';
+    ctx.fillRect(barX, barY, 40 * zd * Math.max(0, p.hp / world.heroStats.maxHp), 5 * zd);
+  }
 
   // 9. Vignette over the whole screen (only with effects).
+  if (fx) drawHurtEdge(ctx, fx, cw, ch);
   if (fx) drawVignette(ctx, world, t, cw, ch);
 
   // 10. Matriarch arrow, over the world and under the DOM HUD.
-  drawBossArrow(ctx, world, cam, view, t, reducedMotion, opts.coarse);
+  if (!scene) drawBossArrow(ctx, world, cam, view, t, reducedMotion, opts.coarse);
+
+  // 11. The hero's death or his start, over everything.
+  if (scene) {
+    const { foe, shot, by } = world.death ?? {};
+    const killer = () => {
+      if (foe && foe.hp > 0) drawEnemy(ctx, foe, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState, world.time);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (shot) drawShot(ctx, shot, toX(shot.x), toY(shot.y), zd, reducedMotion);
+      const sweep = by === 'sweep' && world.effects.find((e) => e.type === 'sweep');
+      if (sweep) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        drawSweep(ctx, sweep, toX(sweep.x), toY(sweep.y), zd, reducedMotion);
+        ctx.restore();
+      }
+    };
+    drawHeroDeath(ctx, scene, { x: toX(p.x), y: toY(p.y), zd, cw, ch, killer, small: !foe || foe.radius < 30, hero: drawHero });
+  }
 }

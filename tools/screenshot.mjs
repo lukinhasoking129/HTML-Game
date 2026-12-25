@@ -15,18 +15,19 @@ const EDGE_DEFAULT = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\mse
 // Runs inside the page (serialized with toString): plays a run with the game's loop frozen,
 // then draws one frame by hand so the picture is exactly the chosen moment.
 async function playGame(dpr) {
-  for (let i = 0; i < 100 && !(window.__ui && document.querySelector('.ag-start, .ag-btn-big')); i++) {
+  for (let i = 0; i < 100 && !(window.__ui && document.querySelector('.ag-start, .ag-mode--play .ag-strip')); i++) {
     await new Promise((resolve) => setTimeout(resolve, 100)); // opening or title screen still mounting, or the UI handle not set yet
   }
   if (window.__ui.mode === 'start') window.__ui.setMode('title'); // the opening screen (src/ui/start.js) opens the title
-  for (let i = 0; i < 100 && !document.querySelector('.ag-btn-big'); i++) {
+  for (let i = 0; i < 100 && !document.querySelector('.ag-mode--play .ag-strip'); i++) {
     await new Promise((resolve) => setTimeout(resolve, 100)); // title screen still mounting
   }
-  document.querySelector('.ag-btn-big').click();
+  document.querySelector('.ag-mode--play .ag-strip').click();
   if (window.__ui.mode === 'howto') {
     // A first run shows How to play (a fresh profile every time): press its button, as a player would, so the run starts.
     [...document.querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)).click();
   }
+  window.__ui.setMode('run'); // past the scene that starts a run
   window.requestAnimationFrame = () => 0; // freeze the game's own loop
   await new Promise((resolve) => setTimeout(resolve, 150)); // let its last pending frame run
   const W = await import('/src/game/world.js');

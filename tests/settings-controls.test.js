@@ -64,7 +64,7 @@ globalThis.document = {
 const settingsScreen = await import('../src/ui/settings.js');
 const { moveFocus, nudgeRange } = await import('../src/ui/focusnav.js');
 
-const SETTINGS = { master: 0.8, music: 0.6, sfx: 0.8, muted: false, shake: true, reducedMotion: false, damageNumbers: true, showFps: false };
+const SETTINGS = { master: 0.8, music: 0.6, sfx: 0.8, muted: false, shake: true, reducedMotion: false, damageNumbers: true, atmosphere: true, showFps: false };
 
 function open(onChange = () => {}) {
   const root = new FakeEl('div');
@@ -82,9 +82,9 @@ test('Settings opens with the first slider focused', () => {
 test('up and down reach the sliders, the checkboxes and Back, then wrap', () => {
   const root = open();
   const order = [];
-  for (let i = 0; i < 7; i++) order.push(moveFocus(root, 'next'));
+  for (let i = 0; i < 8; i++) order.push(moveFocus(root, 'next'));
   const names = order.map((el) => el.id || el.textContent || el.type);
-  assert.deepEqual(names, ['ag-set-music', 'ag-set-sfx', 'checkbox', 'checkbox', 'checkbox', 'checkbox', 'Back']);
+  assert.deepEqual(names, ['ag-set-music', 'ag-set-sfx', 'checkbox', 'checkbox', 'checkbox', 'checkbox', 'checkbox', 'Back']);
   assert.equal(moveFocus(root, 'next').id, 'ag-set-master');
   assert.equal(moveFocus(root, 'prev').textContent, 'Back');
 });

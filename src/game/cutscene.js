@@ -35,10 +35,19 @@ function layerAt(layer, f) {
   return { src: layer.src, depth: layer.depth, ...tween({ from, to }, e) };
 }
 
-export function cutsceneAt(id, t, reducedMotion = false) {
-  const shots = CUTSCENES[id].shots;
-  const total = cutsceneLength(id);
+// origin: the stage point the scene is built around, plus the size of its design (scale) and of its close-ups (push).
+// A camera end or a layer marked anchored is written around the stage centre and lands around the origin.
+export function cutsceneAt(id, t, reducedMotion = false, origin = { x: 640, y: 360 }) {
+  return frameAt(CUTSCENES[id].shots, t, reducedMotion, origin);
+}
+
+export function frameAt(shots, t, reducedMotion = false, origin = { x: 640, y: 360 }) {
+  const total = shots.reduce((sum, shot) => sum + shot.dur, 0);
   const time = Math.min(Math.max(t, 0), total);
+  const { x: ax, y: ay, scale: as = 1, push = 1 } = origin;
+  const anchorCamera = (c) => (c.anchored
+    ? { x: ax + (c.x - 640) * as, y: ay + (c.y - 360) * as, zoom: 1 + (c.zoom - 1) * push }
+    : c);
 
   // Stops on the last shot at the end, so its start is the total minus its length.
   let start = 0;
@@ -55,7 +64,7 @@ export function cutsceneAt(id, t, reducedMotion = false) {
 
   // Ink and fade. With reducedMotion an ink change becomes a plain fade.
   const inKind = reducedMotion && shot.in === 'ink' ? 'fade' : shot.in;
-  const outKind = !next ? 'end' : reducedMotion && next.in === 'ink' ? 'fade' : next.in;
+  const outKind = !next ? shot.out ?? 'end' : reducedMotion && next.in === 'ink' ? 'fade' : next.in;
   const down = 1 - clamp01(local / TRANS);
   const up = clamp01((local - (shot.dur - TRANS)) / TRANS);
   const upEnd = clamp01((local - (shot.dur - END)) / END);
@@ -75,13 +84,30 @@ export function cutsceneAt(id, t, reducedMotion = false) {
   const eyes = shot.eyes ? tween(shot.eyes, e) : null;
   if (eyes) eyes.count = Math.round(eyes.count);
 
+  const camera = tween({ from: anchorCamera(shot.camera.from), to: anchorCamera(shot.camera.to) }, reducedMotion ? 0 : e);
+  const layers = shot.layers.map((layer) => {
+    const out = layerAt(layer, f);
+    if (layer.anchored) out.anchor = { x: ax, y: ay, s: as };
+    if (layer.clip !== undefined) out.clip = layer.clip;
+    if (layer.over) out.over = true;
+    return out;
+  });
+
+  // shot.burst = [at, len]: a blast from the anchor, k 0..1. None with reducedMotion (it flashes).
+  let burst = null;
+  if (shot.burst && !reducedMotion) {
+    const [at, len] = shot.burst;
+    if (local >= at) burst = { k: clamp01((local - at) / len), x: ax, y: ay, s: as };
+  }
+
   return {
+    burst,
     done: t >= total,
     index,
     local,
     dur: shot.dur,
-    camera: tween(shot.camera, reducedMotion ? 0 : e),
-    layers: shot.layers.map((layer) => layerAt(layer, f)),
+    camera,
+    layers,
     eyes,
     caption,
     chars,

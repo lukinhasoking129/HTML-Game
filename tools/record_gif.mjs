@@ -107,6 +107,7 @@ async function setup(ticks, zoom) {
       window.__ui.setMode('levelup');
     },
     matriarch() {
+      g.bossCutsceneShown = true; // the GIF shows the fight, not her birth cutscene
       g.enemies.items.length = 0;
       this.jump(479.9);
       g.waveIndex = Infinity; // none of the special waves the jump skipped

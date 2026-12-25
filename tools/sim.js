@@ -229,6 +229,7 @@ function resolveLevelUps(world) {
 export function runSim({ seed, bot, minutes = 8, mortal = false, dt = 1 / 60, shop = {} }) {
   if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
   const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop });
+  world.bossCutsceneShown = true; // headless: no birth cutscene, she is placed when she is due
   world.invincible = !mortal;
   const move = BOTS[bot]({ x: world.player.x, y: world.player.y });
   const end = minutes * 60;
@@ -261,6 +262,7 @@ export function runSim({ seed, bot, minutes = 8, mortal = false, dt = 1 / 60, sh
 export function runEndless({ seed, bot, minutes = 20, mortal = false, dt = 1 / 60, shop = {} }) {
   if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
   const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop });
+  world.bossCutsceneShown = true; // headless: no birth cutscene, she is placed when she is due
   world.invincible = !mortal;
   setupEndless(world);
   const move = BOTS[bot]({ x: world.player.x, y: world.player.y });
@@ -336,6 +338,7 @@ export function runBossRush({ seed, bot, mortal = false, dt = 1 / 60, limit = 60
 export function runFull({ seed, bot, hard = false, mortal = false, dt = 1 / 60, shop = {}, limit = 900 }) {
   if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
   const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop, hard });
+  world.bossCutsceneShown = true; // headless: no birth cutscene, she is placed when she is due
   world.invincible = !mortal;
   const move = BOTS[bot]({ x: world.player.x, y: world.player.y });
   const ratio = () => world.player.hp / world.heroStats.maxHp;

@@ -27,6 +27,12 @@ const SHOTS = {
     [5, 'Her brood goes blind, and the abyss sleeps.'],
     [5, 'But what closes... can open again.'],
   ],
+  bossBirth: [
+    [1.6, null],
+    [2.6, 'THE MATRIARCH AWAKENS'],
+    [0.4, null],
+    [1.3, null],
+  ],
   hardWin: [
     [4, 'The mother-eye sinks, and this time it stays shut.'],
     [5, 'Her brood turns, looking for a new eye.'],
@@ -35,7 +41,7 @@ const SHOTS = {
   ],
 };
 
-const LENGTHS = { intro: 23, rushIntro: 8, rushWin: 6, win: 14.5, hardWin: 17.5 };
+const LENGTHS = { intro: 23, rushIntro: 8, rushWin: 6, win: 14.5, hardWin: 17.5, bossBirth: 5.9 };
 const IDS = Object.keys(SHOTS);
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, msg ?? `${a} != ${b}`);
@@ -128,6 +134,14 @@ test('fade is 1 at the start of a fade-in scene and falls to 0 after 0.45 s', ()
   }
 });
 
+test('bossBirth goes back to the game without fading: the last frame is the whole view, as captured', () => {
+  const origin = { x: 760, y: 333, scale: 1, push: 1 };
+  near(cutsceneAt('bossBirth', 0, false, origin).fade, 0);
+  const last = cutsceneAt('bossBirth', 5.9, false, origin);
+  near(last.fade, 0, 'no fade to black');
+  assert.deepEqual(last.camera, { x: 640, y: 360, zoom: 1 });
+});
+
 test('rushWin starts with a cut, not from black', () => {
   near(cutsceneAt('rushWin', 0).fade, 0);
 });
@@ -200,7 +214,7 @@ test('times before 0 and after the end are clamped to the scene', () => {
 
 test('state has exactly the fields of the spec', () => {
   const s = cutsceneAt('intro', 7);
-  assert.deepEqual(Object.keys(s).sort(), ['camera', 'caption', 'captionAlpha', 'chars', 'done', 'dur', 'eyes',
+  assert.deepEqual(Object.keys(s).sort(), ['burst', 'camera', 'caption', 'captionAlpha', 'chars', 'done', 'dur', 'eyes',
     'fade', 'index', 'ink', 'layers', 'local', 'logo', 'shake', 'tint']);
   assert.deepEqual(Object.keys(s.camera).sort(), ['x', 'y', 'zoom']);
   assert.deepEqual(Object.keys(s.layers[0]).sort(), ['alpha', 'depth', 'dx', 'dy', 'scale', 'src']);
@@ -242,3 +256,57 @@ for (const id of IDS) {
     }
   });
 }
+
+
+import * as cutsceneModule from '../src/game/cutscene.js';
+
+// Origin (Task 2 of memoria/plano.md): anchored layers and camera move by origin minus the stage centre.
+test('origin: the default origin gives the same frame as before, for every scene, normal and reducedMotion', () => {
+  for (const id of IDS) {
+    for (const reduced of [false, true]) {
+      for (const [t, s] of samples(id, reduced)) {
+        assert.deepEqual(cutsceneAt(id, t, reduced, { x: 640, y: 360 }), s, `${id} at ${t}s (reduced ${reduced})`);
+      }
+    }
+  }
+});
+
+test('origin: anchored camera ends and layers are placed around the origin; plain ones do not move', () => {
+  const layers = [
+    { src: 'a', depth: 1, from: { dx: 10, dy: 20 }, to: { dx: 10, dy: 20 }, anchored: true, clip: 450 },
+    { src: 'b', depth: 1, from: { dx: 5, dy: 5 }, to: { dx: 5, dy: 5 } },
+  ];
+  const shots = [{
+    dur: 4, in: 'cut', caption: null,
+    camera: { from: { x: 640, y: 360, zoom: 1 }, to: { x: 700, y: 330, zoom: 1.7, anchored: true } },
+    layers,
+  }];
+  const origin = { x: 900, y: 200, scale: 0.5, push: 2 };
+  const start = cutsceneModule.frameAt(shots, 0, false, origin);
+  const end = cutsceneModule.frameAt(shots, 4, false, origin);
+  assert.deepEqual(start.camera, { x: 640, y: 360, zoom: 1 }, 'a plain camera end does not move');
+  near(end.camera.x, 900 + 60 * 0.5, 'camera x is measured from the origin, in design units');
+  near(end.camera.y, 200 - 30 * 0.5, 'camera y');
+  near(end.camera.zoom, 1 + 0.7 * 2, 'push scales the zoom');
+  const [a, b] = end.layers;
+  assert.deepEqual(a.anchor, { x: 900, y: 200, s: 0.5 });
+  assert.equal(a.clip, 450);
+  assert.equal(b.anchor, undefined);
+  assert.equal(b.clip, undefined);
+  assert.equal(a.dx, 10, 'the offset stays in design units; drawCutscene maps it');
+});
+
+test('bossBirth ends with a blast: energy bursts from her as the last shot starts, the screen shakes hard and both are over at the end', () => {
+  const origin = { x: 760, y: 333, scale: 1, push: 1 };
+  assert.equal(cutsceneAt('bossBirth', 4.5, false, origin).burst, null, 'nothing before the blast');
+  const hit = cutsceneAt('bossBirth', 4.62, false, origin);
+  assert.ok(hit.burst.k >= 0 && hit.burst.k < 0.1, `k ${hit.burst.k}`);
+  assert.deepEqual([hit.burst.x, hit.burst.y, hit.burst.s], [760, 333, 1], 'it comes from where she stands');
+  assert.ok(hit.shake >= 25, `shake ${hit.shake}`);
+  const last = cutsceneAt('bossBirth', 5.9, false, origin);
+  assert.equal(last.burst.k, 1);
+  assert.equal(last.shake, 0, 'the picture is still when the game takes over');
+  const calm = cutsceneAt('bossBirth', 4.62, true, origin);
+  assert.equal(calm.burst, null, 'no flash with reduced motion');
+  assert.equal(calm.shake, 0);
+});

@@ -19,6 +19,7 @@ const boon = (id) => ({ kind: 'boon', id, big: id.startsWith('big') });
 
 function endlessWorld(seed) {
   const world = createWorld({ seed });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   setupEndless(world);
   world.invincible = true;
   return world;
@@ -148,6 +149,7 @@ test('endless: a full pool never gives up an uncollected big chest for the new o
 
 test('normal mode: her death leaves no chest', () => {
   const world = createWorld({ seed: 50 });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   world.time = BOSS.at;
   stepWorld(world, DT, NO_MOVE);
   kill(world);

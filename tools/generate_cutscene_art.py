@@ -109,6 +109,35 @@ def write_layer(name, items):
     print(f'{name}: {head.split(chr(34))[3]}, {len(items)} shapes')
 
 
+def write_fitted(name, items, cx, cy, height):
+    """a layer drawn big and placed small: its points are scaled to `height` stage units and centred on (cx, cy). The whole
+    drawing goes in one transformed group, so gradients and blurs shrink with it."""
+    pts = [q for it in items for c in contours(it[1]) for q in c]
+    x0, x1 = min(x for x, _ in pts), max(x for x, _ in pts)
+    y0, y1 = min(y for _, y in pts), max(y for _, y in pts)
+    k = height / (y1 - y0)
+    vb = (cx - (x1 - x0) * k / 2, cy - height / 2, (x1 - x0) * k, height)
+    head, body = markup(items, vb)
+    tx, ty = vb[0] - x0 * k, vb[1] - y0 * k
+    (OUT / name).write_text(f'{head}\n<g transform="translate({tx:.2f} {ty:.2f}) scale({k:.5f})">\n{body}\n</g>\n</svg>\n',
+                            encoding='utf-8', newline='\n')
+    print(f'{name}: {head.split(chr(34))[3]}, {len(items)} shapes')
+
+
+def write_placed(name, source, cx, cy, height):
+    """a layer that is an existing sprite (assets/<source>), nested whole, `height` stage units tall and centred on (cx, cy)."""
+    svg = (ROOT / 'assets' / source).read_text(encoding='utf-8')
+    box = re.search(r'viewBox="([^"]+)"', svg).group(1)
+    w = height * float(box.split()[2]) / float(box.split()[3])
+    x, y = cx - w / 2, cy - height / 2
+    inner = svg[svg.index('>', svg.index('<svg')) + 1:svg.rindex('</svg>')].strip()
+    (OUT / name).write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x:.1f} {y:.1f} {w:.1f} {height:.1f}" width="{w:.0f}" height="{height:.0f}">\n'
+        f'<svg x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{height:.1f}" viewBox="{box}">\n{inner}\n</svg>\n</svg>\n',
+        encoding='utf-8', newline='\n')
+    print(f'{name}: {x:.1f} {y:.1f} {w:.1f} {height:.1f}, from {source}')
+
+
 def cut(p, rnd, step=26, amt=2.2, jit=1.2):
     """scissor edge: long sides get crooked points in between, and every corner moves a little."""
     return G.jitter(G.wobble(p, rnd, step, amt), jit, rnd)
@@ -802,6 +831,74 @@ def eye_red():
         + paper_eye('heye', cx, cy, R, RED_IRIS, rnd, brim=True) + [dither(back)]
 
 
+# ---------------------------------------------------------------- her birth, over the frozen arena (Normal, Hard, Endless)
+# Design units around the stage centre, as drawn over a 1920 x 1080 capture: she stands BIRTH_H tall centred on (640, 360),
+# the size and place the game draws her next, and the floor breaks open at her feet, on BIRTH_GROUND.
+BIRTH_H = 201.3
+BIRTH_GROUND = 450
+
+
+def slab(x, y, w, h, tilt, rnd):
+    """one broken piece of floor, seen from above and in front."""
+    c, sn = math.cos(tilt), math.sin(tilt)
+    q = [(-w / 2, -h * 0.15), (-w * 0.22, -h / 2), (w * 0.3, -h * 0.42), (w / 2, h * 0.05), (w * 0.2, h / 2), (-w * 0.33, h * 0.4)]
+    return cut([(x + px * c - py * sn, y + px * sn + py * c) for px, py in q], rnd, 12, 1.6, 0.8)
+
+
+def birth_layers():
+    rnd = random.Random(701)
+    cx, gy = 640, BIRTH_GROUND
+    L = {}
+    # the crack: a torn hole lit from below, with jagged splits running out, flattened to lie on the floor
+    glow = oval('birth-glow', cx, gy, 215, 80, [(0, WINE['hot'], 0.75), (0.45, WINE['light'], 0.4), (1, WINE['light'], 0)])
+    crack = [(glow, ellipse(cx, gy, 215, 80, 36, rnd, 0.04))]
+    splits, veins = [], []
+    for i in range(11):
+        a = i / 11 * math.tau + rnd.uniform(-0.18, 0.18)
+        reach = rnd.uniform(132, 205)
+        line = []
+        for j in range(6):
+            f = j / 5
+            aa = a + (rnd.uniform(-0.2, 0.2) if 0 < j < 5 else 0)
+            line.append((cx + math.cos(aa) * (40 + (reach - 40) * f), gy + math.sin(aa) * (40 + (reach - 40) * f) * 0.36))
+        width = rnd.uniform(9, 14)
+        side = [(-math.sin(a) * 0.36, math.cos(a))]
+        up = [(x + side[0][0] * width * (1 - j / 5), y + side[0][1] * width * (1 - j / 5)) for j, (x, y) in enumerate(line)]
+        down = [(x - side[0][0] * width * (1 - j / 5), y - side[0][1] * width * (1 - j / 5)) for j, (x, y) in enumerate(line)]
+        splits.append(pos(up + down[::-1][1:]))
+        veins.append(pos([(x * 0.5 + ux * 0.5, y * 0.5 + uy * 0.5) for (x, y), (ux, uy) in zip(line[:4], up[:4])] + line[:4][::-1]))
+    hole = cut(ellipse(cx, gy, 112, 36, 18, rnd, 0.16), rnd, 18, 3)
+    crack += [(alpha(WINE['core'], 0.9), [pos(G.outline(p, 3.5, rnd)) for p in splits], blur(2)), (BLACK, splits),
+              (WINE['hot'], veins), rim(hole, WINE['core'], 3, rnd), (VOID, hole),
+              (oval('birth-deep', cx, gy + 14, 86, 24, [(0, WINE['base'], 0.9), (1, WINE['base'], 0)]), ellipse(cx, gy + 14, 86, 24, 24, rnd, 0.02))]
+    L['birth-crack.svg'] = crack
+    # the lip: slabs thrown up around the near half of the hole, in front of her base
+    lip = []
+    for i, (dx, dy, w, h, tilt) in enumerate([(-122, -2, 62, 30, -0.5), (122, -4, 66, 32, 0.55), (-82, 24, 70, 34, -0.28),
+                                              (84, 22, 74, 36, 0.3), (-30, 38, 78, 34, -0.1), (38, 40, 70, 32, 0.14)]):
+        p = slab(cx + dx, gy + dy, w, h, tilt, rnd)
+        lip += [drop(p, 4, 0, 6, 0.6), rim(p, mix(PALE, WINE['core'], 0.5), 2.2, rnd, (0, -1.6)),
+                (mix(BLACK, WINE['deep'], 0.55 + 0.05 * (i % 3)), p)]
+    for _ in range(12):   # loose chips
+        x, y = cx + rnd.uniform(-190, 190), gy + rnd.uniform(14, 62)
+        p = slab(x, y, rnd.uniform(10, 24), rnd.uniform(8, 15), rnd.uniform(-1, 1), rnd)
+        lip += [rim(p, mix(PALE, WINE['core'], 0.5), 1.4, rnd, (0, -1)), (mix(BLACK, WINE['deep'], 0.7), p)]
+    L['birth-lip.svg'] = lip
+    # dust: flat paper puffs rolling out of the hole
+    dust = []
+    for i, (dx, dy, r) in enumerate([(-150, -6, 34), (-108, -28, 26), (148, -10, 36), (110, -34, 24), (-176, 18, 22), (180, 16, 24)]):
+        p = cut(ellipse(cx + dx, gy + dy, r * 1.2, r * 0.8, 12, rnd, 0.14), rnd, 14, 3)
+        dust.append((alpha(mix(PALE, WINE['deep'], 0.45), 0.55), p, blur(1.5)))
+        dust.append((alpha(mix(PALE, WINE['deep'], 0.2), 0.35), move(p, rnd.uniform(-6, 6), -r * 0.35), blur(1.5)))
+    L['birth-dust.svg'] = dust
+    return L
+
+
+def birth_matriarch(layers):
+    """the mother of the Boss Rush scene without the light pouring from her eye: only the paper she is made of."""
+    return [it for it in layers['rush-matriarch.svg'] if not any('mix-blend-mode' in x for x in it[2:])]
+
+
 # ---------------------------------------------------------------- the sample frames
 CARDS = {
     'quadro-1-abertura': ('Beneath the world, the dark keeps an eye.', PALE),
@@ -886,7 +983,10 @@ if __name__ == '__main__':
     layers = {**intro_layers(), **eye_layers(), **rush_layers()}
     layers.update({**horde_layers(), **rush_layers(dead=True), 'matriarch-shut.svg': matriarch_shut(layers),
                    'hard-light.svg': hard_light(layers), 'watcher-eye-red.svg': eye_red()})
+    layers.update(birth_layers())
     for name, items in layers.items():
         write_layer(name, items)
+    write_fitted('birth-matriarch.svg', birth_matriarch(layers), 640, 360, BIRTH_H)
+    write_placed('birth-ingame.svg', 'enemy-matriarch.svg', 640, 360, BIRTH_H)
     if '--frames' in sys.argv[1:]:
         frames(layers)

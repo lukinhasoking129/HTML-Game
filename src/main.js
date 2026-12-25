@@ -19,6 +19,8 @@ import { loadRig, loadEliteRigs, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
 import { drawCutscene, stageFit } from './render/cutscene.js';
 import { cutsceneAt, layersOf } from './game/cutscene.js';
+import { birthSpot, finishBirth } from './game/boss.js';
+import { birthOrigin } from './render/cutscenebirth.js';
 import { createMenuScene, menuScale } from './render/menuscene.js';
 import { loadLayers, rasterize, maxZoom } from './render/cutsceneart.js';
 import { CUTSCENES } from './data/cutscenes.js';
@@ -94,6 +96,8 @@ let slowStarted = false; // level-up slow motion already started for the current
 let victorySlow = false; // the Matriarch's slow motion already started for this run
 let mode = 'title'; // the screen on show; resize() below already reads it
 let cutId = 'intro', cutT = 0, cutThen = 'title'; // the cutscene on screen: its id, its time, and the screen after it ('title', 'gameover' or 'run')
+let skipRoar = false; // the cutscene already played her roar: the event at the end stays silent
+let cutBirth = null; // while her birth plays: { spot (world), backdrop (the frozen picture), origin (cutsceneAt) }
 let runMode = 'normal'; // 'normal', 'bossrush' or 'endless'; Retry keeps the mode
 let hardOn = false; // the title's Hard switch: session only, not saved; applies to normal runs
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
@@ -502,6 +506,7 @@ function startFromStart() {
 
 // Plays a cutscene, then shows the screen named by then ('title', 'gameover' or 'run').
 function playCutscene(id, then) {
+  if (id !== 'bossBirth') cutBirth = null;
   cutId = id;
   cutT = 0;
   cutThen = then;
@@ -509,14 +514,33 @@ function playCutscene(id, then) {
   show('cutscene');
 }
 
+// The Matriarch is due for the first time: the game picture just drawn is frozen and her birth plays over it.
+function startBirth() {
+  const picture = document.createElement('canvas');
+  picture.width = canvas.width;
+  picture.height = canvas.height;
+  picture.getContext('2d').drawImage(canvas, 0, 0);
+  const spot = birthSpot(world);
+  const zd = world.view.zoom * world.view.dpr;
+  cutBirth = { spot, backdrop: { canvas: picture }, origin: birthOrigin(spot.x, spot.y, cam.x, cam.y, zd, canvas.width, canvas.height) };
+  playCutscene('bossBirth', 'run');
+}
+
 // Called when the cutscene ends or is skipped; mode guard keeps a late call from changing the screen.
 function finishCutscene() {
   if (mode !== 'cutscene') return;
   cutRaster = new Map(); // the layers take a lot of memory; the next scene draws its own
   cutRasterKey = '';
+  const born = cutBirth;
+  if (born) {
+    skipRoar = born.roared === true;
+    finishBirth(world, born.spot);
+    cutBirth = null;
+  }
   if (cutThen === 'gameover') show('gameover');
   else if (cutThen === 'run') show('run');
   else show('title');
+  if (born) hud.seenBoss(); // after show(): mounting the HUD resets it
 }
 
 // The current scene's layers, drawn once at the size they show at; redone when the scene or the canvas size changes.
@@ -534,7 +558,9 @@ function stepRaster() {
   }
   const { scale } = stageFit(canvas.width, canvas.height);
   const { shots } = CUTSCENES[cutId];
-  const made = rasterize(cutArt, [cutTodo.shift()], (src) => scale * maxZoom(shots, src), (w, h) => {
+  // The birth design is drawn bigger or smaller to match the frozen picture.
+  const fit = cutBirth ? cutBirth.origin.scale * Math.max(1, cutBirth.origin.push) : 1;
+  const made = rasterize(cutArt, [cutTodo.shift()], (src) => scale * fit * maxZoom(shots, src), (w, h) => {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
@@ -728,7 +754,7 @@ startLoop({
       if (cutReady()) cutT += dt;
       else if (!cutArt && (cutArtFailed || performance.now() - cutWaitSince > CUT_ART_WAIT_MS)) finishCutscene();
       if (aPress || bPress || startPress) cutsceneScreen.press();
-      if (cutsceneAt(cutId, cutT, settings.reducedMotion).done) finishCutscene();
+      if (cutsceneAt(cutId, cutT, settings.reducedMotion, cutBirth?.origin).done) finishCutscene();
     }
     perf.updateWork += performance.now() - t0;
   },
@@ -738,9 +764,14 @@ startLoop({
     fitCanvas(); // a scene starting or ending changes the size
     lerpIn(world, cam, alpha);
     if (mode === 'cutscene') {
-      const cs = cutsceneAt(cutId, cutT, settings.reducedMotion);
+      const cs = cutsceneAt(cutId, cutT, settings.reducedMotion, cutBirth?.origin);
+      if (cutBirth && !settings.shake) cs.shake = 0; // this one plays over the run, where the player turned shaking off
+      if (cutBirth && cs.burst && !cutBirth.roared) { // her roar lands on the blast, not when the run resumes
+        cutBirth.roared = true;
+        for (const c of cuesFor(cues, [{ type: 'bossIntro' }], performance.now() / 1000)) audio.play(c.id, c.rate);
+      }
       stepRaster();
-      drawCutscene(ctx, cutReady() ? cutRaster : new Map(), cs, canvas.width, canvas.height, cutT, settings.reducedMotion);
+      drawCutscene(ctx, cutReady() ? cutRaster : new Map(), cs, canvas.width, canvas.height, cutT, settings.reducedMotion, cutBirth?.backdrop);
       // the Skip delay counts real time too, so Skip works while the art is still loading
       cutsceneScreen.update(cs, Math.max(cutT, (performance.now() - cutWaitSince) / 1000), { bar: stageFit(window.innerWidth, window.innerHeight).bar });
     } else if (inMenu() && !cutArtFailed) { // without the art, the menus keep the arena floor behind them
@@ -756,12 +787,15 @@ startLoop({
         effect: wornEffect,
       });
     }
+    if (mode === 'run' && world.bossBirthPending) startBirth(); // the canvas holds this frame, and the camera matches it
     const previewCanvas = wardrobe.preview();
     if (mode === 'wardrobe' && previewCanvas) drawHeroPreview(previewCanvas, puppets, cache, world.player.animT, settings.reducedMotion, dpr, wornEffect);
     lerpOut(world, cam);
     // Sounds for this frame's events and the low-hp heartbeat; both run before the events are cleared.
     const soundNow = performance.now() / 1000;
-    for (const c of cuesFor(cues, world.events, soundNow)) audio.play(c.id, c.rate);
+    const heard = skipRoar ? world.events.filter((ev) => ev.type !== 'bossIntro') : world.events;
+    skipRoar = false; // her bossIntro is in this very frame's events
+    for (const c of cuesFor(cues, heard, soundNow)) audio.play(c.id, c.rate);
     if (mode === 'run' && heartDue(cues, soundNow, world.player.hp / world.heroStats.maxHp)) audio.play('heart');
     for (const ev of world.events) {
       if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);

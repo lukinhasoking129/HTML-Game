@@ -16,6 +16,7 @@ const mounds = (fx) => fx.decals.filter((d) => d.kind === 'mound');
 // A fight with only her, as in boss.test.js: no spawner, no weapons.
 function bossWorld(seed) {
   const world = createWorld({ seed });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   world.spawning = false;
   world.inventory.weapons = {};
   world.time = BOSS.at;

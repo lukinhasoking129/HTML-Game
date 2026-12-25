@@ -9,7 +9,7 @@ import { createPlayer, updatePlayer, updateRevivePush } from './player.js';
 import { spawnEnemy, updateEnemies } from './enemies.js';
 import { updateShots } from './shots.js';
 import { updateSpawner, updateDirector } from './spawner.js';
-import { spawnBoss, updateBoss } from './boss.js';
+import { spawnBoss, updateBoss, birthSpot } from './boss.js';
 import { updateWeapons } from './weapons/index.js';
 import { updateContact } from './combat.js';
 import { updateGems } from './pickups.js';
@@ -33,6 +33,8 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     waveIndex: 0, // next SPECIAL_WAVES entry
     boss: null, // the Matriarch while alive
     bossSpawned: false, // she is placed once she is due (retried while the pool is full)
+    bossCutsceneShown: false, // the birth cutscene has played this run; later births skip it (Endless round 2 on)
+    bossBirthPending: false, // the birth event fired and the cutscene has not placed her yet
     nextBossAt: BOSS.at, // seconds when she is due next; the endless mode moves it (src/game/endless.js)
     bossKills: 0, // endless: deaths so far
     nextBombAt: 0, // endless: no bomb falls before this time (src/game/items.js)
@@ -75,7 +77,15 @@ export function stepWorld(world, dt, move, { ignoreLevelUp = false } = {}) {
     updateSpawner(world, dt, (t, x, y) => spawnEnemy(world, t, x, y));
     updateDirector(world, (t, x, y, opts) => spawnEnemy(world, t, x, y, opts));
   }
-  if (!world.bossSpawned && world.time >= world.nextBossAt) spawnBoss(world);
+  if (!world.bossSpawned && world.time >= world.nextBossAt) {
+    if (world.bossCutsceneShown) spawnBoss(world);
+    else if (!world.bossBirthPending) {
+      // The first birth of the run plays its cutscene first; main.js places her with spawnBossAt when it ends.
+      world.bossBirthPending = true;
+      const spot = birthSpot(world);
+      world.events.push({ type: 'bossBirthDue', x: spot.x, y: spot.y });
+    }
+  }
   world.grid.clear();
   for (const e of world.enemies.items) if (!e.buried) world.grid.insert(e); // buried foes are not in the grid, so grid hits skip them
   updateRevivePush(world, dt);

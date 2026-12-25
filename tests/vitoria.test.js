@@ -14,6 +14,7 @@ const NO_MOVE = { x: 0, y: 0 };
 
 test('from the final blow to the victory screen takes 1.4 to 1.6 s of real time, with no jolt', () => {
   const world = createWorld({ seed: 6 });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   world.waveIndex = SPECIAL_WAVES.length;
   world.time = BOSS.at;
   stepWorld(world, STEP, NO_MOVE);

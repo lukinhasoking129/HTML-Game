@@ -162,3 +162,14 @@ test('title: Play has focus by default, Boss Rush with focusBossRush', () => {
   assert.ok(bossRush.focused && !play.focused);
   title.unmount();
 });
+
+test('Boss Rush has its own intro: she is placed directly, never through the birth cutscene', () => {
+  const w = createWorld({ seed: 7 });
+  setupBossRush(w);
+  w.invincible = true;
+  w.time = BOSS.at;
+  stepWorld(w, 1 / 60, { x: 0, y: 0 });
+  assert.equal(w.events.filter((ev) => ev.type === 'bossBirthDue').length, 0);
+  assert.equal(w.bossSpawned, true);
+  assert.ok(w.boss);
+});

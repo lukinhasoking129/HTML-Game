@@ -22,6 +22,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 test('The Matriarch comes once at 8:00, above the hero and out of view, with exact hp; bossIntro fires', () => {
   const world = createWorld({ seed: 3 });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   world.invincible = true;
   world.time = BOSS.at - 0.5;
   let intros = 0;
@@ -58,6 +59,7 @@ test('The Matriarch comes once at 8:00, above the hero and out of view, with exa
 
 test('After 8:00 the normal spawner and the elites stop; the boss is the only new enemy', () => {
   const world = createWorld({ seed: 4 });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   world.invincible = true;
   world.time = 470;
   world.inventory.weapons = {}; // no kills, so no level-up card pausing the clock
@@ -96,6 +98,7 @@ test('After 8:00 the normal spawner and the elites stop; the boss is the only ne
 
 test('The Matriarch walks toward the hero and is never moved back, even when far away', () => {
   const world = createWorld({ seed: 5 });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   world.invincible = true;
   world.time = BOSS.at;
   stepWorld(world, DT, NO_MOVE);
@@ -118,6 +121,7 @@ test('The Matriarch walks toward the hero and is never moved back, even when far
 
 test('Killing the Matriarch: no drops, the rest dies with no gems, bossDeath, playing 1.5 s, then won', () => {
   const world = createWorld({ seed: 6 });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   world.waveIndex = SPECIAL_WAVES.length; // jumping the clock would otherwise fire every scripted wave at once
   world.time = BOSS.at;
   stepWorld(world, DT, NO_MOVE);
@@ -174,6 +178,7 @@ const isAttack = (name) => (ev) => ev.type === 'bossAttack' && ev.attack === nam
 // A fight with only her: no spawner, no weapons (so no kills or level-ups). She is placed on the first step.
 function bossWorld(seed) {
   const world = createWorld({ seed });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   world.spawning = false;
   world.inventory.weapons = {};
   world.time = BOSS.at;

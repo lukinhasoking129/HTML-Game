@@ -13,7 +13,36 @@ const A = BOSS.attacks;
 export function spawnBoss(world) {
   const p = world.player;
   const rect = visibleRect({ x: p.x, y: p.y }, world.view.w, world.view.h, world.view.zoom);
-  const e = spawnEnemy(world, 'matriarch', p.x, rect.y0 - SPAWN_MARGIN - BOSS.height / 2); // whole sprite above the view
+  return placeBoss(world, p.x, rect.y0 - SPAWN_MARGIN - BOSS.height / 2); // whole sprite above the view
+}
+
+// Where the birth cutscene puts her: a fixed offset from the hero, on the side he faces (above him on a portrait screen).
+export function birthSpot(world) {
+  const { x, y, facing } = world.player;
+  if (world.view.h > world.view.w) return { x, y: y - BOSS.birth.up }; // portrait: above him
+  return { x: x + BOSS.birth.dx * facing, y: y + BOSS.birth.dy };
+}
+
+// Places her at (x, y) after the birth cutscene. Returns null when the pool is full, and then leaves the flags alone so the caller can retry.
+export function spawnBossAt(world, x, y) {
+  const e = placeBoss(world, x, y);
+  if (e === null) return null;
+  world.bossCutsceneShown = true;
+  world.bossBirthPending = false;
+  return e;
+}
+
+// The birth cutscene ended (or was skipped). With the pool full she cannot be placed now: the cutscene is not replayed, and
+// stepWorld brings her in through spawnBoss as soon as there is room.
+export function finishBirth(world, spot) {
+  if (spawnBossAt(world, spot.x, spot.y) !== null) return;
+  world.bossCutsceneShown = true;
+  world.bossBirthPending = false;
+}
+
+// The shared part of every birth: the enemy, her hp and ai, and the intro event.
+function placeBoss(world, x, y) {
+  const e = spawnEnemy(world, 'matriarch', x, y);
   if (e === null) return null;
   e.hp = bossHp(world); // no hpScale: her hp is fixed (endless rounds add to it)
   e.maxHp = e.hp;

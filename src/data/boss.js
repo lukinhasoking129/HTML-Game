@@ -20,6 +20,8 @@ export const BOSS = {
     // She sinks (buried: no hits, no contact), then the disc lands on the hero's spot; range and every are the trigger.
     burrow: { range: 600, every: 6, sink: 0.5, warn: 1.1, r: 100, damage: 25 },
   },
+  // Where the Matriarch's birth cutscene puts her: offset from the hero, mirrored by facing (game/boss.js birthSpot).
+  birth: { dx: 215, dy: -40, up: 260 }, // up: on a portrait screen there is no room at the side, so she comes out above him
   // Endless: she returns every `every` seconds; each round adds to her hp and to her hits (round n: 1 + rate * (n - 1)).
   // The tricks from round 2 (game/endless.js): the short warning before doubleSweep's second pass, and the brutes of bruteBrood.
   endless: {

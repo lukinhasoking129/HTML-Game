@@ -53,7 +53,77 @@ const MATRIARCH = { src: 'rush-matriarch', depth: 0.9 };
 const FLOOR = { src: 'rush-floor', depth: 1.1 };
 const RUSH_WATCHER = { src: 'rush-watcher', depth: 1.1 };
 
+// Her birth in a run, drawn over the frozen game picture (drawCutscene's backdrop). Every layer is anchored to the spot
+// she comes out of; the body is cut at the ground line while it rises (clip).
+const CRACK = { src: 'birth-crack', depth: 1, anchored: true };
+const BODY = { src: 'birth-matriarch', depth: 1, anchored: true };
+const IN_GAME = { src: 'birth-ingame', depth: 1, anchored: true }; // her as the game draws her, faded in at the end
+const LIP = { src: 'birth-lip', depth: 1, anchored: true };
+const DUST = { src: 'birth-dust', depth: 1, anchored: true };
+const WHOLE = { x: 640, y: 360, zoom: 1 };
+const NEAR_SPOT = { x: 640, y: 390, zoom: 1.35, anchored: true };
+const ON_HER = { x: 640, y: 352, zoom: 1.7, anchored: true };
+const CLOSER = { x: 640, y: 352, zoom: 1.86, anchored: true };
+const KICK = { x: 640, y: 352, zoom: 1.45, anchored: true }; // the camera is thrown back by the blast
+
 export const CUTSCENES = {
+  bossBirth: {
+    shots: [
+      {
+        dur: 1.6,
+        in: 'cut',
+        caption: null,
+        shake: [0.2, 1.4, 6],
+        camera: { from: WHOLE, to: NEAR_SPOT },
+        layers: [
+          with_(CRACK, { from: { alpha: 0, scale: 0.2 }, to: { alpha: 1, scale: 1 }, span: [0.1, 0.8] }),
+          with_(LIP, { from: { alpha: 0, dy: 16 }, to: { alpha: 1, dy: 0 }, span: [0.6, 0.95] }),
+        ],
+      },
+      {
+        dur: 2.6,
+        in: 'cut',
+        caption: 'THE MATRIARCH AWAKENS',
+        shake: [0, 1.9, 13],
+        camera: { from: NEAR_SPOT, to: ON_HER },
+        layers: [
+          CRACK,
+          with_(BODY, { from: { dy: 200 }, to: { dy: 0 }, span: [0, 0.6], clip: 455 }),
+          LIP,
+          with_(DUST, { from: { alpha: 1, scale: 0.6 }, to: { alpha: 0, scale: 1.4 }, span: [0, 0.75] }),
+        ],
+      },
+      {
+        dur: 0.4, // she draws herself in before the blast
+        in: 'cut',
+        caption: null,
+        shake: [0, 0.8, 7],
+        camera: { from: ON_HER, to: CLOSER },
+        layers: [
+          CRACK,
+          with_(BODY, { from: { dy: 0, scale: 1 }, to: { dy: 10, scale: 0.88 }, over: true }),
+          LIP,
+        ],
+      },
+      {
+        dur: 1.3, // the blast: the fight starts
+        in: 'cut',
+        out: 'cut',
+        caption: null,
+        burst: [0, 1.15],
+        shake: [0, 1.15, 32],
+        camera: { from: KICK, to: WHOLE },
+        layers: [
+          with_(CRACK, { from: { alpha: 1 }, to: { alpha: 0 }, span: [0.35, 1] }),
+          with_(BODY, { from: { alpha: 1, scale: 1.18 }, to: { alpha: 0, scale: 1 }, span: [0, 0.45], over: true }),
+          with_(IN_GAME, { from: { alpha: 0, scale: 1.18 }, to: { alpha: 1, scale: 1 }, span: [0, 0.3], over: true }),
+          with_(LIP, { from: { alpha: 1 }, to: { alpha: 0 }, span: [0.35, 1] }),
+          with_(DUST, { from: { alpha: 1, scale: 0.9 }, to: { alpha: 0, scale: 2.1 }, span: [0, 0.65] }),
+        ],
+      },
+    ],
+  },
+
   intro: {
     shots: [
       {

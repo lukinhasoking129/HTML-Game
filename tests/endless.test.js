@@ -33,6 +33,7 @@ function run(world, seconds) {
 
 function endlessWorld(seed) {
   const world = createWorld({ seed });
+  world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   setupEndless(world);
   world.invincible = true;
   return world;
@@ -324,6 +325,7 @@ function burrowRun(world, awayAt, seconds) {
 
 test('endless: round 1 has no trick, then doubleSweep, bruteBrood and doubleBurrow in turn', () => {
   const plain = createWorld({ seed: 30 });
+  plain.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
   firstBoss(plain);
   assert.equal(plain.boss.ai.trick, null, 'outside endless there is no trick');
 
@@ -494,6 +496,7 @@ test('hordeScale: 1 in normal mode and before 8:00, then grows per minute in end
   withHorde({ hpPerMinute: 0.5 }, () => {
     const at = (seconds, mode) => {
       const world = createWorld({ seed: 16 });
+      world.bossCutsceneShown = true; // the Matriarch has been born before in this run: skip the birth cutscene
       world.time = seconds;
       if (mode) world.mode = mode;
       return hordeScale(world, 'hpPerMinute');

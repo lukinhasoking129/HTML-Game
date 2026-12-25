@@ -1,6 +1,8 @@
 // Draws one cutscene frame from the state cutsceneAt gives: stage layers with camera and parallax, horde eyes, vignette, film grain,
 // ink wipe, fade and letterbox. Positions are in stage units (1280 x 720). Ends with the identity matrix, alpha 1 and source-over.
 import { createRng } from '../core/rng.js';
+import { drawBurst, drawFlash } from './cutsceneburst.js';
+import { fitBackdropBox, holdCamera } from './cutscenebirth.js';
 
 const INK = '#010101';
 const STAGE_W = 1280;
@@ -93,9 +95,14 @@ export function stageFit(w, h) {
 }
 
 // Draws the frame at time t (seconds) on a w x h device-px canvas. art: Map<src, { canvas, x, y, w, h }> from rasterize().
-export function drawCutscene(ctx, art, state, w, h, t, reducedMotion) {
+// backdrop: null, or { canvas } with a captured picture of the game. It is drawn at depth 1 before the script layers, and its
+// stage box is worked out again on every call from the capture size, so a resize never keeps an old box.
+export function drawCutscene(ctx, art, state, w, h, t, reducedMotion, backdrop = null) {
   const { scale, bar } = stageFit(w, h);
-  const cam = state.camera;
+  const box = backdrop ? fitBackdropBox(backdrop.canvas.width, backdrop.canvas.height) : null;
+  const shake = reducedMotion ? 0 : state.shake;
+  // Over the frozen picture the shake would show black past its edges: the camera closes in by as much as it shakes.
+  const cam = box ? holdCamera({ ...state.camera, zoom: Math.max(state.camera.zoom, 1 + shake / 600) }, box) : state.camera;
 
   // 1. Background.
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -111,24 +118,65 @@ export function drawCutscene(ctx, art, state, w, h, t, reducedMotion) {
   ctx.clip();
 
   // 2. Shake, as a translation for the whole stage.
-  const shake = reducedMotion ? 0 : state.shake;
   const tx = shake > 0 ? Math.sin(t * 53) * shake * scale : 0;
   const ty = shake > 0 ? Math.cos(t * 41) * shake * scale : 0;
   ctx.setTransform(1, 0, 0, 1, tx, ty);
 
+  // 3a. Frozen game picture, first, so the script layers and the eyes stay in front of it.
+  if (backdrop) { // null or undefined: a scene without a picture
+    const { cx, cy, k } = placement(cam, 1, scale);
+    const dw = box.w * k;
+    const dh = box.h * k;
+    const mx = w / 2 + (box.x + box.w / 2 - cx) * k;
+    const my = h / 2 + (box.y + box.h / 2 - cy) * k;
+    ctx.globalAlpha = 1;
+    ctx.drawImage(backdrop.canvas, mx - dw / 2, my - dh / 2, dw, dh);
+  }
+
+  // The blast goes behind the first layer marked over (her body), or on top of everything.
+  let blasted = !state.burst;
+  const blast = () => {
+    blasted = true;
+    const b = state.burst;
+    const { cx, cy, k } = placement(cam, 1, scale);
+    drawBurst(ctx, b.k, w / 2 + (b.x - cx) * k, h / 2 + (b.y - cy) * k, k * b.s);
+  };
+
   // 3. Layers, in script order. A layer with no raster yet is skipped.
   for (const layer of state.layers ?? []) {
+    if (layer.over && !blasted) blast();
     const r = art.get(layer.src);
     if (!r || layer.alpha <= 0) continue;
     const { cx, cy, k } = placement(cam, layer.depth, scale);
-    const mx = w / 2 + (r.x + r.w / 2 + layer.dx - cx) * k;
-    const my = h / 2 + (r.y + r.h / 2 + layer.dy - cy) * k;
-    const dw = r.w * k * layer.scale;
-    const dh = r.h * k * layer.scale;
+    // An anchored layer is a design around the stage centre, scaled and moved onto its anchor.
+    const a = layer.anchor;
+    let x = r.x + r.w / 2 + layer.dx;
+    let y = r.y + r.h / 2 + layer.dy;
+    let s = layer.scale;
+    if (a) {
+      x = a.x + (x - CX) * a.s;
+      y = a.y + (y - CY) * a.s;
+      s *= a.s;
+    }
+    const mx = w / 2 + (x - cx) * k;
+    const my = h / 2 + (y - cy) * k;
+    const dw = r.w * k * s;
+    const dh = r.h * k * s;
     ctx.globalAlpha = layer.alpha;
-    ctx.drawImage(r.canvas, mx - dw / 2, my - dh / 2, dw, dh);
+    if (layer.clip !== undefined) { // nothing below this line (the ground she comes out of)
+      const line = a ? a.y + (layer.clip - CY) * a.s : layer.clip;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-w, -h, 3 * w, h + h / 2 + (line - cy) * k); // bottom edge: the line on screen
+      ctx.clip();
+      ctx.drawImage(r.canvas, mx - dw / 2, my - dh / 2, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.drawImage(r.canvas, mx - dw / 2, my - dh / 2, dw, dh);
+    }
   }
   ctx.globalAlpha = 1;
+  if (!blasted) blast();
 
   // 4. Horde eyes.
   if (state.eyes) drawEyes(ctx, state.eyes, cam, scale, w, h);
@@ -144,6 +192,8 @@ export function drawCutscene(ctx, art, state, w, h, t, reducedMotion) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
+
+  if (state.burst) drawFlash(ctx, state.burst.k, w, h);
 
   // 5. Vignette: transparent to 55% of the radius, 0.8 black at the edge.
   const radius = Math.hypot(w, h) / 2;

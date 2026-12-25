@@ -103,6 +103,11 @@ export function setPauseEnabled(on) {
 }
 
 // Shows the entrance line for 2.5 s; CSS does the fade (and the slide, unless reduced motion).
+// Her birth cutscene already said she woke: the banner is not shown again.
+export function seenBoss() {
+  wasSpawned = true;
+}
+
 function awaken() {
   // The text is set only now, so a screen reader announces it once, when it shows.
   els.awaken.textContent = 'THE MATRIARCH AWAKENS';

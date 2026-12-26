@@ -202,6 +202,7 @@ function nextStage(world, b, ai) {
       break;
     }
     case 'sweepWarn':
+      world.events.push({ type: 'bossSweep', x: ai.x, y: ai.y });
       world.effects.push({ type: 'sweep', x: ai.x, y: ai.y, angle0: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweep', A.sweep.time) });
       break;
     case 'sweep':

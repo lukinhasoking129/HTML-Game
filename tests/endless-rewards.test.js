@@ -203,8 +203,8 @@ test('big Abyssal Wrath, Dark Heart and Wide Gaze change damage, max HP and area
   close(world.heroStats.areaMul, 1.1);
 });
 
-test('the big chest pickup plays the chest sound, other items keep the pickup sound', () => {
+test('the big chest pickup plays the chest sound, Ichor keeps the pickup sound', () => {
   const soundOf = (ev) => cuesFor(createCues(), [ev], 0, () => 0.5).map((q) => q.id);
   assert.deepEqual(soundOf({ type: 'item', kind: 'bigChest' }), ['chest']);
-  assert.deepEqual(soundOf({ type: 'item', kind: 'heal' }), ['pickup']);
+  assert.deepEqual(soundOf({ type: 'item', kind: 'ichor' }), ['pickup']);
 });

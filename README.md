@@ -104,7 +104,7 @@ Each achievement pays its Ichor once (from 50 to 150). *Untouched* pays Ichor on
 
 ## Sound
 
-Every sound effect is synthesized in the browser: 28 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus; when the Matriarch arrives it switches to a heavier boss theme at 132 BPM with a kick on every beat. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
+Every sound effect is synthesized in the browser: 47 effects are rendered once with `OfflineAudioContext`, and each one is brought to a set loudness, measured without the lows a phone's speaker cannot play. Every attack of the Matriarch, every item and every cutscene has its own sounds. Five of them (her roar, her death, her sweep, the chest and the opening eye) then give way to recorded versions, made with Suno and layered with reverb (`assets/sfx/`). The menus, the runs and the Matriarch's fight have their own music tracks, made with Suno (`assets/music/`), that loop on bar lines, cross-fade into each other, duck under the menus and drop for a moment under the Matriarch's roar. A lookahead sequencer that generates music live in D Phrygian covers any moment whose track is still loading or failed, with layers that join at minutes 0, 1, 3 and 6 and a heavier boss theme at 132 BPM; `?music=live` keeps it on everywhere. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
 
 ## Technical highlights
 
@@ -241,6 +241,7 @@ Add these to the URL:
 - `?cloud=test` turns on the save in the player's account with a stand-in that lives in the browser (see [Save data](#save-data))
 - `?ads=test` turns on the ads and the *Remove Ads* purchase with stand-ins: a placeholder ad with a countdown and a store that charges nothing (see [Ads](#ads))
 - `?cutscene=win`, `hard`, `rush` or `rushwin` plays that scene after the opening click
+- `?music=live` plays the generated music instead of the recorded tracks
 - `?stress=1` starts a stress run straight away: 450 enemies kept alive, spawner off, hero invincible
 
 ## Ads
@@ -284,8 +285,8 @@ src/
                       account of the Android app and a stand-in for tests
   fx/                 visual effects: time freeze and slow motion, particles, decals, damage numbers, shake
                       (pure and tested; they read world events and never write to the world)
-  audio/              sound: cue rules (pure and tested), synthesized effects, live music
-assets/               procedural SVG sprites and logo (generated), assets/icons/ (weapon and passive icons),
+  audio/              sound: cue rules (pure and tested), synthesized effects, music tracks and live music
+assets/               procedural SVG sprites and logo (generated), assets/music/ (the three music tracks), assets/sfx/ (the recorded sounds), assets/icons/ (weapon and passive icons),
                       assets/parts/ (the enemies, the hero and the Matriarch cut into puppet pieces)
 tools/                generate_art.py (art generator), generate_cutscene_art.py (the layers of the cutscenes), screenshot.mjs (README screenshot tool), record_gif.mjs (gameplay GIF
                       recorder), bench.mjs (frame-time bench), benchstats.mjs (its pure helpers), cdp.mjs (shared browser helpers),

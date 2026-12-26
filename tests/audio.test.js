@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SFX_IDS } from '../src/audio/cues.js';
-import { SFX_RECIPES, renderSfx } from '../src/audio/sfx.js';
+import { existsSync } from 'node:fs';
+import { SFX_FILES, SFX_RECIPES, SFX_LEVELS, gainFor, level, loadSfxFiles, renderSfx } from '../src/audio/sfx.js';
 import { createAudio } from '../src/audio/engine.js';
 
 // Fake AudioNode: any property or call returns another fake, so recipes can run without Web Audio.
@@ -26,7 +27,11 @@ test('a recipe for every sfx id', () => {
 
 // Longest allowed recipe per id; everything else is a short hit (0.6 s).
 // The new ids use their exact lengths, so a recipe can only grow on purpose.
-const MAX_DUR = { levelup: 1.2, bossIntro: 1.6, sweepCharge: 1.2, bomb: 1.6, bossDeath: 2.4, evolve: 1.4, revive: 1.1, eliteDeath: 0.9 };
+const MAX_DUR = {
+  levelup: 1.2, bossIntro: 2.4, sweepCharge: 1.2, bomb: 1.6, bossDeath: 2.4, evolve: 1.4, revive: 1.1, eliteDeath: 0.9, chest: 1.1,
+  sweep: 1.3, summon: 1, achievement: 1.2, victory: 2.6, defeat: 2.6, heal: 0.7,
+  rumble: 1.8, inhale: 0.7, abyss: 4.6, eyeOpen: 1.5, skitter: 3.4, ink: 0.8, sink: 2.9, title: 2.6, // the scenes
+};
 
 test('recipe durations', () => {
   for (const [id, { dur }] of Object.entries(SFX_RECIPES)) {
@@ -249,4 +254,40 @@ test('sleep and wake never throw on a broken context', () => {
   });
   audio.unlock();
   assert.doesNotThrow(() => { audio.sleep(); audio.wake(); });
+});
+
+test('every sound has a target level', () => {
+  assert.deepEqual(Object.keys(SFX_LEVELS).sort(), [...SFX_IDS].sort());
+  for (const [id, db] of Object.entries(SFX_LEVELS)) assert.ok(db <= -8 && db >= -30, id);
+});
+
+test('gainFor brings the loudest tenth of a second to the target, and never past the ceiling', () => {
+  const rate = 24000;
+  const wave = (amp, hz) => Float32Array.from({ length: rate }, (_, i) => amp * Math.sin((2 * Math.PI * hz * i) / rate));
+  const quiet = gainFor(wave(0.01, 3000), rate, -20);
+  const loud = gainFor(wave(0.1, 3000), rate, -20);
+  assert.ok(Math.abs(quiet / loud - 10) < 0.01, 'ten times quieter, ten times the gain');
+  assert.ok(Math.abs(20 * Math.log10((0.1 * loud) / Math.SQRT2) + 20) < 0.5, 'lands on the target');
+  const blow = wave(0.5, 3000);
+  level(blow, rate, 0);
+  assert.ok(Math.max(...blow) <= 0.9, 'the ceiling');
+  assert.ok(Math.max(...blow) > 0.7, 'and close to it');
+  assert.equal(gainFor(new Float32Array(100), rate, -20), 1, 'silence is left alone');
+});
+
+test('recorded sounds exist and stand in for known ids', () => {
+  assert.deepEqual(Object.keys(SFX_FILES).sort(), ['bossDeath', 'bossIntro', 'chest', 'eyeOpen', 'sweep']);
+  for (const url of Object.values(SFX_FILES)) assert.ok(existsSync(new URL(`../${url}`, import.meta.url)), url);
+});
+
+test('a recorded sound takes the place of the synthesized one; a failed one leaves it', async () => {
+  const buffers = new Map(Object.keys(SFX_FILES).map((id) => [id, `${id} synth`]));
+  const ctx = { decodeAudioData: async (bytes) => `${bytes} file` };
+  await loadSfxFiles(ctx, buffers, async (url) => {
+    if (url === SFX_FILES.sweep) throw new Error('offline');
+    return url;
+  });
+  assert.equal(buffers.get('sweep'), 'sweep synth');
+  assert.equal(buffers.get('chest'), `${SFX_FILES.chest} file`);
+  assert.equal(buffers.get('bossIntro'), `${SFX_FILES.bossIntro} file`);
 });

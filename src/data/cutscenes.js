@@ -68,6 +68,12 @@ const KICK = { x: 640, y: 352, zoom: 1.45, anchored: true }; // the camera is th
 
 export const CUTSCENES = {
   bossBirth: {
+    sounds: [
+      { at: 0.1, id: 'rumble' },
+      { at: 1.6, id: 'rumble', rate: 0.8 },
+      { at: 1.9, id: 'burrow', rate: 0.7 },
+      { at: 3.9, id: 'inhale' },
+    ],
     shots: [
       {
         dur: 1.6,
@@ -125,6 +131,20 @@ export const CUTSCENES = {
   },
 
   intro: {
+    sounds: [
+      { at: 0.5, id: 'abyss' },
+      { at: 1.9, id: 'eyeOpen', rate: 0.8 },
+      { at: 5.2, id: 'skitter' },
+      { at: 8, id: 'abyss', rate: 0.9 },
+      { at: 10, id: 'ink' },
+      { at: 10.5, id: 'abyss', rate: 0.85 },
+      { at: 12.6, id: 'heart' },
+      { at: 13.8, id: 'heart' },
+      { at: 15, id: 'ink' },
+      { at: 16.2, id: 'eyeOpen', rate: 1.25 },
+      { at: 16.9, id: 'abyss', rate: 1.2 },
+      { at: 19.8, id: 'title' },
+    ],
     shots: [
       {
         dur: 5,
@@ -184,6 +204,10 @@ export const CUTSCENES = {
   },
 
   rushIntro: {
+    sounds: [
+      { at: 0.3, id: 'rumble', rate: 0.8 },
+      { at: 3.4, id: 'title', rate: 0.9 },
+    ],
     shots: [
       {
         dur: 3,
@@ -208,6 +232,11 @@ export const CUTSCENES = {
   },
 
   rushWin: {
+    sounds: [
+      { at: 0, id: 'slam', rate: 0.8 },
+      { at: 0.3, id: 'sink' },
+      { at: 2.5, id: 'ink' },
+    ],
     shots: [
       {
         dur: 2.5,
@@ -237,6 +266,13 @@ export const CUTSCENES = {
   },
 
   win: {
+    sounds: [
+      { at: 0.4, id: 'sink' },
+      { at: 4.5, id: 'ink' },
+      { at: 5, id: 'skitter', rate: 0.8 },
+      { at: 9.5, id: 'abyss' },
+      { at: 11, id: 'eyeOpen', rate: 0.8 },
+    ],
     shots: [
       {
         dur: 4.5,
@@ -271,6 +307,16 @@ export const CUTSCENES = {
   },
 
   hardWin: {
+    sounds: [
+      { at: 0.4, id: 'sink', rate: 0.9 },
+      { at: 4, id: 'ink' },
+      { at: 4.6, id: 'skitter' },
+      { at: 9.2, id: 'heart' },
+      { at: 10.4, id: 'heart' },
+      { at: 11.6, id: 'heart' },
+      { at: 13.5, id: 'ink' },
+      { at: 14, id: 'eyeOpen', rate: 0.65 },
+    ],
     shots: [
       {
         dur: 4,

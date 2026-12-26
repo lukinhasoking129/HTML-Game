@@ -29,7 +29,7 @@ test('maps every event type to its sound id', () => {
   ];
   const out = cuesFor(c, events, 0, MID);
   assert.deepEqual(out.map((q) => q.id), [
-    'claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup',
+    'claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'heal',
   ]);
 });
 
@@ -132,7 +132,9 @@ test('boss events map to their sounds', () => {
   const death = one({ type: 'bossDeath' });
   assert.equal(death.id, 'bossDeath');
   assert.equal(death.rate, 1);
-  assert.deepEqual(cuesFor(createCues(), [{ type: 'bossAttack', attack: 'brood' }], 0, MID), []);
+  assert.equal(one({ type: 'bossAttack', attack: 'brood' }).id, 'summon');
+  assert.equal(one({ type: 'broodBirth', points: [] }).id, 'hatch');
+  assert.equal(one({ type: 'bossSweep', x: 0, y: 0 }).id, 'sweep');
   assert.deepEqual(cuesFor(createCues(), [{ type: 'bossAttack' }], 0, MID), []);
 });
 
@@ -146,8 +148,20 @@ test('weapon and progress events map to their own sounds', () => {
   assert.equal(one({ type: 'revive', x: 0, y: 0 }), 'revive');
 });
 
+test('each item sounds like itself, and a chest does not sound twice', () => {
+  const ids = (ev) => cuesFor(createCues(), [ev], 0, MID).map((q) => q.id);
+  assert.deepEqual(ids({ type: 'item', kind: 'heal' }), ['heal']);
+  assert.deepEqual(ids({ type: 'item', kind: 'magnet' }), ['magnet']);
+  assert.deepEqual(ids({ type: 'item', kind: 'ichor' }), ['pickup']);
+  assert.deepEqual(ids({ type: 'item', kind: 'bigChest' }), ['chest']);
+  assert.deepEqual(ids({ type: 'chest' }), ['chest']);
+  assert.deepEqual(ids({ type: 'item', kind: 'chest' }), []);
+  assert.deepEqual(ids({ type: 'item', kind: 'bomb' }), []);
+  assert.deepEqual(ids({ type: 'broodBurst', x: 0, y: 0 }), ['burst']);
+});
+
 test('every cue id is in SFX_IDS', () => {
-  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive', 'harpoon', 'brood']);
+  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive', 'harpoon', 'brood', 'sweep', 'summon', 'hatch', 'burrow', 'burst', 'heal', 'magnet', 'achievement', 'buy', 'victory', 'defeat', 'rumble', 'inhale', 'abyss', 'eyeOpen', 'skitter', 'ink', 'sink', 'title']);
   const c = createCues();
   const all = [
     { type: 'claw' }, { type: 'beam' }, { type: 'hit' }, { type: 'kill', enemyType: 'brute' },
@@ -163,9 +177,9 @@ test('every cue id is in SFX_IDS', () => {
   }
 });
 
-test('an aimed blow sounds low when the warning appears, high when it locks, and as a slam when it lands; the sink is silent', () => {
+test('an aimed blow sounds low when the warning appears, high when it locks, and as a slam when it lands; the sink is a low rumble', () => {
   const one = (ev) => cuesFor(createCues(), [ev], 0, MID)[0];
-  assert.deepEqual(cuesFor(createCues(), [{ type: 'bossBurrow', x: 0, y: 0 }], 0, MID), []);
+  assert.equal(one({ type: 'bossBurrow', x: 0, y: 0 }).id, 'burrow');
   const lock = one({ type: 'bossLock', x: 0, y: 0 });
   assert.deepEqual([lock.id, lock.rate], ['lock', 1]);
   for (const ev of [{ type: 'bossDisc', x: 0, y: 0 }, { type: 'bossAttack', attack: 'slam', x: 0, y: 0 }]) {

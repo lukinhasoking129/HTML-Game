@@ -1,6 +1,6 @@
 // Achievement card: a panel at the top left for 3 s when an achievement is earned. Several come one after another.
 // It takes no clicks and no focus (no button, no tab stop; CSS sets pointer-events: none). The timer runs in real time, so a pause does not hold it.
-import { make } from './dom.js';
+import { make, sound } from './dom.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WEAPONS } from '../data/weapons.js';
 
@@ -69,5 +69,6 @@ function next() {
   }
   showing = true;
   host.replaceChildren(card(id));
+  sound('achievement');
   timer = setTimeout(next, CARD_MS);
 }

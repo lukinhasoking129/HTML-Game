@@ -13,6 +13,10 @@ export function setUiSound(fn) {
   uiSound = fn;
 }
 
+export function sound(id) {
+  uiSound(id);
+}
+
 export function button(cls, label, onClick) {
   const b = make('button', cls, label);
   b.type = 'button';

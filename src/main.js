@@ -23,7 +23,7 @@ import { loadSprites, createSpriteCache } from './render/sprites.js';
 import { loadRig, loadEliteRigs, createPuppetCache } from './render/puppet.js';
 import { drawFrame, drawHeroPreview } from './render/draw.js';
 import { drawCutscene, stageFit } from './render/cutscene.js';
-import { cutsceneAt, layersOf } from './game/cutscene.js';
+import { cutsceneAt, layersOf, soundsBetween } from './game/cutscene.js';
 import { birthSpot, finishBirth } from './game/boss.js';
 import { birthOrigin } from './render/cutscenebirth.js';
 import { createMenuScene, menuScale } from './render/menuscene.js';
@@ -35,7 +35,7 @@ import { openEvolved, starterOf } from './data/starters.js';
 import { COLORS, equippedColor, equippedAccessory, equippedEffect } from './data/cosmetics.js';
 import { createAudio } from './audio/engine.js';
 import { createCues, cuesFor, heartDue } from './audio/cues.js';
-import { createMusic } from './audio/music.js';
+import { createSoundtrack } from './audio/soundtrack.js';
 import { make, setUiSound, formatTime } from './ui/dom.js';
 import { setupBossRush } from './game/bossrush.js';
 import { setupEndless } from './game/endless.js';
@@ -88,6 +88,7 @@ const INTRO_ID = INTRO_BY_PARAM.get(params.get('cutscene')) ?? 'intro';
 const adsOn = params.get('ads') === 'test';
 // ?cloud=test turns on the save in the player's account with a stand-in (src/cloud/simulated.js).
 const cloudOn = params.get('cloud') === 'test';
+const liveMusic = params.get('music') === 'live'; // ?music=live: the generated music everywhere
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -123,6 +124,7 @@ let leftInRise = false; // the window lost the focus during it: the run then ope
 let sceneEnded = false; // a scene has just given way to the run: the Escape that skipped it must not pause it
 let skipRoar = false; // the cutscene already played her roar: the event at the end stays silent
 let cutBirth = null; // while her birth plays: { spot (world), backdrop (the frozen picture), origin (cutsceneAt) }
+let inRun = false; // the world is a run, not the title's crowd: it chooses the music
 let runMode = 'normal'; // 'normal', 'bossrush' or 'endless'; Retry keeps the mode
 let hardOn = false; // the title's Hard switch: session only, not saved; applies to normal runs
 let fx = createFx(); // particles, decals, numbers and shake; reset with each run and on the title
@@ -150,6 +152,12 @@ fpsEl.setAttribute('aria-hidden', 'true');
 fpsEl.hidden = !settings.showFps;
 document.body.append(fpsEl);
 setUiSound((id) => audio.play(id));
+// The music makes room for the Matriarch's roar and for her death.
+function playCue(c) {
+  if (c.id === 'bossIntro') music?.dip(2.2);
+  if (c.id === 'bossDeath') music?.dip(3.2);
+  audio.play(c.id, c.rate, c.pan);
+}
 if (debugOn) window.__audio = audio;
 
 // Progress is read again before every change, so an older copy never overwrites newer settings.
@@ -496,7 +504,10 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
   sceneEnded = next === 'run' && (mode === 'cutscene' || mode === 'rise');
   mode = next;
   menuMood = null;
-  if (next === 'gameover') music?.stop();
+  if (next === 'gameover') {
+    music?.stop();
+    audio.play(world.state === 'won' ? 'victory' : 'defeat');
+  }
   music?.duck(next !== 'run');
 
   if (next === 'title') {
@@ -535,6 +546,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
         const save = readSave();
         const granted = buyAndCheck(save, id);
         persist(save);
+        audio.play('buy');
         show('upgrades', { focusId: id, notice: granted ? achievementNotice(granted) : null });
       },
       onRefund: () => {
@@ -731,7 +743,9 @@ function toTitle() {
   cam.y = world.player.y;
   window.__game = world;
   show('title');
-  music?.setMinute(0); // the title has only the drone; the run's layers fade out
+  inRun = false;
+  music?.setRun(false);
+  music?.setMinute(0); // the title has only the drone; the run's music fades out
   music?.start(); // a no-op while the music already plays; restarts it after a game over
 }
 
@@ -769,7 +783,9 @@ function startRun({ mode = 'normal', retry = false } = {}) {
   cues = createCues();
   slowStarted = false;
   victorySlow = false;
-  music?.stop(0.3); // restart from minute 0; start() below cancels the fade
+  inRun = true;
+  music?.stop(0.3); // restart from the beginning
+  music?.setRun(true);
   music?.start();
   if (stressOn) stress(world);
   console.info('Abyss Gazer seed', world.seed);
@@ -803,6 +819,7 @@ function startFromStart() {
 // Plays a cutscene, then shows the screen named by then ('title', 'gameover' or 'run').
 function playCutscene(id, then) {
   if (id !== 'bossBirth') cutBirth = null;
+  audio.endScene();
   cutId = id;
   cutT = 0;
   cutThen = then;
@@ -825,6 +842,7 @@ function startBirth() {
 // Called when the cutscene ends or is skipped; mode guard keeps a late call from changing the screen.
 function finishCutscene() {
   if (mode !== 'cutscene') return;
+  audio.endScene();
   cutRaster = new Map(); // the layers take a lot of memory; the next scene draws its own
   cutRasterKey = '';
   const born = cutBirth;
@@ -1003,7 +1021,8 @@ cloud.check();
 // The music starts after that; a failed unlock simply leaves the game silent.
 function startMusic() {
   if (music || !audio.ctx || !audio.musicBus) return;
-  music = createMusic(audio.ctx, audio.musicBus);
+  music = createSoundtrack(audio.ctx, audio.musicBus, liveMusic ? { tracks: {} } : {});
+  music.setRun(inRun);
   music.duck(mode !== 'run');
   music.start();
 }
@@ -1127,8 +1146,10 @@ startLoop({
       else if (riseScene(now, settings.reducedMotion).done) endRise();
     } else if (mode === 'cutscene') {
       // The world is frozen while a scene plays. The scene clock waits for its art; no art in time (or a failed load) ends the scene.
-      if (cutReady()) cutT += dt;
-      else if (!cutArt && (cutArtFailed || performance.now() - cutWaitSince > CUT_ART_WAIT_MS)) finishCutscene();
+      if (cutReady()) {
+        for (const s of soundsBetween(cutId, cutT, cutT + dt)) audio.playScene(s.id, s.rate);
+        cutT += dt;
+      } else if (!cutArt && (cutArtFailed || performance.now() - cutWaitSince > CUT_ART_WAIT_MS)) finishCutscene();
       if (aPress || bPress || startPress) cutsceneScreen.press();
       if (cutsceneAt(cutId, cutT, settings.reducedMotion, cutBirth?.origin).done) finishCutscene();
     }
@@ -1144,7 +1165,7 @@ startLoop({
       if (cutBirth && !settings.shake) cs.shake = 0; // this one plays over the run, where the player turned shaking off
       if (cutBirth && cs.burst && !cutBirth.roared) { // her roar lands on the blast, not when the run resumes
         cutBirth.roared = true;
-        for (const c of cuesFor(cues, [{ type: 'bossIntro' }], performance.now() / 1000)) audio.play(c.id, c.rate);
+        for (const c of cuesFor(cues, [{ type: 'bossIntro' }], performance.now() / 1000)) playCue(c);
       }
       stepRaster();
       drawCutscene(ctx, cutReady() ? cutRaster : new Map(), cs, canvas.width, canvas.height, cutT, settings.reducedMotion, cutBirth?.backdrop);
@@ -1192,7 +1213,7 @@ startLoop({
     const heard = skipRoar ? world.events.filter((ev) => ev.type !== 'bossIntro') : world.events;
     skipRoar = false; // her bossIntro is in this very frame's events
     const ear = { x: world.player.x, half: world.view.w / 2 / world.view.zoom };
-    for (const c of cuesFor(cues, heard, soundNow, Math.random, ear)) audio.play(c.id, c.rate, c.pan);
+    for (const c of cuesFor(cues, heard, soundNow, Math.random, ear)) playCue(c);
     if (mode === 'run' && heartDue(cues, soundNow, world.player.hp / world.heroStats.maxHp)) audio.play('heart');
     for (const ev of world.events) {
       if (ev.type === 'evolve') openWeapon(ev.id);

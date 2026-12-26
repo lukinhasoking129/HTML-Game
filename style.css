@@ -2973,6 +2973,13 @@ button.ag-item:focus-visible {
   height: clamp(130px, 40vh, 300px);
 }
 
+/* An upright phone: a smaller hero, so Back stays on screen. */
+@media (max-width: 480px) and (orientation: portrait) {
+  .ag-credit-hero {
+    height: clamp(130px, 30vh, 300px);
+  }
+}
+
 /* Narrow or upright screens: one column, the screen scrolls. */
 @media (max-width: 860px) {
   .ag-wardrobe-body {

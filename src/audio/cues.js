@@ -1,7 +1,7 @@
 // Pure sound-cue rules: which sound plays, how fast, and when.
 // No Web Audio here; the caller turns each { id, rate } into a sound.
 
-export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive', 'harpoon', 'brood'];
+export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive', 'harpoon', 'brood', 'sweep', 'summon', 'hatch', 'burrow', 'burst', 'heal', 'magnet', 'achievement', 'buy', 'victory', 'defeat', 'rumble', 'inhale', 'abyss', 'eyeOpen', 'skitter', 'ink', 'sink', 'title'];
 
 const LIMIT_COUNT = 4;      // max sounds of one id...
 const LIMIT_WINDOW = 0.05;  // ...in this many seconds
@@ -45,17 +45,31 @@ const ID_OF = new Map([
   ['brood', 'brood'],
   ['evolve', 'evolve'],
   // An aimed blow is heard three times: low when the warning starts to follow the hero, high when it locks, and the blow.
-  // The sinking (bossBurrow) is silent: her disc (bossDisc) is what warns.
+  // The sinking (bossBurrow) is a low rumble with no edge: her disc (bossDisc) is what warns.
   ['bossDisc', 'lock'],
   ['bossLock', 'lock'],
   ['bossSlam', 'slam'],
+  ['bossSweep', 'sweep'],
+  ['bossBurrow', 'burrow'],
+  ['broodBirth', 'hatch'],
+  ['broodBurst', 'burst'],
   ['bossEmerge', 'slam'],
 ]);
 
-// bossAttack names its sound by attack; 'brood' stays silent on purpose.
+// bossAttack names its sound by attack.
 const ATTACK_ID = new Map([
   ['sweep', 'sweepCharge'],
   ['slam', 'lock'],
+  ['brood', 'summon'],
+]);
+
+// Items with a sound of their own; the rest get 'pickup'. The bomb and the plain chest are heard through their own events.
+const ITEM_ID = new Map([
+  ['bigChest', 'chest'],
+  ['heal', 'heal'],
+  ['magnet', 'magnet'],
+  ['chest', null],
+  ['bomb', null],
 ]);
 
 const RATE_OF = new Map([
@@ -68,7 +82,7 @@ const RATE_OF = new Map([
 // An elite's death gets its own, heavier sound; a plain kill stays 'death'.
 function idOf(ev) {
   if (ev.type === 'bossAttack') return ATTACK_ID.get(ev.attack);
-  if (ev.type === 'item' && ev.kind === 'bigChest') return 'chest';
+  if (ev.type === 'item' && ITEM_ID.has(ev.kind)) return ITEM_ID.get(ev.kind);
   if (ev.type === 'kill' && ev.elite) return 'eliteDeath';
   return ID_OF.get(ev.type);
 }

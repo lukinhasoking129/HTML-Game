@@ -20,8 +20,8 @@ const PHRASE_STEPS = 64;       // four bars before the melody repeats
 const LOOKAHEAD = 0.1;         // seconds scheduled ahead of ctx.currentTime
 const TICK_MS = 25;
 const FADE_IN = 2;             // seconds for a layer to enter or leave
-const DUCK_LEVEL = 0.35;
-const DUCK_TIME = 0.3;
+export const DUCK_LEVEL = 0.35;
+export const DUCK_TIME = 0.3;
 const LEVEL = { drone: 0.2, arp: 0.16, perc: 0.14, high: 0.1 }; // sum of peaks stays <= ~0.6
 
 // Scale degrees per bar (0 = SCALE[0]); negative or above 6 moves by octaves.

@@ -41,6 +41,11 @@ export function cutsceneAt(id, t, reducedMotion = false, origin = { x: 640, y: 3
   return frameAt(CUTSCENES[id].shots, t, reducedMotion, origin);
 }
 
+// The sounds of a scene that start from one clock time up to, not including, the next: [{ at, id, rate }].
+export function soundsBetween(id, from, to) {
+  return CUTSCENES[id].sounds.filter((s) => s.at >= from && s.at < to);
+}
+
 export function frameAt(shots, t, reducedMotion = false, origin = { x: 640, y: 360 }) {
   const total = shots.reduce((sum, shot) => sum + shot.dur, 0);
   const time = Math.min(Math.max(t, 0), total);

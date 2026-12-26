@@ -1,6 +1,7 @@
 // Web Audio engine: one AudioContext, sfx and music buses into a master gain,
 // then a light compressor so stacked hits do not clip. Any failure turns it into silence.
-import { renderSfx } from './sfx.js';
+import { renderSfx, loadSfxFiles } from './sfx.js';
+import { fetchBytes } from './load.js';
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
@@ -9,11 +10,12 @@ export function createAudio(AC = globalThis.AudioContext) {
   let masterGain = null;
   let sfxBus = null;
   let sfxBuffers = null;
+  let sceneBus = null; // the sounds of the cutscene on screen
   let pending = null;
   let made = null; // the context of the current attempt, closed if the attempt fails
   let asleep = false; // stopped by sleep(), so only wake() starts it again
 
-  const audio = { ctx: null, musicBus: null, unlock, play, setVolumes, sleep, wake: wakeUp };
+  const audio = { ctx: null, musicBus: null, unlock, play, playScene, endScene, setVolumes, sleep, wake: wakeUp };
 
   // Pushes the current volumes onto the live gain nodes (no-op until the graph exists).
   function applyVolumes() {
@@ -43,6 +45,7 @@ export function createAudio(AC = globalThis.AudioContext) {
     // Not awaited: a first gesture the browser ignores (Esc, a touch) leaves resume() pending for a long time.
     wake(ctx);
     sfxBuffers = await renderSfx(ctx.sampleRate);
+    loadSfxFiles(ctx, sfxBuffers, fetchBytes); // not awaited: the synthesized ones play meanwhile
   }
 
   // Asks a suspended context to run. Browsers accept this only inside a user gesture; a refusal leaves it suspended.
@@ -97,7 +100,7 @@ export function createAudio(AC = globalThis.AudioContext) {
   }
 
   // pan runs from -1 (left) to 1 (right); a context without StereoPanner plays centred, as before.
-  function play(id, rate = 1, pan = 0) {
+  function play(id, rate = 1, pan = 0, bus = sfxBus) {
     try {
       const buf = sfxBuffers?.get(id);
       if (!audio.ctx || !sfxBus || !buf) return;
@@ -107,14 +110,33 @@ export function createAudio(AC = globalThis.AudioContext) {
       if (pan !== 0 && audio.ctx.createStereoPanner) {
         const panner = audio.ctx.createStereoPanner();
         panner.pan.value = pan;
-        src.connect(panner).connect(sfxBus);
+        src.connect(panner).connect(bus);
       } else {
-        src.connect(sfxBus);
+        src.connect(bus);
       }
       src.start();
     } catch {
       // Sound is optional: a failed play must never break the game.
     }
+  }
+
+  // A cutscene's sound: endScene() fades it out when the scene is skipped.
+  function playScene(id, rate) {
+    if (!audio.ctx || !sfxBus) return;
+    if (!sceneBus) {
+      sceneBus = audio.ctx.createGain();
+      sceneBus.connect(sfxBus);
+    }
+    play(id, rate, 0, sceneBus);
+  }
+
+  function endScene(fade = 0.3) {
+    if (!sceneBus) return;
+    const bus = sceneBus;
+    sceneBus = null;
+    const t = audio.ctx.currentTime;
+    bus.gain.setValueAtTime(1, t);
+    bus.gain.linearRampToValueAtTime(0, t + fade);
   }
 
   // Takes 0..1 volumes and a mute flag; values set before unlock apply once the context exists.

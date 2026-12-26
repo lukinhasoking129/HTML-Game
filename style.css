@@ -896,7 +896,7 @@ body {
   animation: none;
 }
 
-/* Cutscene: no veil, so the canvas shows; the caption sits in the bottom letterbox band (its height is set from JS), the logo at the centre, Skip in the bottom-right corner (top left on touch screens). */
+/* Cutscene: no veil, so the canvas shows; the caption sits in the bottom letterbox band (its height is set from JS), Skip in the bottom-right corner (top left on touch screens). */
 .ag-cutscene {
   justify-content: flex-end;
   background: none;
@@ -933,15 +933,6 @@ body {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-.ag-cutscene-logo {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(70vw, 600px);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
 }
 
 .ag-cutscene .ag-cutscene-skip { /* two classes: beats the .ag-btn sizes of low screens */
@@ -2240,6 +2231,14 @@ body {
   max-width: 100%;
   height: clamp(120px, 27vh, 300px);
   max-height: none;
+}
+
+/* The letters fly in from outside the logo's box, over the buttons. */
+.ag-title .ag-logo-intro {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
 }
 
 .ag-title .ag-tagline {

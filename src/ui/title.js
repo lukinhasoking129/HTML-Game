@@ -1,6 +1,7 @@
 // Title screen: the name, a strip per mode with its record or what unlocks it, the smaller menus and the controls hint.
 // The abyss behind it is drawn by src/render/menuscene.js.
 import { make, button, formatTime } from './dom.js';
+import { playLogoIntro } from './logointro.js';
 
 let layer = null;
 
@@ -31,6 +32,7 @@ const kills = (n) => `${n.toLocaleString('en-US')} kills`;
 // endlessUnlocked: false until the first win; endlessBest = { time, bosses } or null.
 // hardUnlocked: false until the Boss Rush win; hard = the switch's state (kept by main.js); onHardToggle(next) is told each change;
 // hardBest = { time, kills } or null: it takes the place of the normal best while the switch is on.
+// animateLogo: the logo flies in, the first time only (src/ui/logointro.js).
 // onMood('bossRush' | 'endless' | null): the mode under the pointer or the focus, so the backdrop can react to it.
 export function mount(root, {
   onPlay,
@@ -42,6 +44,7 @@ export function mount(root, {
   onSettings,
   onCredits,
   focusBossRush = false,
+  animateLogo = false,
   best = null,
   bossRushBest = null,
   endlessUnlocked = false,
@@ -137,6 +140,7 @@ export function mount(root, {
   if (ichor != null) layer.append(make('p', 'ag-title-ichor', `Ichor ${ichor.toLocaleString('en-US')}`));
 
   root.append(layer);
+  if (animateLogo) playLogoIntro(logo);
   (focusBossRush ? bossRush : play).focus();
 }
 

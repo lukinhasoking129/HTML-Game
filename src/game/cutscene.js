@@ -121,6 +121,5 @@ export function frameAt(shots, t, reducedMotion = false, origin = { x: 640, y: 3
     fade,
     shake,
     tint: shot.tint ? mix(shot.tint[0], shot.tint[1], e) : 0,
-    logo: shot.logo ? mix(shot.logo[0], shot.logo[1], e) : 0,
   };
 }

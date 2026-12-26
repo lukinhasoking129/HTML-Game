@@ -151,7 +151,7 @@ const fpsEl = make('div', 'ag-fps'); // outside #ui, so it stays above the scree
 fpsEl.setAttribute('aria-hidden', 'true');
 fpsEl.hidden = !settings.showFps;
 document.body.append(fpsEl);
-setUiSound((id) => audio.play(id));
+setUiSound((id, rate) => audio.play(id, rate));
 // The music makes room for the Matriarch's roar and for her death.
 function playCue(c) {
   if (c.id === 'bossIntro') music?.dip(2.2);
@@ -524,6 +524,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
       onSettings: openSettings,
       onCredits: () => show('credits'),
       focusBossRush: bossRushFocus,
+      animateLogo: !settings.reducedMotion,
       best: normal.bestTime > 0 ? { time: normal.bestTime, kills: normal.bestKills } : null,
       bossRushBest: save.records.bossRush.bestFight,
       endlessUnlocked: Boolean(save.achievements.firstWin),

@@ -13,8 +13,8 @@ export function setUiSound(fn) {
   uiSound = fn;
 }
 
-export function sound(id) {
-  uiSound(id);
+export function sound(id, rate) {
+  uiSound(id, rate);
 }
 
 export function button(cls, label, onClick) {

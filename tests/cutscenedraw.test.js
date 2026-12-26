@@ -37,7 +37,7 @@ const art = new Map([
 const CAM = { x: 640, y: 360, zoom: 1 };
 const state = (over = {}) => ({
   done: false, camera: CAM, layers: [], eyes: null, caption: '', chars: 0, captionAlpha: 0,
-  ink: 0, fade: 0, shake: 0, logo: 0, ...over,
+  ink: 0, fade: 0, shake: 0, ...over,
 });
 const LAYER_FAR = { src: 'far', depth: 0.2, dx: 0, dy: 0, alpha: 1, scale: 1 };
 const LAYER_NEAR = { src: 'near', depth: 1, dx: 0, dy: 0, alpha: 0.5, scale: 1 };

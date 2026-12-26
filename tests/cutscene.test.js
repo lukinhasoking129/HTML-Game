@@ -12,7 +12,6 @@ const SHOTS = {
     [5, 'Every age it wakes, and its brood crawls up to feed.'],
     [5, 'The abyss sends one of its own to close it.'],
     [4.5, 'Not a warrior. A Watcher. It does not strike: it gazes.'],
-    [3.5, null],
   ],
   rushIntro: [
     [3, null],
@@ -41,7 +40,7 @@ const SHOTS = {
   ],
 };
 
-const LENGTHS = { intro: 23, rushIntro: 8, rushWin: 6, win: 14.5, hardWin: 17.5, bossBirth: 5.9 };
+const LENGTHS = { intro: 19.5, rushIntro: 8, rushWin: 6, win: 14.5, hardWin: 17.5, bossBirth: 5.9 };
 const IDS = Object.keys(SHOTS);
 
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, msg ?? `${a} != ${b}`);
@@ -113,7 +112,7 @@ for (const id of IDS) {
 }
 
 test('caption alpha is 0 where the shot has no caption', () => {
-  assert.equal(cutsceneAt('intro', 20).captionAlpha, 0);
+  assert.equal(cutsceneAt('rushIntro', 1).captionAlpha, 0);
 });
 
 test('ink rises at the end of the shot before an ink shot and falls at the start of that shot', () => {
@@ -147,10 +146,10 @@ test('rushWin starts with a cut, not from black', () => {
 });
 
 test('fade goes to black in the last 0.5 s of the scene', () => {
-  near(cutsceneAt('intro', 22.4).fade, 0);
-  near(cutsceneAt('intro', 22.5).fade, 0);
-  near(cutsceneAt('intro', 22.75).fade, 0.5);
-  near(cutsceneAt('intro', 23).fade, 1);
+  near(cutsceneAt('intro', 18.9).fade, 0);
+  near(cutsceneAt('intro', 19).fade, 0);
+  near(cutsceneAt('intro', 19.25).fade, 0.5);
+  near(cutsceneAt('intro', 19.5).fade, 1);
   near(cutsceneAt('win', 14.5).fade, 1);
 });
 
@@ -215,7 +214,7 @@ test('times before 0 and after the end are clamped to the scene', () => {
 test('state has exactly the fields of the spec', () => {
   const s = cutsceneAt('intro', 7);
   assert.deepEqual(Object.keys(s).sort(), ['burst', 'camera', 'caption', 'captionAlpha', 'chars', 'done', 'dur', 'eyes',
-    'fade', 'index', 'ink', 'layers', 'local', 'logo', 'shake', 'tint']);
+    'fade', 'index', 'ink', 'layers', 'local', 'shake', 'tint']);
   assert.deepEqual(Object.keys(s.camera).sort(), ['x', 'y', 'zoom']);
   assert.deepEqual(Object.keys(s.layers[0]).sort(), ['alpha', 'depth', 'dx', 'dy', 'scale', 'src']);
 });

@@ -53,17 +53,17 @@ const click = (el) => {
 
 const cutscene = await import('../src/ui/cutscene.js');
 
-// Mounts the scene and returns the pieces a test reads: the root, the layer, the logo, the caption, the Skip button and the screen-reader span.
+// Mounts the scene and returns the pieces a test reads: the root, the layer, the caption, the Skip button and the screen-reader span.
 function mountScene(onDone) {
   const root = new FakeEl('div');
   cutscene.mount(root, { onDone });
   const layer = root.children[0];
-  const [logo, caption, skip, live] = layer.children;
-  return { root, layer, logo, caption, skip, live };
+  const [caption, skip, live] = layer.children;
+  return { root, layer, caption, skip, live };
 }
 
 // A state as cutsceneAt gives it, with the caption typed up to `chars` letters.
-const state = (caption, chars = 0, extra = {}) => ({ caption, chars, captionAlpha: 1, logo: 0, ...extra });
+const state = (caption, chars = 0, extra = {}) => ({ caption, chars, captionAlpha: 1, ...extra });
 
 beforeEach(() => {
   cutscene.unmount();
@@ -73,7 +73,7 @@ beforeEach(() => {
 test('cutscene: a key before 0.5 s does not skip', () => {
   let calls = 0;
   mountScene(() => (calls += 1));
-  cutscene.update({ caption: null, captionAlpha: 0, logo: 0 }, 0.2);
+  cutscene.update({ caption: null, captionAlpha: 0 }, 0.2);
   fire('keydown', { code: 'KeyA' });
   assert.equal(calls, 0);
 });
@@ -81,7 +81,7 @@ test('cutscene: a key before 0.5 s does not skip', () => {
 test('cutscene: a key after 0.5 s skips, once', () => {
   let calls = 0;
   mountScene(() => (calls += 1));
-  cutscene.update({ caption: null, captionAlpha: 0, logo: 0 }, 0.6);
+  cutscene.update({ caption: null, captionAlpha: 0 }, 0.6);
   fire('keydown', { code: 'KeyA' });
   fire('keydown', { code: 'KeyB' });
   assert.equal(calls, 1);
@@ -90,7 +90,7 @@ test('cutscene: a key after 0.5 s skips, once', () => {
 test('cutscene: a pointerdown and then a click on Skip call onDone once in total', () => {
   let calls = 0;
   const { skip } = mountScene(() => (calls += 1));
-  cutscene.update({ caption: null, captionAlpha: 0, logo: 0 }, 1);
+  cutscene.update({ caption: null, captionAlpha: 0 }, 1);
   fire('pointerdown', { pointerType: 'mouse' });
   click(skip);
   assert.equal(calls, 1);
@@ -99,10 +99,10 @@ test('cutscene: a pointerdown and then a click on Skip call onDone once in total
 test('cutscene: press() does nothing before 0.5 s and skips after it', () => {
   let calls = 0;
   mountScene(() => (calls += 1));
-  cutscene.update({ caption: null, captionAlpha: 0, logo: 0 }, 0.3);
+  cutscene.update({ caption: null, captionAlpha: 0 }, 0.3);
   cutscene.press();
   assert.equal(calls, 0);
-  cutscene.update({ caption: null, captionAlpha: 0, logo: 0 }, 0.5);
+  cutscene.update({ caption: null, captionAlpha: 0 }, 0.5);
   cutscene.press();
   assert.equal(calls, 1);
 });
@@ -118,15 +118,13 @@ test('cutscene: the caption types out letter by letter, from state.chars', () =>
   assert.equal(caption.textContent, sentence);
 });
 
-test('cutscene: update sets both opacities, and no caption text when there is none', () => {
-  const { caption, logo } = mountScene(() => {});
-  cutscene.update({ caption: 'Beneath the world.', chars: 3, captionAlpha: 0.4, logo: 0 }, 1);
+test('cutscene: update sets the caption opacity, and no caption text when there is none', () => {
+  const { caption } = mountScene(() => {});
+  cutscene.update({ caption: 'Beneath the world.', chars: 3, captionAlpha: 0.4 }, 1);
   assert.equal(Number(caption.style.opacity), 0.4);
-  assert.equal(Number(logo.style.opacity), 0);
-  cutscene.update({ caption: null, captionAlpha: 0, logo: 0.75 }, 2);
+  cutscene.update({ caption: null, captionAlpha: 0 }, 2);
   assert.equal(caption.textContent, '');
   assert.equal(Number(caption.style.opacity), 0);
-  assert.equal(Number(logo.style.opacity), 0.75);
 });
 
 test('cutscene: the sentence goes to the screen-reader span once per caption, not per letter', () => {
@@ -150,12 +148,11 @@ test('cutscene: the sentence goes to the screen-reader span once per caption, no
 });
 
 test('cutscene: the visible caption is hidden from assistive tech, the span is a polite live region with the sr-only class', () => {
-  const { caption, live, logo } = mountScene(() => {});
+  const { caption, live } = mountScene(() => {});
   assert.equal(caption.attrs['aria-hidden'], 'true');
   assert.equal(caption.attrs['aria-live'], undefined);
   assert.equal(live.attrs['aria-live'], 'polite');
   assert.equal(live.className, 'ag-sr-only');
-  assert.equal(logo.alt, 'Abyss Gazer');
 });
 
 test('cutscene: the caption band height follows bar, in CSS px', () => {
@@ -169,7 +166,7 @@ test('cutscene: the caption band height follows bar, in CSS px', () => {
 test('cutscene: unmount removes the listeners, so a later key calls nothing', () => {
   let calls = 0;
   const { root } = mountScene(() => (calls += 1));
-  cutscene.update({ caption: null, captionAlpha: 0, logo: 0 }, 1);
+  cutscene.update({ caption: null, captionAlpha: 0 }, 1);
   cutscene.unmount();
   assert.equal(root.children.length, 0);
   assert.equal(listenerCount('keydown'), 0);

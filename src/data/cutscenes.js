@@ -143,7 +143,6 @@ export const CUTSCENES = {
       { at: 15, id: 'ink' },
       { at: 16.2, id: 'eyeOpen', rate: 1.25 },
       { at: 16.9, id: 'abyss', rate: 1.2 },
-      { at: 19.8, id: 'title' },
     ],
     shots: [
       {
@@ -191,14 +190,6 @@ export const CUTSCENES = {
         caption: 'Not a warrior. A Watcher. It does not strike: it gazes.',
         camera: { from: { x: 640, y: 360, zoom: 1 }, to: { x: 640, y: 370, zoom: 1.1 } },
         layers: HOODS,
-      },
-      {
-        dur: 3.5,
-        in: 'fade',
-        caption: null,
-        logo: [0, 1],
-        camera: { from: { x: 640, y: 360, zoom: 1 }, to: { x: 640, y: 360, zoom: 1 } },
-        layers: [],
       },
     ],
   },

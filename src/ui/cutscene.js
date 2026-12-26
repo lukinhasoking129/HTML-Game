@@ -1,4 +1,4 @@
-// Cutscene screen: the caption, the logo and a Skip button over the game canvas. Any key, click or tap skips it once the first 0.5 s have passed.
+// Cutscene screen: the caption and a Skip button over the game canvas. Any key, click or tap skips it once the first 0.5 s have passed.
 // The caption types out letter by letter in the bottom band (bar px, CSS); a screen reader gets the whole sentence once, from a hidden live span.
 import { make } from './dom.js';
 
@@ -6,7 +6,6 @@ const SKIP_AFTER = 0.5; // seconds: input before this is ignored, so the press t
 const CANCEL_KEYS = new Set(['Enter', 'NumpadEnter', 'Space', 'Escape']); // their default action is cancelled, as on the opening screen
 
 let layer = null;
-let logo = null;
 let caption = null;
 let live = null; // screen-reader text: the whole sentence, set once per caption
 let stopListening = null;
@@ -19,10 +18,6 @@ export function mount(root, { onDone }) {
   elapsed = 0;
   lastCaption = null;
 
-  logo = make('img', 'ag-cutscene-logo');
-  logo.src = 'assets/logo.svg';
-  logo.alt = 'Abyss Gazer';
-  logo.style.opacity = '0';
   caption = make('p', 'ag-cutscene-caption');
   caption.setAttribute('aria-hidden', 'true'); // the sentence is read through `live`, not letter by letter
   const skipButton = make('button', 'ag-btn ag-cutscene-skip', 'Skip');
@@ -31,7 +26,7 @@ export function mount(root, { onDone }) {
   live.setAttribute('aria-live', 'polite');
 
   layer = make('div', 'ag-layer ag-cutscene');
-  layer.append(logo, caption, skipButton, live);
+  layer.append(caption, skipButton, live);
   root.append(layer);
 
   // A pointerdown on the Skip button reaches the document too; the flag makes the second call a no-op.
@@ -72,7 +67,6 @@ export function update(state, t, { bar } = {}) {
   }
   caption.textContent = state.caption ? state.caption.slice(0, state.chars) : '';
   caption.style.opacity = state.captionAlpha;
-  logo.style.opacity = state.logo;
   // The caption band sits right under the picture: as tall as the bar, at most 120 px (tall portrait bars).
   if (bar != null) {
     const band = Math.min(bar, 120);
@@ -87,7 +81,6 @@ export function unmount() {
   skipNow = null;
   layer?.remove();
   layer = null;
-  logo = null;
   caption = null;
   live = null;
 }

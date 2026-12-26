@@ -2,11 +2,14 @@
 // eyes, shots and blows throw on the floor. All of it lies under the actors: a cut-out figure never glows itself, so it
 // keeps its flat colours and its black outline. It is all painted on one small canvas, a quarter of the screen's size, which
 // then goes over the floor in a single draw: on a weak graphics chip each full-screen layer costs, and so does each image.
+// The shafts of light and their dust are in render/lightshaft.js; the dust alone is drawn at full size, as its specks are
+// smaller than the pixels of that canvas. Everything on the floor stirs the mist and the dust.
 // Browser only.
 import { ENEMIES } from '../data/enemies.js';
 import { HERO } from '../data/balance.js';
 import { noiseTile } from '../core/noise.js';
 import { ELITES } from './elitefx.js';
+import { addGust, addGustLine, drawDust, drawShafts, forgetShafts, image, lightAt, lookForShafts, step, stillAir } from './lightshaft.js';
 
 const SMALL = 4; // the small canvas has one pixel for this many of the screen's, along each side
 const TILE = 256; // px of the stain and mist images
@@ -25,30 +28,13 @@ const MIST_ALPHA = 0.13;
 const DARK = '4, 5, 9'; // the colour of the dark away from the hero
 const SHADOW_ALPHA = 0.27; // of each of the two boxes a shadow is made of
 
+const MIST_HOLE = 190; // units across the clearing the hero opens in the mist, half of it
+
 const HERO_LIGHT = '#3fc4c0';
 const SHOT_LIGHT = '#9cc22a';
 const BLOOD_LIGHT = '#d8283f';
 const BOSS_LIGHT = '#e070c0';
 const BONE_LIGHT = '#f1ffd4';
-
-const images = new Map(); // painted on first use and kept: they do not depend on the zoom
-
-function image(key, w, h, paint) {
-  let c = images.get(key);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    paint(c.getContext('2d'), w, h);
-    images.set(key, c);
-  }
-  return c;
-}
-
-const step = (a, b, v) => {
-  const u = Math.max(0, Math.min(1, (v - a) / (b - a)));
-  return u * u * (3 - 2 * u);
-};
 
 // Fills an image from color(i) -> [r, g, b, alpha 0..1], i counting the pixels.
 function paintPixels(g, w, h, color) {
@@ -113,6 +99,71 @@ const glowImage = (color) => image('glow' + color, 64, 64, (g) => {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
 });
+
+// The hero's wake and the light on him, brought to time t: { world, t, dt, x, y, power 0..1, light 0..1 }. It trails a little behind him.
+export function trackWake(w, world, t, light) {
+  const p = world.player;
+  if (w.world !== world) return Object.assign(w, { world, t, dt: 0, x: p.x, y: p.y, power: 0, light });
+  const dt = Math.max(0, Math.min(0.1, t - w.t));
+  const near = (rate) => 1 - Math.exp(-rate * dt);
+  w.t = t;
+  w.dt = dt;
+  w.x += (p.x - w.x) * near(6);
+  w.y += (p.y - w.y) * near(6);
+  w.power += ((p.moving ? 1 : 0) - w.power) * near(p.moving ? 6 : 1.8); // it rises at once and settles slowly
+  w.light += (light - w.light) * near(9);
+  return w;
+}
+
+const wake = { world: null, t: 0, dt: 0, x: 0, y: 0, power: 0, light: 0 };
+
+// The wind that all that moves makes in the dust this frame. blasts: the bombs' waves (fx.blasts).
+function stir(world, blasts) {
+  const p = world.player;
+  stillAir();
+  addGust(wake.x, wake.y, 120, 62 * wake.power, wake.y + FEET);
+  for (const e of world.enemies.items) {
+    if (e.buried) continue;
+    if (e.boss) addGust(e.x, e.y, 270, 60, e.y + BOSS_GROUND);
+    else addGust(e.x, e.y, e.radius * 2 + 18, (8 + e.radius) * Math.min(1, Math.hypot(e.vx, e.vy) / 60), floorOf(e));
+  }
+  for (const s of world.shots.items) addGust(s.x, s.y, 52, 34, s.y + SHOT_LIFT);
+  for (const s of world.orbit.shards) addGust(s.x, s.y, 46, 26, s.y + FEET);
+  const ring = (x, y, r, push) => addGust(x, y, 0, push, y, Math.max(1, r));
+  for (const n of world.novas) if (n.t >= 0) ring(n.x, n.y + FEET, n.radius * Math.min(1, n.t / n.grow), 60);
+  for (const b of blasts) if (!b.still) ring(b.x, b.y, 1400 * (1 - (1 - b.t / b.life) ** 1.7), 70);
+  for (const fx of world.effects) {
+    if (fx.kind === 'claw') addGust(p.x + Math.cos(fx.angle) * fx.range * 0.6, p.y + Math.sin(fx.angle) * fx.range * 0.6, fx.range * 0.9, 50, p.y + FEET + Math.sin(fx.angle) * fx.range * 0.6);
+    else if (fx.kind === 'lash') addGust(p.x, p.y, fx.length, 50, p.y + FEET);
+    else if (fx.kind === 'beam') addGustLine(p.x, p.y, fx.x2, fx.y2, 55, 40, FEET);
+    else if (fx.type === 'sweep') addGustLine(fx.x, fx.y, fx.x + Math.cos(fx.angle) * fx.len, fx.y + Math.sin(fx.angle) * fx.len, 80, 60, FEET);
+    else if (fx.type === 'slamRing') ring(fx.x, fx.y, (fx.rMax * fx.t) / fx.life, 70);
+  }
+}
+
+// Opens the mist over whatever moves in it: g has only the mist on it so far. sx, sy: world to its px; k: px per world unit.
+function openMist(g, world, sx, sy, k, w, h) {
+  const hole = (x, y, r, a) => light(g, HERO_LIGHT, sx(x), sy(y), r * k, r * 0.7 * k, a);
+  g.globalCompositeOperation = 'destination-out';
+  hole(wake.x, wake.y + FEET, MIST_HOLE, 0.35 + 0.65 * wake.power);
+  for (const e of world.enemies.items) {
+    if (e.buried) continue;
+    if (e.boss) hole(e.x, e.y + BOSS_GROUND * 0.6, 420, 0.9);
+    else if (e.radius >= 25) hole(e.x, e.y + e.radius, e.radius * 4.5, 0.75);
+    else { // a box each, as with their shadows: they are many
+      const x = sx(e.x);
+      const y = sy(e.y + e.radius);
+      const r = e.radius * 1.9 * k;
+      if (x + r < 0 || x - r > w || y + r < 0 || y - r > h) continue;
+      g.globalAlpha = 0.4;
+      g.fillRect(x - r, y - r * 0.6, 2 * r, 1.2 * r);
+    }
+  }
+  for (const s of world.shots.items) hole(s.x, s.y + 10, 60, 0.6);
+  for (const ring of world.novas) if (ring.t >= 0) hole(ring.x, ring.y, ring.radius * (0.3 + 1.1 * Math.min(1, ring.t / ring.grow)), 0.8);
+  for (const fx of world.effects) if (fx.type === 'slamRing') hole(fx.x, fx.y, 100 + (fx.rMax * 1.2 * fx.t) / fx.life, 0.9);
+  g.globalAlpha = 1;
+}
 
 const patterns = new Map(); // image -> its pattern, kept: a new one per frame costs
 
@@ -196,9 +247,13 @@ function floorLight(ctx, world, toX, toY, zd, cw, ch, scene) {
   ctx.globalCompositeOperation = 'source-over';
 }
 
+export const SHOT_LIFT = 14; // units between a shot and the floor under it
+// Where on the floor a foe stands, or flies over.
+export const floorOf = (e) => e.y + ((ENEMIES[e.type].height ?? 40) * e.scale) / 2 + (e.type === 'flyer' ? FLYER_LIFT : -3);
+
 const BIG_SHADOW = 70; // units across
 const FLYER_LIFT = 15; // units between a flyer and its shadow: it is in the air
-const BOSS_GROUND = 128; // units from the Matriarch's centre down to where her tentacles touch the floor
+export const BOSS_GROUND = 128; // units from the Matriarch's centre down to where her tentacles touch the floor
 
 // A dark patch under each foe and the hero, so they stand on the floor instead of floating over it. A small one is two
 // plain boxes, a long flat one and a short tall one: enlarging the small canvas rounds them into a soft oval. An oval or an
@@ -218,16 +273,29 @@ function shadows(ctx, world, toX, toY, zd, cw, ch, scene) {
     ctx.fillRect(px - half, py - half * 0.2, 2 * half, half * 0.4);
     ctx.fillRect(px - half * 0.68, py - half * 0.4, 1.36 * half, half * 0.8);
   };
+  const heroX = world.player.x - 5 * world.player.facing;
+  // In a shaft each one throws a second, longer one, away from the light.
+  const cast = (x, y, w, lit) => {
+    if (lit < 0.05) return;
+    const half = w * 0.74 * zd;
+    ctx.globalAlpha = 0.9 * lit;
+    const px = toX(x - w * 0.33);
+    const py = toY(y + w * 0.14);
+    if (w > BIG_SHADOW || x === heroX) ctx.drawImage(shadowImage(), px - half, py - half * 0.42, 2 * half, half * 0.84);
+    else ctx.fillRect(px - half * 0.8, py - half * 0.26, 1.6 * half, half * 0.52);
+    ctx.globalAlpha = 1;
+  };
   for (const e of world.enemies.items) {
     if (e.buried) continue;
-    if (e.boss) put(e.x, e.y + BOSS_GROUND, 330);
-    else {
-      const feet = e.y + ((ENEMIES[e.type].height ?? 40) * e.scale) / 2;
-      if (e.type === 'flyer') put(e.x, feet + FLYER_LIFT, e.radius * 1.8);
-      else put(e.x, feet - 3, e.radius * 2.6);
-    }
+    const y = e.boss ? e.y + BOSS_GROUND : floorOf(e);
+    const w = e.boss ? 330 : e.radius * (e.type === 'flyer' ? 1.8 : 2.6);
+    put(e.x, y, w);
+    cast(e.x, y, w, lightAt(e.x, y));
   }
-  if (!scene) put(world.player.x - 5 * world.player.facing, world.player.y + FEET - 3, 52);
+  if (scene) return;
+  const y = world.player.y + FEET - 3;
+  put(heroX, y, 52);
+  cast(heroX, y, 52, wake.light);
 }
 
 const EDGE = 32; // px of the screen it covers past each side, so it can slide with the camera until it is painted again
@@ -248,9 +316,15 @@ function paint(world, toX, toY, zd, cw, ch, t, still, scene) {
   const k = zd / SMALL;
   const go = still ? 0 : t;
   g.clearRect(0, 0, w, h);
-  cover(g, stainImage(), STAIN_WORLD, sx(0), sy(0), k, w, h);
   cover(g, mistImage(), MIST_WORLD, sx(MIST_DRIFT[0] * go), sy(MIST_DRIFT[1] * go), k, w, h, MIST_STRETCH);
+  if (!scene) {
+    openMist(g, world, sx, sy, k, w, h);
+    g.globalCompositeOperation = 'destination-over'; // so the stains go in now, under it
+  }
+  cover(g, stainImage(), STAIN_WORLD, sx(0), sy(0), k, w, h);
+  g.globalCompositeOperation = 'source-over';
   g.drawImage(darkImage(), sx(world.player.x) - w, sy(world.player.y) - h, 2 * w, 2 * h);
+  drawShafts(g, sx, sy, k);
   floorLight(g, world, sx, sy, k, w, h, scene);
   shadows(g, world, sx, sy, k, w, h, scene);
   Object.assign(air, { world, x: toX(0), y: toY(0), zd, scene, fresh: true });
@@ -258,8 +332,16 @@ function paint(world, toX, toY, zd, cw, ch, t, still, scene) {
 
 // Puts it all over the floor and the blood, under everything that matters in the fight. toX, toY: world to canvas px;
 // t: seconds, for the drift of the mist (none with still); scene: he is not on the floor (he dies, or comes into the run).
+// blasts: the bombs' waves. Returns the light a shaft throws on him, 0..1; lightAt gives it for anything else until the next frame.
 // It is painted every other frame, and slides with the camera on the one between: a shadow two units late is not seen.
-export function drawAtmosphere(ctx, world, toX, toY, zd, cw, ch, t, { still = false, scene = false } = {}) {
+export function drawAtmosphere(ctx, world, toX, toY, zd, cw, ch, t, { still = false, scene = false, blasts = [] } = {}) {
+  const pad = EDGE / zd;
+  lookForShafts(-toX(0) / zd - pad, -toY(0) / zd - pad, (cw - toX(0)) / zd + pad, (ch - toY(0)) / zd + pad, still ? 0 : t);
+  trackWake(wake, world, t, lightAt(world.player.x, world.player.y + FEET));
+  if (still) wake.power = 0;
+  if (scene) wake.light = 0;
+  if (still || scene) stillAir();
+  else stir(world, blasts);
   let dx = toX(0) - air.x;
   let dy = toY(0) - air.y;
   const usable = air.fresh && air.world === world && air.zd === zd && air.scene === scene && Math.abs(dx) < EDGE && Math.abs(dy) < EDGE
@@ -271,6 +353,14 @@ export function drawAtmosphere(ctx, world, toX, toY, zd, cw, ch, t, { still = fa
     dy = 0;
   }
   ctx.drawImage(air.canvas, dx - EDGE, dy - EDGE, air.canvas.width * SMALL, air.canvas.height * SMALL);
+  drawDust(ctx, toX, toY, zd, cw, ch, wake.dt, still);
+  return wake.light;
+}
+
+// The atmosphere is off: nothing is lit. Returns the light on the hero, as drawAtmosphere does.
+export function noAtmosphere() {
+  forgetShafts();
+  return 0;
 }
 
 // How much of a foe drawn in front of the hero is let through, 1 (solid) to 0.42: a Brute that covers him turns into tracing paper.

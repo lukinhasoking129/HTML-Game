@@ -76,7 +76,7 @@ test('Burrow waits for the 6 s clock, then replaces the attack at the end of a p
   assert.ok(burrowTimes[1] - burrowTimes[0] >= 6, `burrows ${burrowTimes[1] - burrowTimes[0]} s apart`);
 });
 
-test('The hero is not moved by the disc: it stays where the hero stood when she finished sinking', () => {
+test('The disc comes up where the hero stands when she finished sinking, does not move him, and falls behind when he runs', () => {
   const world = bossWorld(52);
   stepUntilStage(world, 'burrowWarn', far(1000));
   const disc = world.effects.find((fx) => fx.type === 'slamWarn');
@@ -85,9 +85,11 @@ test('The hero is not moved by the disc: it stays where the hero stood when she 
   assert.equal(disc.x, world.player.x);
   assert.equal(disc.y, world.player.y);
 
-  for (let i = 0; i < Math.round(0.5 / DT); i++) step(world, { x: 1, y: 0 });
+  const from = world.player.x;
+  for (let i = 0; i < Math.round(1.3 / DT); i++) step(world, { x: 1, y: 0 });
   assert.ok(world.effects.includes(disc), 'the disc is still up');
-  assert.ok(dist(disc, world.player) > 50, 'the hero walked away from the disc');
+  assert.ok(Math.abs(world.player.x - from - world.heroStats.speed * 1.3) < 5, 'he runs at his own speed');
+  assert.ok(dist(disc, world.player) > 100, 'the hero ran away from the disc');
 });
 
 test('A hero standing on the centre takes the burrow damage once, when the warning ends; she emerges there', () => {
@@ -116,10 +118,10 @@ test('A hero standing on the centre takes the burrow damage once, when the warni
 
 test('Phase 3: a hero running at 150 from the first frame of the warning is never hit, emergence included', () => {
   const world = bossWorld(54);
-  world.boss.hp = BOSS.hp * 0.3; // phase 3: the warning is 1.1 / 1.25 s
+  world.boss.hp = BOSS.hp * 0.3; // phase 3: the disc follows for a shorter time
   stepUntilStage(world, 'burrowWarn', far(1000));
   const hurt = [];
-  for (let i = 0; i < Math.round(1.2 / DT); i++) {
+  for (let i = 0; i < Math.round(1.6 / DT); i++) {
     for (const ev of step(world, { x: 1, y: 0 })) if (ev.type === 'playerHurt') hurt.push(ev.amount);
   }
   assert.deepEqual(hurt, []);

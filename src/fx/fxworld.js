@@ -64,9 +64,11 @@ export const EARTH_COLORS = ['#6b5040', '#8a6a50']; // clods flung up when she s
 export const DUST_COLOR = '#7a6a60';
 const EARTH_BURST = 18; // clods per sink
 const EARTH_GRAVITY = 600; // units per second squared, on the clods only
-const RISE_RING = 8; // dust clouds in a ring at the disc's edge when she rises
+const RISE_RING = 14; // dust clouds round her when she rises
 const RISE_DOWN = 78; // how far under the disc's middle the floor breaks when she rises, so her body does not hide it
-const RISE_RADIUS = 100; // the disc's radius, world units
+const RISE_DUST = [158, 56]; // the ellipse they start on, round the broken floor
+const SINK_DUST = [140, 48]; // the same round the hole she leaves
+const HOLE_DOWN = 112; // from her centre down to the hole she sinks into and comes out of
 const BURROW_TRAUMA = 0.25;
 const RISE_TRAUMA = 0.45;
 const MOUND_LAST = 0.15; // a brood mound stays this long after the prep ends
@@ -191,25 +193,30 @@ function spawnEarth(fx, x, y, n) {
   }
 }
 
-// Dust clouds: soft and quick, growing as they fade. With ring set they sit on a circle of that radius around the point.
-// With reduced motion they do not drift or grow.
-function spawnDust(fx, x, y, n, still, ring = 0, size = [12, 26]) {
+// Dust clouds of cut paper: they burst out, roll away from the point and shrink to nothing. ring [rx, ry]: they start on that
+// ellipse round the point, which reads as a circle on the floor. With reduced motion they stay where they are and only fade.
+function spawnDust(fx, x, y, n, still, ring = null, size = [34, 56]) {
   const rng = fx.rng;
-  for (let i = 0; i < n && fx.particles.length < PARTICLE_CAP; i++) {
-    const a = ring ? (i / n) * Math.PI * 2 + rng.range(-0.2, 0.2) : rng.range(0, Math.PI * 2);
-    const r = ring ? ring + rng.range(-8, 8) : 0;
-    const speed = still ? 0 : rng.range(30, 70);
+  const [rx, ry] = ring ?? [0, 0];
+  const angles = Array.from({ length: n }, (_, i) => (ring ? (i / n) * Math.PI * 2 + rng.range(-0.12, 0.12) : rng.range(0, Math.PI * 2)));
+  angles.sort((a, b) => Math.sin(a) - Math.sin(b)); // the far ones first, so the near ones lie over them
+  for (const a of angles) {
+    if (fx.particles.length >= PARTICLE_CAP) return;
+    const near = ring ? rng.range(0.9, 1.1) : 0;
+    const speed = still ? 0 : rng.range(40, 90);
     fx.particles.push({
-      x: x + Math.cos(a) * r,
-      y: y + Math.sin(a) * r,
+      x: x + Math.cos(a) * rx * near,
+      y: y + Math.sin(a) * ry * near,
       vx: Math.cos(a) * speed,
-      vy: Math.sin(a) * speed,
+      vy: Math.sin(a) * speed * 0.5,
       t: 0,
-      life: rng.range(0.8, 1.0),
+      life: rng.range(0.7, 1.0),
       color: DUST_COLOR,
       size: rng.range(size[0], size[1]), // the radius of the cloud
       puff: true,
-      grow: still ? 0 : 0.8, // the radius grows by this share of itself as the cloud fades
+      back: ring !== null && Math.sin(a) < -0.25, // on the far side of the ring: drawn behind her
+      look: rng.int(0, 1) + (Math.cos(a) < 0 ? 2 : 0), // which cloud: the last two roll to the left
+      grow: still ? 0 : 0.35, // the radius grows by this share of itself while it rolls
     });
   }
 }
@@ -399,7 +406,7 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
       case 'bossBurrow':
         for (let i = 0; i < BURROW_BURST; i++) spawnBossParticle(fx, e);
         spawnCracks(fx, e.x, e.y, fx.rng.int(7, 9));
-        spawnDust(fx, e.x, e.y, fx.rng.int(10, 14), reducedMotion);
+        spawnDust(fx, e.x, e.y + HOLE_DOWN, fx.rng.int(10, 14), reducedMotion, SINK_DUST);
         if (!reducedMotion) {
           spawnEarth(fx, e.x, e.y, EARTH_BURST);
           addTrauma(fx, BURROW_TRAUMA);
@@ -414,7 +421,7 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
         break;
       case 'bossEmerge':
         spawnSlam(fx, e, reducedMotion, RISE_DOWN);
-        spawnDust(fx, e.x, e.y, RISE_RING, reducedMotion, RISE_RADIUS);
+        spawnDust(fx, e.x, e.y + HOLE_DOWN, RISE_RING, reducedMotion, RISE_DUST);
         if (!reducedMotion) addTrauma(fx, RISE_TRAUMA);
         break;
       case 'broodPrep':
@@ -426,7 +433,7 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
       case 'broodBirth':
         for (const pt of e.points) {
           if (!reducedMotion) spawnEarth(fx, pt.x, pt.y, BROOD_EARTH);
-          spawnDust(fx, pt.x, pt.y, 2, reducedMotion, 0, [8, 14]);
+          spawnDust(fx, pt.x, pt.y, 2, reducedMotion, null, [13, 19]);
         }
         if (!reducedMotion) addTrauma(fx, BROOD_TRAUMA);
         break;

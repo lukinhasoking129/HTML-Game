@@ -12,6 +12,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 
 ## Features (v0.9)
 
+- **Shafts of light**: light falls through holes far above and lands in an oval pool on the floor. The hero, the enemies, the Matriarch, shots, crystals and pickups light up when they stand in the pool (not behind the shaft) and cast a second shadow away from it, and whatever moves through stirs the dust and the mist. *Mist and lights* in Settings turns it all off
 - **Paper-puppet enemies**: every regular enemy is cut into paper pieces (legs, wings, arms, a spout) that turn on their own joints. Crawlers scuttle, flyers flap, brutes stomp and spitters rear their spout before they spit. A hit jolts the whole body, and a kill breaks the foe into its pieces, which tumble away and fade. Elites use the same puppets at their size
 - **Paper-puppet hero**: The Watcher is a paper puppet too, with its own poses and blinking. Each passive adds a piece to its body, and the pieces change at passive levels 3 and 5
 - **Phones in portrait**: portrait is the main layout and landscape still works. The joystick starts anywhere except the pause button, the view zoom follows the screen area, the level-up cards stack, the menus compact on short screens, and the HUD keeps clear of notches. On touch screens the whole HUD sits at the top (level, time and pause, the health bar with its number, the weapons in one row), away from the thumb and easy to read on the move, and the Skip button of the cutscenes is in the top left corner
@@ -26,11 +27,12 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - **Touch**: a floating joystick appears where your finger lands (anywhere on the screen except the pause button), with a pause button on touch screens
 - **Living title screen**: the menu sits inside the opening scene, with the Watcher on his ledge and the Matriarch's eye below. The eye sleeps until you start, then blinks and follows the mouse. The scene reacts to the mode in focus: Endless brings the horde, Boss Rush moves closer to the eye, and Hard turns the light red. Each mode shows its own record, or how to unlock it. On an upright phone the buttons are in the lower half, within reach of the thumb. A one-time *How to play* shows the controls of the device you are using
 - **The Matriarch**, the boss at 8:00: the spawner stops, she rises from above and every attack is telegraphed first. She is a paper puppet as well: she sinks into the ground and rises out of it
-  - **Sweep**: a red line marks where her eye will fire, then a beam turns 90 degrees
+  - **Aim**: the warnings of the sweep, the slam and the burrow follow you, a little slower than you run. Then they flash and lock, with a sound, and the blow lands there about 0.7 seconds later. A disc never catches a hero who keeps running; the sweep is dodged by crossing back over its line
+  - **Sweep**: a thin red line follows you; when it locks it shows the wedge her eye will sweep, then a beam turns 90 degrees
   - **Brood**: a ring of 12 crawlers bursts out around her
-  - **Slam**: a circle marks your spot, then a shockwave ring spreads from it
+  - **Slam**: a hollow circle follows you, locks and fills with blood; when it is full the blow lands, and a shockwave ring spreads from it
   - Two phase changes (at 66% and 33% health) speed her up and add attacks to the cycle; a boss health bar with the phase marks sits under the XP bar
-  - **Hunting**: she walks faster (90, up from 40), and only between attacks. If you are more than 600 units away when a pause starts (at most every 6 seconds), she sinks into the ground and a warning disc appears where you stand; she erupts from the disc, which does not follow you, so keep moving
+  - **Hunting**: she walks faster (90, up from 40), and only between attacks. If you are more than 600 units away when a pause starts (at most every 6 seconds), she sinks into the ground and a warning disc comes after you; she erupts where it locks, so keep moving
   - **Off-screen arrow**: when she is out of view, an arrow on the edge of the screen points to her
   - Beating her ends the run with a slow-motion death and the victory screen, *The Abyss Blinks*
 - **Boss Rush**: from the title, start at 7:30 at level 20 with Claw Swipe, two seeded weapons at level 4 and two passives at level 3, and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**

@@ -455,12 +455,24 @@ function place(ctx, key, zd, x, y, ang, kx, ky, paint) {
   drawCell(ctx, key, zd, 1, paint);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
+// How far an aimed warning is: aim, 0 to 1 while it still follows the hero; k, 0 to 1 from the lock to the blow; flash, 1 to 0
+// right after the lock. A warning that never followed (no fx.follow) is locked from its start and does not flash.
+const FLASH = 0.16;
+export function warnStage(fx) {
+  const follow = fx.follow ?? 0;
+  if (fx.t < follow) return { aim: fx.t / follow, k: 0, flash: 0 };
+  return { aim: 1, k: clamp((fx.t - follow) / (fx.life - follow)), flash: follow > 0 ? clamp(1 - (fx.t - follow) / FLASH) : 0 };
+}
 const frameOf = (k, n) => Math.min(n - 1, Math.max(0, Math.floor(k * n)));
 
 // fx: a 'sweepWarn' effect. x, y: her eye on the canvas. The band and the wedge are the exact area.
 export function drawSweepWarn(ctx, fx, x, y, zd, still = false) {
-  const k = clamp(fx.t / fx.life);
+  const { aim, k, flash } = warnStage(fx);
   const L = fx.len * zd;
+  if (aim < 1) {
+    drawSweepAim(ctx, fx, x, y, zd, aim);
+    return;
+  }
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(x, y);
@@ -508,6 +520,46 @@ export function drawSweepWarn(ctx, fx, x, y, zd, still = false) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const f = frameOf(k * 1.1, BAND_FRAMES);
   place(ctx, `band:${f}`, zd, x, y, fx.angle, s, fx.width / (HALF * 2), bandPaint(f));
+  if (flash > 0) sightLine(ctx, fx, x, y, zd, fx.width * flash, BONE);
+}
+
+// A spike along the gaze's line, `wide` units at her eye and closing to a point at its end.
+function sightLine(ctx, fx, x, y, zd, wide, color) {
+  const c = Math.cos(fx.angle) * zd;
+  const s = Math.sin(fx.angle) * zd;
+  const h = wide / 2;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x - s * h, y + c * h);
+  ctx.lineTo(x + c * fx.len, y + s * fx.len);
+  ctx.lineTo(x + s * h, y - c * h);
+  ctx.closePath();
+  ctx.fill();
+}
+// While the gaze still goes after the hero there is no danger yet: only a thin line that closes in on him, and barbs on the
+// side it will turn to.
+function drawSweepAim(ctx, fx, x, y, zd, aim) {
+  ctx.save();
+  sightLine(ctx, fx, x, y, zd, 9 + 3 * aim, INK);
+  sightLine(ctx, fx, x, y, zd, 4.5 + 3 * aim, WARN_HI);
+  const c = Math.cos(fx.angle) * zd;
+  const s = Math.sin(fx.angle) * zd;
+  for (const [color, grow] of [[INK, 1.6], [WARN_HI, 0]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let d = 90; d < fx.len - 40; d += 74) {
+      for (const [i, [u, v]] of [[d - grow, -grow], [d + 15 + grow, -grow], [d + 24 + 2 * grow, 13 + 9 * aim + 2 * grow]].entries()) {
+        const w = v * fx.dir;
+        const px = x + c * u - s * w;
+        const py = y + s * u + c * w;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 // The same effect over her body: the light gathering in her eye.
@@ -531,8 +583,12 @@ export function drawSweepEnd(ctx, d, x, y, zd) {
 }
 
 // fx: a 'slamWarn' effect. The filled disc is the exact area.
-export function drawSlamWarn(ctx, fx, x, y, zd) {
-  const k = clamp(fx.t / fx.life);
+export function drawSlamWarn(ctx, fx, x, y, zd, still = false) {
+  const { aim, k, flash } = warnStage(fx);
+  if (aim < 1) {
+    drawSlamAim(ctx, fx, x, y, zd, aim, still);
+    return;
+  }
   ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, fx.r * zd, 0, TAU);
@@ -543,6 +599,45 @@ export function drawSlamWarn(ctx, fx, x, y, zd) {
   const f = frameOf(k, DISC_FRAMES);
   const s = fx.r / DISC;
   place(ctx, `disc:${f}`, zd, x, y, 0, s, s, discPaint(f));
+  if (flash > 0) {
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = BONE;
+    ctx.lineWidth = 9 * flash * zd;
+    ctx.beginPath();
+    ctx.arc(x, y, (fx.r - 4 * flash) * zd, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+// While the disc still goes after the hero it is hollow: four claws turn round him and close into the whole rim at the lock.
+const AIM_CLAWS = 4;
+function drawSlamAim(ctx, fx, x, y, zd, aim, still) {
+  const R = fx.r * zd;
+  const turn = still ? 0 : (1 - aim) ** 2 * 1.8;
+  const span = (TAU / AIM_CLAWS) * (0.42 + 0.56 * aim);
+  ctx.save();
+  ctx.globalAlpha = 0.14;
+  ctx.fillStyle = WARN;
+  ctx.beginPath();
+  ctx.arc(x, y, R, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  for (const [color, grow] of [[INK, 1.6 * zd], [WARN_HI, 0]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < AIM_CLAWS; i++) {
+      const from = turn + (i / AIM_CLAWS) * TAU + 0.6;
+      const at = (u, r) => [x + Math.cos(from + span * u) * r, y + Math.sin(from + span * u) * r];
+      for (let j = 0; j <= 10; j++) { // the outer edge is the exact area
+        const [px, py] = at(j / 10, R);
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      for (let j = 10; j >= 0; j--) ctx.lineTo(...at(j / 10, R - 11 * zd * Math.sin(Math.PI * (j / 10) ** 0.6) - grow));
+      ctx.closePath();
+    }
+    ctx.fill();
+  }
   ctx.restore();
 }
 

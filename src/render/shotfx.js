@@ -174,11 +174,11 @@ for (const kind of Object.keys(PAINT)) for (let look = 0; look < LOOKS; look++) 
 addImages(IMAGES);
 
 // Draws one image at x, y turned to ang and stretched by kx, ky. Leaves the transform reset.
-function place(ctx, key, zd, x, y, ang, kx, ky, paint) {
+function place(ctx, key, zd, x, y, ang, kx, ky, paint, light = 0) {
   const c = Math.cos(ang);
   const s = Math.sin(ang);
   ctx.setTransform(c * kx, s * kx, -s * ky, c * ky, x, y);
-  drawCell(ctx, key, zd, 1, paint);
+  drawCell(ctx, key, zd, 1, paint, light);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -186,13 +186,14 @@ function place(ctx, key, zd, x, y, ang, kx, ky, paint) {
 export const SHOT_REACH = 48;
 
 // s: a world shot; x, y: its place on the canvas. It leaves the mouth, not the middle of the body.
-export function drawShot(ctx, s, x, y, zd, still = false) {
+// light: a shaft's on it, 0..1.
+export function drawShot(ctx, s, x, y, zd, still = false, light = 0) {
   const k = 1 - clamp(s.t / LEAVE);
   const frame = still ? 0 : Math.floor(s.t * SHOT_FPS) % SHOT_FRAMES;
   const from = s.facing === undefined ? 0 : k * k;
   const ox = from ? mouthX(s, 0) * from * zd : 0;
   const oy = from ? mouthY(s, 0) * from * zd : 0;
-  place(ctx, `shot:${frame}`, zd, x + ox, y + oy, Math.atan2(s.vy, s.vx), 1 - 0.5 * k, 1 + 0.15 * k, shotPaint(frame));
+  place(ctx, `shot:${frame}`, zd, x + ox, y + oy, Math.atan2(s.vy, s.vx), 1 - 0.5 * k, 1 + 0.15 * k, shotPaint(frame), light);
 }
 
 // The drop that swells at the mouth before the shot. w: the wind-up, 0..1; x, y: the middle of the Spitter.

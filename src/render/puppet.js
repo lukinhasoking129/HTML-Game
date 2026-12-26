@@ -22,6 +22,12 @@ export function frameIndex(t, phase, period, n) {
   return Math.floor(u * n + 1e-6) % n;
 }
 
+export const WINDUP_FLASH = 0.4; // share of a wind-up that the foe is white
+
+// Whether a foe is white at progress p of its wind-up: one flash as it starts, and then the swelling tells the rest.
+// Once a shot, never a flicker: over three flashes a second can harm a photosensitive player.
+export const windupWhite = (p) => p < WINDUP_FLASH;
+
 // How far a shot's wind-up has got, 0..1: the wind-up is the last `windup` seconds before the shot (shotT runs to `every`).
 export function windupProgress(shotT, every, windup) {
   return Math.min(1, Math.max(0, (shotT - (every - windup)) / windup));

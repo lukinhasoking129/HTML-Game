@@ -6,7 +6,7 @@ import { heroPose, enemyPose } from './pose.js';
 import { heroPuppetPose, tipPose, HERO_HURT_TIME, SWIPE_TIME } from './heropose.js';
 import { bossDeathPose, bossPuppetPose, HURT_TIME } from './bosspose.js';
 import { hurtBody, PUPPET_PERIOD } from './puppetpose.js';
-import { frameIndex, FRAMES, WINDUP_FRAMES, windupProgress, drawRig, activePassives } from './puppet.js';
+import { frameIndex, FRAMES, WINDUP_FRAMES, windupProgress, windupWhite, drawRig, activePassives } from './puppet.js';
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, HURT_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { createRng } from '../core/rng.js';
@@ -18,7 +18,9 @@ import { drawCharge, drawDeathPool, drawGush, drawSlamAir, drawSlamFloor, drawSl
 import { drawHeroDeath } from './herodeath.js';
 import { drawRewardAir, drawRewardBehind, drawRewardFloor } from './rewardfx.js';
 import { drawBombGlow, drawBlast } from './bombfx.js';
-import { coverAlpha, drawAtmosphere } from './atmosphere.js';
+import { BOSS_GROUND, SHOT_LIFT, coverAlpha, drawAtmosphere, floorOf, noAtmosphere } from './atmosphere.js';
+import { cutToShaft, lightAt, shaftNear } from './lightshaft.js';
+import { LIGHT_STEPS, lightStep, litImage, litPiece, newLitFrame, paintLit } from './lit.js';
 import { HERO } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 
@@ -85,6 +87,19 @@ function prepareElites(ctx, puppets, cache, zoom, still) {
   ctx.drawImage(step === 1 ? r.cache.rim(rig, of(false)) : of(step === 2), 0, 0, 1, 1);
 }
 
+// Paints the foes' images in the light of a shaft ahead, one per call, so the first crowd in one does not flicker.
+const litReady = { cache: null, zoom: 0, still: false, n: 0 };
+function prepareLit(ctx, puppets, cache, zoom, still) {
+  if (!puppets?.rigs?.size) return;
+  const r = litReady;
+  if (r.cache !== puppets.cache || r.zoom !== zoom || r.still !== still) Object.assign(r, { cache: puppets.cache, zoom, still, n: 0 });
+  const rigs = [...puppets.rigs.values()].filter((rig) => ENEMIES[rig.type] && rig.type !== 'matriarch');
+  if (r.n >= rigs.length * FRAMES * LIGHT_STEPS) return;
+  const rig = rigs[Math.floor(r.n / (FRAMES * LIGHT_STEPS))];
+  const c = r.cache.frame(rig, Math.floor(r.n / LIGHT_STEPS) % FRAMES, enemyWorldH(cache, rig.type), zoom, false, still);
+  ctx.drawImage(paintLit(c, (r.n++ % LIGHT_STEPS) + 1), 0, 0, 1, 1);
+}
+
 // The Spitter's flashes and splashes of one kind (fx.spits).
 function drawSpits(ctx, fx, kind, toX, toY, zd, cw, ch) {
   for (const sp of fx.spits) {
@@ -115,26 +130,56 @@ function drawPuppet(ctx, e, rig, c, x, y, reducedMotion, sx = 1, sy = 1) {
   ctx.drawImage(c, 0, 0);
 }
 
+const BOSS_GLOW = 0.62; // how much brighter the full light of a shaft makes her
+
+let scratch = null; // the Matriarch alone, to light her
+
+// She is wider than a shaft and made of pieces that overlap, so she is drawn apart, cut to the shape of the shaft, and that
+// is added on. e: her; x, y: px of her middle; size: px across that she fits in; paint(g, x, y): draws her.
+function lightBoss(ctx, e, x, y, size, zd, paint) {
+  const r = BOSS.height / 2;
+  const floor = e.y + BOSS_GROUND;
+  if (!shaftNear(e.x - r, e.x + r, floor)) return;
+  scratch ??= document.createElement('canvas');
+  if (scratch.width !== size) {
+    scratch.width = size;
+    scratch.height = size;
+  }
+  const g = scratch.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, size, size);
+  const c = size / 2;
+  paint(g, c, c);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const light = cutToShaft(g, e.x - r, e.x + r, floor, (wx) => c + (wx - e.x) * zd, (wy) => c + (wy - e.y) * zd, zd);
+  // Added on, it multiplies her colours: her black outline stays black.
+  ctx.globalAlpha = BOSS_GLOW * light;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(scratch, x - c, y - c);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+
 // Drawn height in world units: the data height when the enemy has one (the Matriarch), else her sprite's.
 function enemyWorldH(cache, type) {
   return ENEMIES[type].height ?? cache.worldSize(ENEMIES[type].sprite).h;
 }
 
 // Foe sprite at its size (elites are bigger), mirrored by facing, with a per-type motion pose.
-// Spitters blink white during their windup. The pivot is the feet, like the hero's.
+// Spitters flash white once as their windup starts. The pivot is the feet, like the hero's.
 // A type with a puppet rig (puppets.rigs) is drawn as its walk frame instead, and its own pose is in the frame.
 // The Matriarch (puppets.boss) is drawn live from her pieces; bossState is trackBossTimers' state for this frame.
 // now is world.time: a brood crawler jumps out of the ground for BIRTH_TIME after its birth (none with reducedMotion).
 export function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets, reducedMotion, bossState, now = 0) {
   const name = ENEMIES[e.type].sprite;
-  const blinkOn = e.windup && Math.floor(t / 0.05) % 2 === 0;
-  const white = e.flash > 0 || blinkOn;
+  const shot = ENEMIES[e.type].shot;
+  const winding = e.windup ? windupProgress(e.shotT, shot.every, shot.windup) : 1;
+  const white = e.flash > 0 || (e.windup && windupWhite(winding));
   const rig = (e.elite && puppets?.elites?.get(e.type)) || puppets?.rigs.get(e.type);
   const worldH = enemyWorldH(cache, e.type) * e.scale;
   let c;
   if (rig && e.windup) {
-    const shot = ENEMIES[e.type].shot;
-    c = puppets.cache.windup(rig, windupProgress(e.shotT, shot.every, shot.windup), worldH, zoom, white);
+    c = puppets.cache.windup(rig, winding, worldH, zoom, white);
   } else if (rig) {
     c = puppets.cache.frame(rig, frameIndex(t, e.phase, PUPPET_PERIOD[e.type], FRAMES), worldH, zoom, white, reducedMotion);
   } else {
@@ -147,16 +192,15 @@ export function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets,
   const [jx, jy] = birthScale(e, now, reducedMotion);
   if (e.elite) drawEliteFlame(ctx, e, rig, puppets, c, x, y, zd, reducedMotion, t);
   if (rig) {
-    drawPuppet(ctx, e, rig, c, x, y, reducedMotion, jx, jy);
+    drawPuppet(ctx, e, rig, white ? c : litImage(c, lightAt(e.x, floorOf(e))), x, y, reducedMotion, jx, jy);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (e.windup) {
-      const shot = ENEMIES[e.type].shot;
-      drawSwell(ctx, e, windupProgress(e.shotT, shot.every, shot.windup), x, y, zd);
-    }
+    if (e.windup) drawSwell(ctx, e, winding, x, y, zd);
     return;
   }
   if (e.type === 'matriarch' && puppets?.boss && bossState) {
-    drawBossPuppet(ctx, puppets, bossPuppetPose(t, bossState), x, y, e.facing, c, worldH, zoom, white);
+    const pose = bossPuppetPose(t, bossState);
+    drawBossPuppet(ctx, puppets, pose, x, y, e.facing, c, worldH, zoom, white);
+    if (!white && !(pose.sink > 0)) lightBoss(ctx, e, x, y, Math.ceil(c.height * 1.8), zd, (g, gx, gy) => drawBossPuppet(g, puppets, pose, gx, gy, e.facing, c, worldH, zoom, false));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     return;
   }
@@ -167,7 +211,7 @@ export function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets,
   const kx = pose.sx * e.facing * jx;
   const ky = pose.sy * jy;
   ctx.setTransform(cs * kx, sn * kx, -sn * ky, cs * ky, x + pose.ox * zd, y + c.height / 2 + pose.oy * zd);
-  ctx.drawImage(c, -c.width / 2, -c.height);
+  ctx.drawImage(white ? c : litImage(c, lightAt(e.x, floorOf(e))), -c.width / 2, -c.height);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -219,7 +263,7 @@ function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
     const flat = 1 - (1 - DEBRIS_FLAT) * fall;
     ctx.setTransform(cs * d.facing, sn * flat, -sn * d.facing, cs * flat,
       x + off * (1 + DEBRIS_SPREAD * u) * d.facing, y - c.height / 2 + py + (c.height - py) * DEBRIS_DROP * fall);
-    ctx.drawImage(c, -px, -py);
+    ctx.drawImage(litImage(c, lightAt(d.x, d.y + 10)), -px, -py);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); // the last piece's turn must not reach what is drawn after this
 }
@@ -231,12 +275,12 @@ const CRACK_GLOW_LIFE = 0.8; // the magenta line on a crack fades out in this ma
 const CLOD_OUTLINE = '#1a0f14';
 const CLOD_CORNERS = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
 
-// Dust clouds are one soft sprite, drawn scaled. It is made on first use, never per frame.
-export function defaultSpriteCanvas(size) {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(size, size);
+// The dust clouds are one sheet, drawn scaled. It is made on first use, never per frame.
+export function defaultSpriteCanvas(w, h = w) {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
   const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
+  c.width = w;
+  c.height = h;
   return c;
 }
 let makeSpriteCanvas = defaultSpriteCanvas;
@@ -246,18 +290,60 @@ export function setSpriteCanvasFactory(fn) {
   makeSpriteCanvas = fn ?? defaultSpriteCanvas;
   dustSpriteCache = null;
 }
+const DUST_CELL = 192; // px of one cloud in the sheet
+const DUST_LOOKS = 4; // two clouds that roll to the right, then the same two to the left
+const DUST_FLOOR = 0.34; // where the flat underside lies, as a share of the radius below the middle
+const DUST_TONES = { ink: '#0b0a0b', shade: '#37373a', body: '#55544f', light: '#7f7b6f' };
+// The lumps of each cloud, the front one first and the tail last: [x, y, radius], as shares of the cloud's radius.
+const DUST_LUMPS = [
+  [[0.44, -0.02, 0.44], [-0.02, -0.2, 0.36], [-0.4, 0.1, 0.26], [-0.7, 0.24, 0.14]],
+  [[0.5, 0.08, 0.34], [0.12, -0.16, 0.46], [-0.36, 0.04, 0.3], [-0.68, 0.22, 0.17]],
+];
+// Cut paper: black round the whole cloud, its shade, the body, a lit piece on top and the curl of the front lump. Flat tones.
 function dustSprite() {
   if (dustSpriteCache) return dustSpriteCache;
-  const c = makeSpriteCanvas(64);
+  const c = makeSpriteCanvas(DUST_CELL * DUST_LOOKS, DUST_CELL);
   const g = c.getContext('2d');
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(122,106,96,0.55)');
-  grad.addColorStop(0.25, 'rgba(122,106,96,0.25)');
-  grad.addColorStop(1, 'rgba(122,106,96,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
+  const R = DUST_CELL / 2 - 7;
+  for (let look = 0; look < DUST_LOOKS; look++) {
+    const lumps = DUST_LUMPS[look % 2];
+    const side = look < 2 ? 1 : -1;
+    const at = (x, y) => [DUST_CELL * (look + 0.5) + side * x, DUST_CELL / 2 + y];
+    const shape = (color, pts) => {
+      g.fillStyle = color;
+      g.beginPath();
+      pts.forEach(([x, y], i) => { if (i === 0) g.moveTo(...at(x, y)); else g.lineTo(...at(x, y)); });
+      g.closePath();
+      g.fill();
+    };
+    // Eleven uneven corners, never a circle, cut off flat at the floor.
+    const lump = (color, dx, dy, scale, extra, list = lumps) => list.forEach(([x, y, r], n) => shape(color, Array.from({ length: 11 }, (_, i) => {
+      const a = ((i + 0.3 * Math.sin(i * 5.3 + n * 2.1)) / 11) * Math.PI * 2;
+      const q = r * R * scale * (0.95 + 0.07 * Math.sin(i * 3.7 + n * 4.4 + look)) + extra;
+      return [(x + dx) * R + Math.cos(a) * q, Math.min((y + dy) * R + Math.sin(a) * q, DUST_FLOOR * R + extra)];
+    })));
+    lump(DUST_TONES.ink, 0, 0, 1, 6);
+    lump(DUST_TONES.shade, 0, 0, 1, 0);
+    lump(DUST_TONES.body, 0.02, -0.08, 0.88, 0);
+    lump(DUST_TONES.light, 0.05, -0.17, 0.58, 0, lumps.slice(0, 3));
+    lump(DUST_TONES.body, 0.02, -0.06, 0.56, 0, lumps.slice(0, 3)); // leaves of the lit piece only a rim on top
+    const [x, y, r] = lumps[look % 2]; // the curl: a sliver that winds in and closes to a point at both ends
+    const curl = Array.from({ length: 13 }, (_, i) => [i / 12, -2.5 + (i / 12) * 5.2]);
+    const edge = (w) => curl.map(([u, a]) => {
+      const q = r * R * (0.6 - 0.38 * u) + w * Math.sin(Math.PI * u);
+      return [x * R + Math.cos(a) * q, y * R + Math.sin(a) * q];
+    });
+    shape(DUST_TONES.ink, [...edge(3), ...edge(-3).reverse()]);
+  }
   dustSpriteCache = c;
   return c;
+}
+// Size of a cloud, as a share of its radius, at k (0 to 1) of its life: it bursts out, then it is eaten away.
+export function dustScale(k, grow) {
+  if (grow === 0) return 1;
+  const out = 0.35 + 0.65 * (1 - (1 - Math.min(1, k / 0.22)) ** 2);
+  const gone = 1 - Math.max(0, (k - 0.45) / 0.55) ** 1.6;
+  return out * (1 + grow * k) * gone;
 }
 
 // The crack's lines, one path for each pass.
@@ -396,10 +482,11 @@ function drawShards(ctx, fx, toX, toY, zd, cw, ch) {
 }
 
 // Dust squares, clods of earth (turning squares with a dark outline) and dust
-// clouds (the sprite). Fades over each particle's life.
-export function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
+// clouds. The squares and the clods fade over their life. back: only the clouds behind the Matriarch, or only the rest.
+export function drawParticles(ctx, fx, toX, toY, zd, cw, ch, back = false) {
   let color = null;
   for (const p of fx.particles) {
+    if ((p.back ?? false) !== back) continue;
     const x = toX(p.x);
     const y = toY(p.y);
     const s = p.size * zd;
@@ -409,11 +496,11 @@ export function drawParticles(ctx, fx, toX, toY, zd, cw, ch) {
       color = p.color;
       ctx.fillStyle = color;
     }
-    if (p.puff) { // dust cloud: the sprite, growing and fading
+    if (p.puff) { // dust cloud: solid paper that ends by shape; only a still one fades
       const k = p.t / p.life;
-      const r = s * (1 + p.grow * k);
-      ctx.globalAlpha = 1 - k;
-      ctx.drawImage(dustSprite(), x - r, y - r, 2 * r, 2 * r);
+      const r = s * dustScale(k, p.grow);
+      ctx.globalAlpha = p.grow === 0 ? 1 - k : 1;
+      ctx.drawImage(dustSprite(), p.look * DUST_CELL, 0, DUST_CELL, DUST_CELL, x - r, y - r, 2 * r, 2 * r);
       continue;
     }
     if (p.rot !== undefined) { // a clod of earth: a turning square with a dark outline
@@ -549,7 +636,7 @@ const TAU = 2 * Math.PI;
 function drawBossWarns(ctx, world, toX, toY, zd, reducedMotion) {
   for (const fx of world.effects) {
     if (fx.type === 'sweepWarn') drawSweepWarn(ctx, fx, toX(fx.x), toY(fx.y), zd, reducedMotion);
-    else if (fx.type === 'slamWarn') drawSlamWarn(ctx, fx, toX(fx.x), toY(fx.y), zd);
+    else if (fx.type === 'slamWarn') drawSlamWarn(ctx, fx, toX(fx.x), toY(fx.y), zd, reducedMotion);
   }
 }
 
@@ -590,7 +677,8 @@ function drawBossArrow(ctx, world, cam, view, t, reducedMotion, coarse = false) 
 // extras and tipOf: the passive pieces to draw and the pose of each tentacle tip (see drawRig); none by default.
 // lash: { feet, draw } while foot tentacles are out: those feet (and the tips on them) are left out, and draw paints the
 // tentacles in screen space right before the cloak, so its hem falls over their roots.
-export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, zoom, blinking, extras = null, tipOf = null, lash = null) {
+// light: the step of light on him (render/lit.js).
+export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, zoom, blinking, extras = null, tipOf = null, lash = null, light = 0) {
   const rig = puppets.hero;
   const [vx, vy, vw, vh] = rig.viewBox;
   const { width: w, height: h } = puppets.cache.part(rig, rig.parts[0].id, worldH, zoom); // the piece size of this frame
@@ -599,14 +687,14 @@ export function drawHeroPuppet(ctx, puppets, pose, eyeX, footY, facing, worldH, 
   ctx.setTransform(facing * sx, 0, 0, sy, eyeX + facing * (-vx * sx - HERO_EYE_X * w), footY - vy * sy - h);
   drawRig(ctx, rig, pose, (p, passive) => {
     if (lash?.feet.includes(passive ? p.parent : p.id)) return null;
-    if (passive) return puppets.cache.passive(rig, p, worldH, zoom);
+    if (passive) return litPiece(puppets.cache.passive(rig, p, worldH, zoom), light, facing);
     if (lash && p.id === 'cloak') {
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       lash.draw();
       ctx.restore();
     }
-    return blinking && p.id === 'head' ? puppets.cache.blink(rig, worldH, zoom) : puppets.cache.part(rig, p.id, worldH, zoom);
+    return litPiece(blinking && p.id === 'head' ? puppets.cache.blink(rig, worldH, zoom) : puppets.cache.part(rig, p.id, worldH, zoom), light, facing);
   }, extras, tipOf);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -926,6 +1014,8 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     drawHeroDeath(ctx, scene, { x: toX(p.x), y: toY(p.y), zd, cw, ch });
     return;
   }
+  newLitFrame();
+  if (fx && atmosphere) prepareLit(ctx, puppets, cache, zoom, reducedMotion);
   if (fx && !scene && prepareDeaths(ctx, zd)) prepareElites(ctx, puppets, cache, zoom, reducedMotion); // under the floor, which covers them
 
   // 1. Floor: a 256-unit tile used as a repeating pattern, shifted by the camera.
@@ -943,7 +1033,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   if (fx) drawSpits(ctx, fx, 'miss', toX, toY, zd, cw, ch);
   if (fx) drawInk(ctx, fx, toX, toY, zd);
 
-  if (atmosphere) drawAtmosphere(ctx, world, toX, toY, zd, cw, ch, t, { still: reducedMotion, scene: !!scene });
+  const lit = atmosphere ? drawAtmosphere(ctx, world, toX, toY, zd, cw, ch, t, { still: reducedMotion, scene: !!scene, blasts: fx?.blasts }) : noAtmosphere(); // the light of a shaft on the hero
 
   // 2. Vein Pools lie on the floor, under everything else.
   for (const pool of world.pools.items) {
@@ -962,7 +1052,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     const x = toX(g.x);
     const y = toY(g.y);
     if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;
-    drawCentred(ctx, c, x, y);
+    drawCentred(ctx, litImage(c, lightAt(g.x, g.y)), x, y);
   }
   for (const it of world.items.items) {
     const name = ITEMS[it.kind].sprite;
@@ -972,8 +1062,10 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     const y = toY(it.y);
     if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;
     if (it.kind === 'bomb') drawBombGlow(ctx, x, y, zd, t, reducedMotion);
-    drawCentred(ctx, c, x, y);
+    drawCentred(ctx, litImage(c, lightAt(it.x, it.y)), x, y);
   }
+
+  if (fx) drawParticles(ctx, fx, toX, toY, zd, cw, ch, true);
 
   // 4. Hero and enemies, back to front by y.
   actors.length = 0;
@@ -1005,7 +1097,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
       const pose = heroPuppetPose(p.animT, { moving: p.moving, swipeT: heroTimerOut.swipeT, hurtT: heroTimerOut.hurtT, reducedMotion });
       const extras = heroExtras(puppets.hero, world.inventory?.passives ?? {}, puppets.accessory); // the title's world has none
       const tipState = { moving: p.moving, reducedMotion };
-      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, shut, extras, (x) => tipPose(p.animT, tipState, x), lash);
+      drawHeroPuppet(ctx, puppets, pose, pivotX, pivotY, p.facing, size.h, zoom, shut, extras, (x) => tipPose(p.animT, tipState, x), lash, lightStep(lit));
       return;
     }
     // No puppet parts (they did not load): the whole sprite with the breathing and hop pose, over his tentacles.
@@ -1062,7 +1154,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.translate(toX(s.x), toY(s.y));
     ctx.rotate(Math.atan2(s.y - p.y, s.x - p.x) + Math.PI);
     ctx.scale(orbitK, orbitK);
-    ctx.drawImage(shardC, -shardC.width / 2, -shardC.height / 2);
+    ctx.drawImage(litImage(shardC, lightAt(s.x, s.y + HERO.height / 2)), -shardC.width / 2, -shardC.height / 2);
     ctx.restore();
   }
 
@@ -1098,7 +1190,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   for (const s of world.shots.items) {
     const x = toX(s.x);
     const y = toY(s.y);
-    if (!offCanvas(x, y, SHOT_REACH * zd, cw, ch)) drawShot(ctx, s, x, y, zd, reducedMotion);
+    if (!offCanvas(x, y, SHOT_REACH * zd, cw, ch)) drawShot(ctx, s, x, y, zd, reducedMotion, lightAt(s.x, s.y + SHOT_LIFT));
   }
   if (fx) {
     drawSpits(ctx, fx, 'muzzle', toX, toY, zd, cw, ch);

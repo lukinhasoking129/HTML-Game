@@ -345,7 +345,7 @@ test('endless round 1: one sweep, then the pause, as before', () => {
   firstBoss(world);
   const b = world.boss;
   const names = [b.ai.stage];
-  for (let i = 0; i < Math.round(3.6 / DT); i++) {
+  for (let i = 0; i < Math.round(3.9 / DT); i++) {
     resume(world);
     stepWorld(world, DT, NO_MOVE);
     if (b.ai.stage !== names[names.length - 1]) names.push(b.ai.stage);
@@ -442,7 +442,7 @@ test('endless bruteBrood: four brutes on the ring, no crawlers, and a brute fits
 test('endless doubleBurrow: the last slot of a cycle is two burrows, and the hero inside each disc takes the blow', () => {
   const world = endlessWorld(35);
   toRound(world, 4);
-  const { sinks, attacks, bursts } = burrowRun(world, -1, 11);
+  const { sinks, attacks, bursts } = burrowRun(world, -1, 12);
   assert.deepEqual(sinks, [true, true]);
   assert.deepEqual(attacks, ['sweep', 'brood'], 'the slam slot is taken by the burrows');
   assert.equal(bursts, 2);
@@ -452,16 +452,16 @@ test('endless doubleBurrow: each sink hits only a hero inside its own disc', () 
   for (const [awayAt, expected] of [[0, [false, true]], [1, [true, false]]]) {
     const world = endlessWorld(36 + awayAt);
     toRound(world, 4);
-    assert.deepEqual(burrowRun(world, awayAt, 11).sinks, expected, `hero away during sink ${awayAt + 1}`);
+    assert.deepEqual(burrowRun(world, awayAt, 12).sinks, expected, `hero away during sink ${awayAt + 1}`);
   }
 });
 
 test('endless doubleBurrow: once per cycle, with the hero close (no distance rule needed)', () => {
   const world = endlessWorld(38);
   toRound(world, 4);
-  const { attacks, bursts } = burrowRun(world, -1, 20);
+  const { attacks, bursts } = burrowRun(world, -1, 23);
   assert.deepEqual(attacks, ['sweep', 'brood', 'sweep', 'brood']);
-  assert.equal(bursts, 4, 'two double burrows in 20 s');
+  assert.equal(bursts, 4, 'two double burrows in 23 s');
 });
 
 test('endless round 1: the distance rule still starts a burrow after 6 s', () => {

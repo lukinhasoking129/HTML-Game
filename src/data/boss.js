@@ -1,6 +1,8 @@
 // The Matriarch (8:00 boss). hp is tuned with `node tools/simulate.mjs --bossrush`; the boss ignores hpScale.
 // height is the drawn height in world units; radius is her hit size (the body around the eye, not the tentacles).
-// attacks: seconds and world units. Phases 2 and 3 divide every time by speedUp.
+// attacks: seconds and world units. Phases 2 and 3 divide every time by speedUp, except lock.
+// An aimed warning goes after the hero for `follow` seconds, then stays put for `lock` seconds, and the blow lands. It
+// follows slower than he runs at base speed (150), so one who keeps running always gets out: tests/bossaim.test.js.
 export const BOSS = {
   at: 480, hp: 1960, speed: 90, damage: 25, radius: 88, height: 302, victoryDelay: 1.5,
   attacks: {
@@ -13,12 +15,12 @@ export const BOSS = {
       ['sweep', 'brood', 'slam', 'slam'],
       ['sweep', 'brood', 'slam', 'slam', 'sweep'],
     ],
-    sweep: { warn: 1, time: 1.2, len: 700, width: 34, turn: Math.PI / 2, damage: 20, reach: 17 },
-    brood: { prep: 0.4, count: 12, gap: 50, birthCd: 0.5 }, // crawlers on a ring: her radius + gap; no hit for birthCd after spawn
+    sweep: { follow: 0.6, followTurn: 1.6, lock: 0.7, time: 1.2, len: 700, width: 34, turn: Math.PI / 2, damage: 20, reach: 17 },
+    brood: { prep: 0.7, count: 12, gap: 50, birthCd: 0.5 }, // crawlers on a ring: her radius + gap; no hit for birthCd after spawn
     // The warning disc (r) is the area that hurts, and the blow lands when it ends. The ring (rMax) is only visual.
-    slam: { warn: 1.1, time: 0.35, r: 100, rMax: 130, width: 28, damage: 25 },
-    // She sinks (buried: no hits, no contact), then the disc lands on the hero's spot; range and every are the trigger.
-    burrow: { range: 600, every: 6, sink: 0.5, warn: 1.1, r: 100, damage: 25 },
+    slam: { follow: 0.7, followSpeed: 115, lock: 0.75, time: 0.35, r: 100, rMax: 130, width: 28, damage: 25 },
+    // She sinks (buried: no hits, no contact), then the disc goes after the hero; range and every are the trigger.
+    burrow: { range: 600, every: 6, sink: 0.5, follow: 0.7, followSpeed: 115, lock: 0.75, r: 100, damage: 25 },
   },
   // Where the Matriarch's birth cutscene puts her: offset from the hero, mirrored by facing (game/boss.js birthSpot).
   birth: { dx: 215, dy: -40, up: 260 }, // up: on a portrait screen there is no room at the side, so she comes out above him

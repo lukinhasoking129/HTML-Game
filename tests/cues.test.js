@@ -127,7 +127,7 @@ test('boss events map to their sounds', () => {
   assert.equal(phase.id, 'bossIntro');
   assert.ok(Math.abs(phase.rate - 1.15) < 1e-12, `phase rate ${phase.rate}`);
   assert.equal(one({ type: 'bossAttack', attack: 'sweep' }).id, 'sweepCharge');
-  assert.equal(one({ type: 'bossAttack', attack: 'slam' }).id, 'slam');
+  assert.equal(one({ type: 'bossAttack', attack: 'sweep' }).rate, 1);
   // The Matriarch's death has its own sound now, at normal pitch (it used to reuse 'death' at 0.5).
   const death = one({ type: 'bossDeath' });
   assert.equal(death.id, 'bossDeath');
@@ -147,7 +147,7 @@ test('weapon and progress events map to their own sounds', () => {
 });
 
 test('every cue id is in SFX_IDS', () => {
-  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive']);
+  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive']);
   const c = createCues();
   const all = [
     { type: 'claw' }, { type: 'beam' }, { type: 'hit' }, { type: 'kill', enemyType: 'brute' },
@@ -163,10 +163,16 @@ test('every cue id is in SFX_IDS', () => {
   }
 });
 
-test('the slam sound marks a disc appearing; the sink is silent and the emergence repeats the slam sound', () => {
+test('an aimed blow sounds low when the warning appears, high when it locks, and as a slam when it lands; the sink is silent', () => {
   const one = (ev) => cuesFor(createCues(), [ev], 0, MID)[0];
   assert.deepEqual(cuesFor(createCues(), [{ type: 'bossBurrow', x: 0, y: 0 }], 0, MID), []);
-  assert.equal(one({ type: 'bossDisc', x: 0, y: 0 }).id, 'slam');
+  const lock = one({ type: 'bossLock', x: 0, y: 0 });
+  assert.deepEqual([lock.id, lock.rate], ['lock', 1]);
+  for (const ev of [{ type: 'bossDisc', x: 0, y: 0 }, { type: 'bossAttack', attack: 'slam', x: 0, y: 0 }]) {
+    assert.equal(one(ev).id, 'lock');
+    assert.ok(one(ev).rate < 0.7, 'clearly lower than the lock itself');
+  }
+  assert.equal(one({ type: 'bossSlam', x: 0, y: 0 }).id, 'slam');
   assert.equal(one({ type: 'bossEmerge', x: 0, y: 0 }).id, 'slam');
 });
 

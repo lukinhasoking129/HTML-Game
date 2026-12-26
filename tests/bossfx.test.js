@@ -5,6 +5,7 @@ import { bossDeathPose, DEATH } from '../src/render/bosspose.js';
 import { createWorld, stepWorld } from '../src/game/world.js';
 import { spawnBoss } from '../src/game/boss.js';
 import { bossFill } from '../src/ui/hud.js';
+import { warnStage } from '../src/render/bossfx.js';
 import { drawFrame } from '../src/render/draw.js';
 
 const DT = 1 / 60;
@@ -171,6 +172,7 @@ test('drawFrame draws every boss effect at any moment of it, with and without re
       const effects = [
         { ...SWEEP_WARN, t: k }, { ...SWEEP, t: 1.2 * k },
         { type: 'slamWarn', x: 50, y: 50, r: 100, life: 1.1, t: 1.1 * k },
+        { ...SWEEP_WARN, follow: 0.5, t: k }, { type: 'slamWarn', x: 50, y: 50, r: 100, follow: 0.5, life: 1.1, t: 1.1 * k },
         { type: 'slamRing', x: 50, y: 50, rMax: 300, width: 28, life: 0.6, t: 0.6 * k },
       ];
       const fx = createFx(1);
@@ -243,6 +245,22 @@ test('sweepWarn draws a 90 degree wedge on the side it turns to, and the band at
     assert.equal(wedge[0][6], dir < 0, `dir ${dir}: counter-clockwise only for -1`);
     assert.ok(log.some((e) => e[0] === 'set' && e[1] === 'lineWidth' && e[2] === 34), `dir ${dir}: band at width 34`);
   }
+});
+
+test('while a warning follows the hero it does not show the danger area; from the lock on it does', () => {
+  globalThis.DOMMatrix ??= class {};
+  const draw = (fx) => {
+    const { ctx, log } = recordingCtx();
+    drawFrame(ctx, fakeWorld([fx]), { x: 0, y: 0 }, { zoom: 1, dpr: 1 }, fakeCache, 1, createFx(1), { shake: false });
+    return log;
+  };
+  const wedges = (t) => draw({ ...SWEEP_WARN, follow: 0.6, life: 1.3, t }).filter((e) => e[0] === 'arc' && e[3] === 700).length;
+  assert.equal(wedges(0.3), 0);
+  assert.equal(wedges(0.61), 1);
+  assert.deepEqual(warnStage({ t: 0.35, follow: 0.7, life: 1.45 }), { aim: 0.5, k: 0, flash: 0 });
+  assert.equal(warnStage({ t: 0.7, follow: 0.7, life: 1.45 }).flash, 1);
+  assert.ok(Math.abs(warnStage({ t: 1.45, follow: 0.7, life: 1.45 }).k - 1) < 1e-9);
+  assert.deepEqual(warnStage({ t: 0, life: 0.5 }), { aim: 1, k: 0, flash: 0 }, 'one that never follows is locked from the start');
 });
 
 test('slamWarn disc is clearly visible when the blow is about to land', () => {

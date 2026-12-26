@@ -201,6 +201,17 @@ export const SFX_RECIPES = {
     },
   },
 
+  // Her aim locks: two hard bone clicks, the second one higher.
+  lock: {
+    dur: 0.26,
+    build(ctx) {
+      noise(ctx, { len: 0.03, peak: 0.5, filter: 'bandpass', from: 2600, q: 1.5 });
+      tone(ctx, { type: 'triangle', from: 620, to: 560, len: 0.08, peak: 0.5 });
+      noise(ctx, { t: 0.085, len: 0.03, peak: 0.55, filter: 'bandpass', from: 3400, q: 1.5 });
+      tone(ctx, { type: 'triangle', from: 990, to: 930, t: 0.085, len: 0.16, peak: 0.6 });
+    },
+  },
+
   // Sweep charge: a sawtooth rising 200 -> 900 Hz while its vibrato speeds up.
   sweepCharge: {
     dur: 1.0,

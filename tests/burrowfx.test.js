@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFx, fxEvents, updateFx, EARTH_COLORS } from '../src/fx/fxworld.js';
-import { drawDecals, drawParticles, setSpriteCanvasFactory } from '../src/render/draw.js';
+import { drawDecals, drawParticles, dustScale, setSpriteCanvasFactory } from '../src/render/draw.js';
 
 const fakeWorld = { player: { x: 0, y: 0 } };
 const burrow = { type: 'bossBurrow', x: 50, y: 60 };
@@ -33,7 +33,14 @@ test('a rise breaks the floor under her and shakes harder than a sink', () => {
   assert.ok(broken[0].y > emerge.y, 'in front of her, where her body does not hide it');
   assert.ok(up.trauma > down.trauma, `${up.trauma} vs ${down.trauma}`);
   assert.equal(up.trauma, 0.45);
-  assert.equal(puffs(up).length, 8, 'a ring of 8 dust clouds');
+  const ring = puffs(up);
+  assert.equal(ring.length, 14, 'a ring of 14 dust clouds');
+  // It closes round her: no gap wider than a cloud and a half, seen from its middle.
+  const middle = ring.reduce((sum, p) => sum + p.y, 0) / ring.length;
+  const around = ring.map((p) => Math.atan2((p.y - middle) / 56, (p.x - emerge.x) / 158)).sort((a, b) => a - b);
+  around.push(around[0] + 2 * Math.PI);
+  for (let i = 1; i < around.length; i++) assert.ok(around[i] - around[i - 1] < 0.8, `gap ${around[i] - around[i - 1]}`);
+  assert.ok(ring.filter((p) => p.back).length >= 4, 'the far side is drawn behind her');
 });
 
 test('reduced motion: no earth and no shake, but broken floor and still dust', () => {
@@ -106,6 +113,13 @@ function recCtx() {
   return c;
 }
 const id = (v) => v;
+
+test('a cloud bursts out, then shrinks to nothing; a still one keeps its size', () => {
+  assert.ok(dustScale(0, 0.35) < 0.5);
+  assert.ok(dustScale(0.35, 0.35) > 1);
+  assert.ok(dustScale(1, 0.35) < 1e-9);
+  assert.equal(dustScale(0.8, 0), 1);
+});
 
 test('the dust sprite is made once, however many frames draw', () => {
   let made = 0;

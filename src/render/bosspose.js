@@ -25,7 +25,7 @@ export const HURT_TIME = 0.15;
 // The JSON has the ground but not the top, so this stays a constant.
 export const ALTURA = 324.07;
 // Nominal stage lengths, used only when stageDur is missing.
-export const DUR = { pause: 1.2, sweepWarn: 1, sweep: 1.2, broodPrep: 0.4, slamWarn: 1.1, slamRing: 0.35, burrowSink: 0.5, burrowWarn: 1.1 };
+export const DUR = { pause: 1.2, sweepWarn: 1.3, sweep: 1.2, broodPrep: 0.7, slamWarn: 1.45, slamRing: 0.35, burrowSink: 0.5, burrowWarn: 1.45 };
 export const PARTS = ['back_l', 'back_r', 'crown', 'sickle', 'bulb', 'front_l', 'front_mid', 'front_r', 'eye'];
 // Tentacles on the ground: side, group (step 0 or 0.5, alternating from left to right) and reach.
 const LEGS = { back_l: [-1, 0, 0.8], front_l: [-1, 0.5, 1], front_mid: [0, 0, 1], front_r: [1, 0.5, 1], back_r: [1, 0, 0.8] };

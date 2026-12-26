@@ -208,14 +208,22 @@ test('fx never touches the game', () => {
   assert.equal(withFx.player.y, plain.player.y);
 });
 
-test('a burrow leaves magenta dust where she sinks', () => {
+test('a burrow leaves magenta dust where she sinks, and paper clouds round the hole, the far ones behind her', () => {
   const fx = createFx(1);
   fxEvents(fx, [{ type: 'bossBurrow', x: 50, y: 60 }], fakeWorld);
-  assert.ok(fx.particles.length > 0, 'particles were spawned');
-  for (const p of fx.particles) {
+  const clouds = fx.particles.filter((p) => p.puff);
+  const rest = fx.particles.filter((p) => !p.puff);
+  assert.ok(rest.length > 0 && clouds.length > 0, 'both were spawned');
+  for (const p of rest) {
     assert.equal(p.x, 50);
     assert.equal(p.y, 60);
   }
+  const middle = clouds.reduce((sum, p) => sum + p.y, 0) / clouds.length;
+  for (const p of clouds) {
+    assert.ok(Math.abs(p.x - 50) < 160 && p.y > 60, 'at her foot');
+    if (p.back) assert.ok(p.y < middle, 'behind her');
+  }
+  assert.ok(clouds.some((p) => p.back) && clouds.some((p) => !p.back));
 });
 
 test('a kill of a puppet type leaves one loose piece per part, gone after about 1 s', () => {

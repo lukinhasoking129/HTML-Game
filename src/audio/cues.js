@@ -1,7 +1,7 @@
 // Pure sound-cue rules: which sound plays, how fast, and when.
 // No Web Audio here; the caller turns each { id, rate } into a sound.
 
-export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive'];
+export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive'];
 
 const LIMIT_COUNT = 4;      // max sounds of one id...
 const LIMIT_WINDOW = 0.05;  // ...in this many seconds
@@ -42,20 +42,24 @@ const ID_OF = new Map([
   ['pool', 'pool'],
   ['orbit', 'orbit'],
   ['evolve', 'evolve'],
-  // The sinking (bossBurrow) is silent: the sound comes when the disc appears (bossDisc), the same warning sound as a slam.
-  ['bossDisc', 'slam'],
-  // There is no separate impact sound, so her emergence repeats the slam sound.
+  // An aimed blow is heard three times: low when the warning starts to follow the hero, high when it locks, and the blow.
+  // The sinking (bossBurrow) is silent: her disc (bossDisc) is what warns.
+  ['bossDisc', 'lock'],
+  ['bossLock', 'lock'],
+  ['bossSlam', 'slam'],
   ['bossEmerge', 'slam'],
 ]);
 
 // bossAttack names its sound by attack; 'brood' stays silent on purpose.
 const ATTACK_ID = new Map([
   ['sweep', 'sweepCharge'],
-  ['slam', 'slam'],
+  ['slam', 'lock'],
 ]);
 
 const RATE_OF = new Map([
   ['bossPhase', 1.15],
+  ['bossDisc', 0.55],
+  ['slam', 0.55], // by attack: the gaze has a sound of its own
 ]);
 
 // The Matriarch's chest is a bigger pickup, so it gets the chest sound rather than the pickup one.
@@ -109,7 +113,7 @@ export function cuesFor(c, events, now, rand = Math.random, ear = null) {
       continue;
     }
     // A plain brute dies lower; an elite keeps the full pitch of its own sound.
-    const base = ev.type === 'kill' && !ev.elite && ev.enemyType === 'brute' ? 0.7 : (RATE_OF.get(ev.type) ?? 1);
+    const base = ev.type === 'kill' && !ev.elite && ev.enemyType === 'brute' ? 0.7 : (RATE_OF.get(ev.type === 'bossAttack' ? ev.attack : ev.type) ?? 1);
     if (!admit(c, id, now)) continue;
     const jitter = JITTER_OF.get(id) ?? JITTER;
     out.push(withPan({ id, rate: base * (1 + (rand() * 2 - 1) * jitter) }, ev, ear));

@@ -70,8 +70,9 @@ function placeBoss(world, x, y) {
   // ai: phase; n = attacks started (picks the cycle slot); stage with its time left t and length dur;
   // x, y, angle, dir and hit are the lock of the attack in progress; clock is seconds since birth or the last burrow;
   // burrowDue is set when a pause starts and decides whether that pause ends in a burrow.
+  // aim is the warning that is still going after the hero: { fx, until (seconds of it left when it locks), speed or turn }, or null.
   // trick is this round's endless trick (or null); pass counts the sweeps of a doubleSweep (1 or 2); burrowsLeft is the sinks still to come.
-  e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false, clock: 0, burrowDue: false, trick: bossTrick(world), pass: 1, burrowsLeft: 0 };
+  e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false, aim: null, clock: 0, burrowDue: false, trick: bossTrick(world), pass: 1, burrowsLeft: 0 };
   world.boss = e;
   world.bossSpawned = true;
   world.bossBornAt = world.time; // the Boss Rush fight timer starts here (results.js)
@@ -80,7 +81,8 @@ function placeBoss(world, x, y) {
 }
 
 // Walks straight at the hero at BOSS.speed, only in the pause. She is never moved back, however far the hero goes.
-// Attacks hold her still from the warning to the end, so the warning points at where the blow lands.
+// Attacks hold her still from the warning to the end. An aimed warning goes after the hero first and then locks, and the
+// blow lands where it locked.
 export function updateBoss(world, dt) {
   const b = world.boss;
   const p = world.player;
@@ -104,22 +106,58 @@ export function updateBoss(world, dt) {
 
   ai.clock += dt;
   ai.t -= dt;
+  if (ai.aim) follow(world, b, ai, dt);
   if (ai.stage === 'sweep') hitCheck(world, ai);
   while (ai.t <= 0) nextStage(world, b, ai);
+}
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // the same angle, from -pi to pi
+
+// Moves the warning toward the hero, no faster than its speed, until it locks. ai and the warning on the floor always agree.
+function follow(world, b, ai, dt) {
+  const p = world.player;
+  const { fx, until, speed, turn } = ai.aim;
+  if (turn) {
+    ai.x = b.x + A.eye.x * b.facing;
+    ai.y = b.y + A.eye.y;
+    const off = wrap(Math.atan2(p.y - ai.y, p.x - ai.x) - ai.angle);
+    ai.angle += Math.max(-turn * dt, Math.min(turn * dt, off));
+    fx.angle = ai.angle;
+  } else {
+    const dx = p.x - ai.x;
+    const dy = p.y - ai.y;
+    const d = Math.hypot(dx, dy);
+    const k = d > 0 ? Math.min(1, (speed * dt) / d) : 0;
+    ai.x += dx * k;
+    ai.y += dy * k;
+  }
+  fx.x = ai.x;
+  fx.y = ai.y;
+  if (ai.t > until) return;
+  ai.aim = null;
+  world.events.push({ type: 'bossLock', x: ai.x, y: ai.y });
 }
 
 // Ends the stage in progress and starts the next one: pause, then the attack's stages, then pause again.
 function nextStage(world, b, ai) {
   const p = world.player;
   const scale = (s) => (ai.phase > 1 ? s / A.speedUp : s);
-  // Starts a stage and returns its length, which is also the effect's life.
-  const start = (stage, seconds) => {
+  // Starts a stage and returns its length, which is also the effect's life. fixed: seconds that no phase makes shorter.
+  const start = (stage, seconds, fixed = 0) => {
     ai.stage = stage;
-    ai.dur = scale(seconds);
+    ai.dur = scale(seconds) + fixed;
     ai.t += ai.dur; // the overshoot of the last step carries over, so the timing does not drift
     // A pause decides here whether the next thing she does is a burrow (checked at the pause's start, used at its end).
     if (stage === 'pause') ai.burrowDue = ai.clock >= A.burrow.every && Math.hypot(p.x - b.x, p.y - b.y) > A.burrow.range;
     return ai.dur;
+  };
+  // Starts an aimed warning. fx.follow: seconds of it before it locks, for the drawing.
+  const aim = (stage, spec, fx) => {
+    fx.life = start(stage, spec.follow, spec.lock);
+    fx.follow = fx.life - spec.lock;
+    fx.t = 0;
+    world.effects.push(fx);
+    ai.aim = { fx, until: spec.lock, speed: spec.followSpeed, turn: spec.followTurn };
   };
   // Sinks her in place; the disc comes on the hero's spot in burrowSink.
   const burrow = () => {
@@ -151,7 +189,7 @@ function nextStage(world, b, ai) {
         ai.y = b.y + A.eye.y;
         ai.angle = Math.atan2(p.y - ai.y, p.x - ai.x);
         ai.dir = world.rng.pick([-1, 1]);
-        world.effects.push({ type: 'sweepWarn', x: ai.x, y: ai.y, angle: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width, t: 0, life: start('sweepWarn', A.sweep.warn) });
+        aim('sweepWarn', A.sweep, { type: 'sweepWarn', x: ai.x, y: ai.y, angle: ai.angle, dir: ai.dir, len: A.sweep.len, width: A.sweep.width });
       } else if (ai.attack === 'brood') {
         ai.broodPoints = broodPoints(b, ai);
         world.events.push({ type: 'broodPrep', points: ai.broodPoints, time: A.brood.prep });
@@ -159,7 +197,7 @@ function nextStage(world, b, ai) {
       } else {
         ai.x = p.x;
         ai.y = p.y;
-        world.effects.push({ type: 'slamWarn', x: ai.x, y: ai.y, r: A.slam.r, t: 0, life: start('slamWarn', A.slam.warn) });
+        aim('slamWarn', A.slam, { type: 'slamWarn', x: ai.x, y: ai.y, r: A.slam.r });
       }
       break;
     }
@@ -205,10 +243,10 @@ function nextStage(world, b, ai) {
       } else start('pause', A.pause);
       break;
     case 'burrowSink':
-      // The disc goes where the hero stands now; it stays there, whatever the hero does next.
+      // The disc comes up where the hero stands now and goes after him until it locks.
       ai.x = p.x;
       ai.y = p.y;
-      world.effects.push({ type: 'slamWarn', x: ai.x, y: ai.y, r: A.burrow.r, t: 0, life: start('burrowWarn', A.burrow.warn) });
+      aim('burrowWarn', A.burrow, { type: 'slamWarn', x: ai.x, y: ai.y, r: A.burrow.r });
       world.events.push({ type: 'bossDisc', x: ai.x, y: ai.y });
       break;
     case 'burrowWarn':

@@ -2,6 +2,7 @@
 // the floor and the spitter bursts into acid. Each death is one decal of kind 'death': its floor part lasts the decal's
 // life and its air part a moment. Both end by shape (drops land, stains shrink), never by fading. Pure functions of the
 // death's own time, in world units.
+import { litImage } from './lit.js';
 import { addRibbon as ribbon, clamp, hash } from './weaponfx.js';
 
 const INK = '#010101';
@@ -462,14 +463,14 @@ function cell(key, zd, paint) {
 }
 // Draws one frame round 0, 0, k times its size; paint(g) paints it in world units. Without a document (the tests) it
 // is painted straight onto the canvas.
-export function drawCell(ctx, key, zd, k, paint) {
+export function drawCell(ctx, key, zd, k, paint, light = 0) {
   if (typeof document === 'undefined') {
     ctx.scale(zd * k, zd * k);
     paint(ctx);
     return;
   }
   const c = cell(key, zd, paint);
-  ctx.drawImage(c.img, c.x * k, c.y * k, c.img.width * k, c.img.height * k);
+  ctx.drawImage(litImage(c.img, light), c.x * k, c.y * k, c.img.width * k, c.img.height * k);
 }
 // Many small paintings kept on one image, so the browser draws them in one batch: parts is a list of paint(g), each round
 // its own 0, 0. The result draws part i there, at the canvas's own scale of zd px per unit.

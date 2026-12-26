@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { puppetPose, hurtBody, PUPPET_PERIOD, HURT_TIME } from '../src/render/puppetpose.js';
 import { createFx } from '../src/fx/fxworld.js';
-import { frameIndex, FRAMES, windupProgress } from '../src/render/puppet.js';
+import { frameIndex, FRAMES, windupProgress, windupWhite } from '../src/render/puppet.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { createWorld } from '../src/game/world.js';
 import { spawnEnemy } from '../src/game/enemies.js';
@@ -240,6 +240,21 @@ test('a spitter winding up is drawn from its wind-up frame, at the wind-up progr
   assert.equal(made.length, 1);
   assert.equal(made[0][0], 'windup', 'the wind-up frame was not used');
   assert.ok(Math.abs(made[0][1] - 0.5) < 1e-9, `progress ${made[0][1]} is not 0.5`);
+});
+
+test('a wind-up is one white flash, not a flicker, and shots are far enough apart for three a second at most', () => {
+  const { every, windup } = ENEMIES.spitter.shot;
+  let flashes = 0;
+  let on = false;
+  for (let i = 0; i <= 300; i++) {
+    const white = windupWhite(i / 300);
+    if (white && !on) flashes++;
+    on = white;
+  }
+  assert.equal(flashes, 1);
+  assert.ok(windupWhite(0), 'it is white as the warning starts');
+  assert.ok(!windupWhite(1), 'and has its colours again when it fires');
+  assert.ok(flashes / every <= 3 && windup * 0.4 > 0.08);
 });
 
 test('hurtBody gives the body of puppetPose, written into the object it is given', () => {

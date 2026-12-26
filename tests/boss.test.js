@@ -273,27 +273,27 @@ test('Phase 2 and phase 3 use their own cycles', () => {
   assert.deepEqual(attacksFor(three, 30).slice(0, 6), ['sweep', 'brood', 'slam', 'slam', 'sweep', 'sweep']);
 });
 
-test('Phase 2 divides the times by 1.25: warning 0.8 s, and sweep to brood takes 2.72 s instead of 3.4 s', () => {
+test('Phase 2 divides the times by 1.25, all but the lock: warning 1.18 s, and sweep to brood takes 3.1 s instead of 3.7 s', () => {
   const world = bossWorld(25);
   world.invincible = true;
   world.boss.hp = BOSS.hp * 0.65;
   runUntil(world, isAttack('sweep'));
   const warn = world.effects.find((fx) => fx.type === 'sweepWarn');
-  assert.ok(Math.abs(warn.life - 0.8) < 1e-9, `warning lasts ${warn.life}`);
+  assert.ok(Math.abs(warn.life - 1.18) < 1e-9, `warning lasts ${warn.life}`);
   const tSweep = world.time;
   runUntil(world, isAttack('brood'));
-  // warning 0.8 + sweep 0.96 + pause 0.96
-  assert.ok(Math.abs(world.time - tSweep - 2.72) < 3 * DT, `gap ${world.time - tSweep}`);
+  // warning 0.6 / 1.25 + 0.7, then sweep 0.96 and pause 0.96
+  assert.ok(Math.abs(world.time - tSweep - 3.1) < 3 * DT, `gap ${world.time - tSweep}`);
 });
 
 test('Sweep hits a hero standing in the beam once, for its damage less armour', () => {
   const world = bossWorld(26);
   runUntil(world, isAttack('sweep'));
   const warn = world.effects.find((fx) => fx.type === 'sweepWarn');
-  // The beam is locked on the hero when the warning starts; she stands on that line, 250 out.
+  // The warning starts on the hero; he stands on that line, 250 out, so it has nothing to follow.
   world.player.x = warn.x + 250 * Math.cos(warn.angle);
   world.player.y = warn.y + 250 * Math.sin(warn.angle);
-  assert.deepEqual(hurtFor(world, 2.3), [Math.max(1, A.sweep.damage - armorOf(world))]);
+  assert.deepEqual(hurtFor(world, 2.6), [Math.max(1, A.sweep.damage - armorOf(world))]);
 });
 
 test('Sweep does not reach a hero more than 700 away', () => {
@@ -302,7 +302,7 @@ test('Sweep does not reach a hero more than 700 away', () => {
   const warn = world.effects.find((fx) => fx.type === 'sweepWarn');
   world.player.x = warn.x + 800 * Math.cos(warn.angle);
   world.player.y = warn.y + 800 * Math.sin(warn.angle);
-  assert.deepEqual(hurtFor(world, 2.3), []);
+  assert.deepEqual(hurtFor(world, 2.6), []);
 });
 
 // Phase 1 at the first slam (sweep and brood come before it). Her brood is cleared and she stands 300 behind the hero,
@@ -341,14 +341,14 @@ test('Slam: a hero who runs straight away at 150 from the first frame of the war
 test('Slam: the ring after the warning does no damage, even for a hero who walks into its centre', () => {
   const world = slamWorld(44, 1);
   const warn = world.effects.find((fx) => fx.type === 'slamWarn');
-  world.player.x = warn.x + 200; // outside the disc when the warning ends
+  world.player.x = warn.x + 400; // outside the disc when the warning ends, though it goes after him
   world.player.y = warn.y;
   const hurt = [];
   const collect = () => {
     for (const ev of world.events) if (ev.type === 'playerHurt') hurt.push(ev.amount);
     world.events.length = 0;
   };
-  for (let i = 0; i < Math.round(1.1 / DT) + 2; i++) { stepWorld(world, DT, NO_MOVE); collect(); }
+  for (let i = 0; i < Math.round(warn.life / DT) + 2; i++) { stepWorld(world, DT, NO_MOVE); collect(); }
   assert.ok(world.effects.some((fx) => fx.type === 'slamRing'), 'the ring is growing now');
   world.player.x = warn.x;
   world.player.y = warn.y;
@@ -369,10 +369,11 @@ test('Sweep: a hero 45 degrees to the side it turns to is hit; one 45 degrees to
     const world = bossWorld(46); // same seed, so the same dir both times
     runUntil(world, isAttack('sweep'));
     const warn = world.effects.find((fx) => fx.type === 'sweepWarn');
+    runUntil(world, (ev) => ev.type === 'bossLock'); // before that the line goes after him
     const a = warn.angle + side * warn.dir * (Math.PI / 4);
     world.player.x = warn.x + 250 * Math.cos(a);
     world.player.y = warn.y + 250 * Math.sin(a);
-    return hurtFor(world, 2.3);
+    return hurtFor(world, 2.6);
   };
   assert.deepEqual(hurtAt(1), [Math.max(1, A.sweep.damage - armorOf(bossWorld(46)))]);
   assert.deepEqual(hurtAt(-1), []);
@@ -397,7 +398,7 @@ test('Brood crawlers are born with a contact cooldown: none hits the hero on the
   assert.deepEqual(onSpawn, []);
 });
 
-test('Brood calls 12 crawlers, evenly spaced, 115 from her centre, after the 0.4 s prep', () => {
+test('Brood calls 12 crawlers, evenly spaced, 115 from her centre, after the prep', () => {
   const world = bossWorld(29);
   world.invincible = true;
   runUntil(world, isAttack('brood'));
@@ -411,7 +412,7 @@ test('Brood calls 12 crawlers, evenly spaced, 115 from her centre, after the 0.4
     fresh = world.enemies.items.filter((e) => e.type === 'crawler' && !before.has(e));
   }
   assert.equal(fresh.length, 12);
-  assert.ok(Math.abs(steps * DT - 0.4) < 2 * DT, `spawned after ${steps * DT} s`);
+  assert.ok(Math.abs(steps * DT - A.brood.prep) < 2 * DT, `spawned after ${steps * DT} s`);
   const b = world.boss;
   for (const c of fresh) assert.ok(Math.abs(dist(c, b) - (BOSS.radius + 50)) < 1e-6, `at ${dist(c, b)}`);
   const angles = fresh.map((c) => Math.atan2(c.y - b.y, c.x - b.x)).sort((x, y) => x - y);

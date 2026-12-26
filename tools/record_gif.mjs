@@ -18,7 +18,7 @@ const EDGE = process.env.EDGE_PATH || 'C:\\Program Files (x86)\\Microsoft\\Edge\
 // Runs inside the page (serialized with toString): builds window.__rec, which advances the game and draws one frame.
 async function setup(ticks, zoom) {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  for (let i = 0; i < 100 && !window.__ui; i++) await wait(100);
+  for (let i = 0; i < 300 && !window.__ui; i++) await wait(100); // up to 30 s, on a busy computer
   window.__ui.setMode('title');
   await wait(300);
   document.querySelector('.ag-mode--play .ag-strip').click();
@@ -38,6 +38,7 @@ async function setup(ticks, zoom) {
   const { createCamera, followCamera } = await import('/src/core/camera.js');
   const { computeStats } = await import('/src/data/passives.js');
   const { HERO } = await import('/src/data/balance.js');
+  const { shaftAt } = await import('/src/render/lightshaft.js');
 
   const g = window.__game;
   g.invincible = true;
@@ -58,6 +59,10 @@ async function setup(ticks, zoom) {
   g.player.hp = g.heroStats.maxHp;
   g.level = 18;
 
+  // The scenes play around a shaft of light, so the hero and the horde walk in and out of its pool.
+  let shaft = null;
+  for (let i = 1; i < 9 && !shaft; i++) shaft = shaftAt(i, 1);
+  if (shaft) Object.assign(g.player, { x: shaft.x, y: shaft.y - 60 });
   let bot = BOTS.circle({ x: g.player.x, y: g.player.y });
   const tick = (autoPick) => {
     if (g.state === 'levelup') {
@@ -73,7 +78,7 @@ async function setup(ticks, zoom) {
   };
   const draw = () => {
     Object.assign(g.view, { zoom, dpr: 1 });
-    drawFrame(ctx, g, cam, g.view, cache, g.player.animT, fx, { shake: false, numbers: true, puppets });
+    drawFrame(ctx, g, cam, g.view, cache, g.player.animT, fx, { shake: false, numbers: true, atmosphere: true, puppets });
     hud.update(g);
   };
 
@@ -186,7 +191,7 @@ try {
   console.log('end', JSON.stringify(await js('window.__rec.state()')));
   await cdp.send('Browser.close').catch(() => {});
 
-  const filter = `scale=${GIF_WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`;
+  const filter = `scale=${GIF_WIDTH}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle`;
   const out = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(60 / TICKS), '-i', path.join(frames, 'f%03d.png'),
     '-vf', filter, '-loop', '0', path.resolve(outPath)], { stdio: 'inherit' });
   if (out.status !== 0) throw new Error('ffmpeg failed');

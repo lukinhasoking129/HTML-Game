@@ -10,14 +10,17 @@ Abyss Gazer is a survival arena game in the style of *Vampire Survivors*, built 
 
 You play as **The Watcher**, a hooded creature of the abyss with one enormous eye glowing in the dark of its hood. You only move; your weapons attack on their own. Collect the crystals that enemies drop, pick upgrades when you level up, and stay alive as the swarm grows.
 
-## Features (v0.9)
+## Features
 
 - **Shafts of light**: light falls through holes far above and lands in an oval pool on the floor. The hero, the enemies, the Matriarch, shots, crystals and pickups light up when they stand in the pool (not behind the shaft) and cast a second shadow away from it, and whatever moves through stirs the dust and the mist. *Mist and lights* in Settings turns it all off
+- **Cutscenes** in cut-paper shadow style: the opening, the Matriarch's birth in the middle of the fight, the Boss Rush intro and win, and the normal and Hard endings. All of them can be skipped
+- **Cut-paper effects**: every weapon, enemy death, elite, Spitter shot, chest, level up and attack of the Matriarch is drawn as cut paper, in the same style as the figures
+- **Death and arrival**: a run starts with The Watcher rising out of the abyss and ends with the abyss taking him back. The defeat screen shows what killed him and how close the run came to the Matriarch
 - **Paper-puppet enemies**: every regular enemy is cut into paper pieces (legs, wings, arms, a spout) that turn on their own joints. Crawlers scuttle, flyers flap, brutes stomp and spitters rear their spout before they spit. A hit jolts the whole body, and a kill breaks the foe into its pieces, which tumble away and fade. Elites use the same puppets at their size
 - **Paper-puppet hero**: The Watcher is a paper puppet too, with its own poses and blinking. Each passive adds a piece to its body, and the pieces change at passive levels 3 and 5
 - **Phones in portrait**: portrait is the main layout and landscape still works. The joystick starts anywhere except the pause button, the view zoom follows the screen area, the level-up cards stack, the menus compact on short screens, and the HUD keeps clear of notches. On touch screens the whole HUD sits at the top (level, time and pause, the health bar with its number, the weapons in one row), away from the thumb and easy to read on the move, and the Skip button of the cutscenes is in the top left corner
 - **Start screen**: *Tap to start* (or *Click or press any key*), so the music and sound start with the first click, tap or key (browsers do not count a gamepad button as one, so with only a gamepad the sound waits for a key or a tap)
-- **Faster frames**: one transform per enemy, no per-frame allocations in the enemy poses and sprite lookups, and enemies, crystals, pickups, particles and damage numbers off the canvas are skipped. A stress run with 450 enemies averaged 72 to 74 FPS in v0.7 on the development laptop when nothing else was running (see [Benchmark](#benchmark))
+- **Faster frames**: one transform per enemy, no per-frame allocations in the enemy poses and sprite lookups, and enemies, crystals, pickups, particles and damage numbers off the canvas are skipped. See the [Benchmark](#benchmark)
 - **Upgrade shop**: spend the Ichor you bank at the end of each run on permanent upgrades: Vitality (+10 max HP), Swiftness (+5% speed), Power (+5% damage), Magnetism (+10% pickup radius), Recovery (+0.2 HP per second) and **Second Chance**, which revives you once per run at half health, pushes the foes around you away and leaves you 3 seconds of invulnerability. *Refund all* gives every Ichor back (it asks for a second tap first)
 - **Achievements**: 12 goals, each paying Ichor once when it is first earned, and most of them open something: a mode, a difficulty, a cape colour, a head accessory or a hero effect (see the [table](#achievements) below). The Achievements screen lists them with their progress
 - **Wardrobe**: dress The Watcher in a cape colour, a head accessory and a hero effect (a wine claw strike, an ink trail or a bone burst). Each one is unlocked by an achievement, and the preview on the screen shows your choice
@@ -35,7 +38,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Hunting**: she walks faster (90, up from 40), and only between attacks. If you are more than 600 units away when a pause starts (at most every 6 seconds), she sinks into the ground and a warning disc comes after you; she erupts where it locks, so keep moving
   - **Off-screen arrow**: when she is out of view, an arrow on the edge of the screen points to her
   - Beating her ends the run with a slow-motion death and the victory screen, *The Abyss Blinks*
-- **Boss Rush**: from the title, start at 7:30 at level 20 with Claw Swipe, two seeded weapons at level 4 and two passives at level 3, and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**
+- **Boss Rush**: from the title, start at 7:30 at level 20 with a random build (three weapons and two to four passives at uneven levels, sometimes with one weapon already evolved), and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**
 - **Endless**: unlocked by beating the Matriarch. After 8:00 she comes back every 5 minutes, each round with more health and harder hits. From round 2 the rounds take turns: a double sweep, a brute brood and a double burrow. The horde grows every minute past 8:00, and only half of the Ichor earned after 8:00 is kept. When a level-up has only heals and Ichor left to offer, it gives stacking rewards instead, and the Matriarch's chest gives big ones. Only here, foes can drop a **bomb** (at most one a minute, from 1:00 on): it kills every foe on the screen and takes 15% of the Matriarch's max health, but it never kills her
 - **Hard**: a switch on the title, unlocked by beating Boss Rush (*Rush Breaker*). It applies to normal runs only. The horde is much denser, elites come every 45 seconds instead of 90, crystals give less XP so the hero levels at a normal pace, and the Matriarch's sweep fires twice. Hard has its own records
 - Six weapons that fire on their own, each with 5 levels and an evolution:
@@ -56,12 +59,12 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Continuous spawner that ramps up over time
 - Contact damage and HP, with XP crystals that fly to you; old crystals merge into bigger ones to keep the map readable
 - Level-up cards: choose 1 of 3 upgrades (a new weapon, a weapon level or a passive); in Endless, once everything is maxed, 1 of 4 small bonuses
-- Title screen, HUD, pause, game over
+- Title screen, HUD, game over, and a pause screen with the run's weapons, passives and the hero's numbers
 - Auto-pause when the tab loses focus
 - Impact: white hit flash, damage numbers (bigger for hits of 50 or more), a short, eased hit-stop on elite kills, screen shake, death particles and bone chips, ground stains that fade in 4 seconds
 - Level-up slow motion (0.3 seconds at a quarter speed, with the hero invulnerable), and a red low-health vignette that pulses when HP is under 25%
 - Level-up cards slide in
-- Settings screen, on the title and pause screens: Master, Music and Effects volumes; Screen shake, Reduced motion, Damage numbers and Show FPS toggles; Fullscreen. Saved in the browser. Reduced motion is off by default; when it is on, there is no screen shake, the level-up cards do not slide, the pulses stop, and the puppets move with calmer, smaller motion
+- Settings screen, on the title and pause screens: Master, Music and Effects volumes; Screen shake, Reduced motion, Damage numbers, Mist and lights, and Show FPS toggles; Fullscreen. Saved in the browser. Reduced motion is off by default; when it is on, there is no screen shake, the level-up cards do not slide, the pulses stop, and the puppets move with calmer, smaller motion
 
 ### Evolutions
 
@@ -95,7 +98,7 @@ Each achievement pays its Ichor once (from 50 to 150). *Untouched* pays Ichor on
 
 ## Sound
 
-Every sound effect is synthesized in the browser: 17 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus; when the Matriarch arrives it switches to a heavier boss theme at 132 BPM with a kick on every beat. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
+Every sound effect is synthesized in the browser: 26 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus; when the Matriarch arrives it switches to a heavier boss theme at 132 BPM with a kick on every beat. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
 
 ## Technical highlights
 
@@ -193,17 +196,17 @@ Boss Rush has its own mode, which reports the fight length (from the Matriarch's
 node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5
 ```
 
-Add `--shop max` to any mode to play with every shop upgrade bought. With it, the mortal `dodger` bot lives longer (230 to 266 s against 205 to 226 s on seeds 1 to 5) but still never reaches 8:00, so the shop helps without making the run trivial.
+Add `--shop max` to any mode to play with every shop upgrade bought. With it, the mortal `dodger` bot lives longer (220 to 276 s against 205 to 226 s on seeds 1 to 5) but still never reaches 8:00, so the shop helps without making the run trivial.
 
-With the invincible `circle` bot, her health (1700) is tuned so the fight lasts 45 to 150 seconds:
+With the invincible `circle` bot, her health (1960) gives fights of about a minute, depending on the build:
 
 | Seed | Build | Fight |
 | --- | --- | --- |
-| 1 | Claw Swipe, Blood Nova, Gaze Beam; Sharp Bone, Hunger | 62.1 s |
-| 2 | Claw Swipe, Blood Nova, Bone Orbit; Quick Tendrils, Sharp Bone | 109.4 s |
-| 3 | Claw Swipe, Blood Nova, Gaze Beam; Abyssal Pull, Thick Hide | 61.4 s |
-| 4 | Claw Swipe, Vein Pools, Bone Orbit; Quick Tendrils, Thick Hide | 85.0 s |
-| 5 | Claw Swipe, Blood Nova, Vein Pools; Quick Tendrils, Many Eyes | 54.1 s |
+| 1 | Tentacle Lash 4, Claw Swipe 4, Blood Nova 4 | 59.6 s |
+| 2 | Blood Nova 3, Gaze Beam 5, Bone Orbit 4 | 72.6 s |
+| 3 | Crimson Tide, Claw Swipe 3, Bone Orbit 3 | 58.5 s |
+| 4 | Abyssal Maw, Gaze Beam 3, Claw Swipe 3 | 34.5 s |
+| 5 | Blood Nova 4, Tentacle Lash 4, Claw Swipe 4 | 80.5 s |
 
 ## Benchmark
 
@@ -213,7 +216,14 @@ node tools/bench.mjs --seconds 15
 
 It serves the folder, opens the game in a real Chrome window on a stress run (450 enemies kept alive) and reads the game's own frame timing once per second. Options: `--seed N`, `--headless`, and `--profile`, which also prints the functions that take the most time. `CHROME_PATH` sets the browser.
 
-The numbers below were measured in v0.7, on the development laptop (1584x805 canvas, DPR 1), with nothing else running: 72 to 74 FPS on average (60 to 67 at the lowest), with about 0.06 ms of update and 4.6 to 5.1 ms of drawing per frame. Other busy programs on the same machine bring it down to about 50 FPS, so compare runs made under the same conditions.
+Measured in December 2026 on the development laptop (Intel UHD graphics, 1584x805 canvas, DPR 1), with little else running:
+
+| Enemies alive | When it happens | FPS (average) | Drawing per frame |
+| --- | --- | --- | --- |
+| 150 | the busiest minutes of a normal run | 67 | 4.6 to 5.0 ms |
+| 450 | the limit, reached on Hard | 44 | 9.2 to 9.8 ms |
+
+*Mist and lights* off in Settings gives about 6 FPS back at 150 enemies. Other busy programs on the same machine bring all of this down, so compare runs made under the same conditions.
 
 ## Debug switches
 
@@ -224,6 +234,7 @@ Add these to the URL:
 - `?mode=bossrush` skips the start screen and opens the title with the Boss Rush button focused (the run starts on a click, because browsers only allow sound after one)
 - `?cloud=test` turns on the save in the player's account with a stand-in that lives in the browser (see [Save data](#save-data))
 - `?ads=test` turns on the ads and the *Remove Ads* purchase with stand-ins: a placeholder ad with a countdown and a store that charges nothing (see [Ads](#ads))
+- `?cutscene=win`, `hard`, `rush` or `rushwin` plays that scene after the opening click
 - `?stress=1` starts a stress run straight away: 450 enemies kept alive, spawner off, hero invincible
 
 ## Ads
@@ -270,7 +281,7 @@ src/
   audio/              sound: cue rules (pure and tested), synthesized effects, live music
 assets/               procedural SVG sprites and logo (generated), assets/icons/ (weapon and passive icons),
                       assets/parts/ (the enemies, the hero and the Matriarch cut into puppet pieces)
-tools/                generate_art.py (art generator), screenshot.mjs (README screenshot tool), record_gif.mjs (gameplay GIF
+tools/                generate_art.py (art generator), generate_cutscene_art.py (the layers of the cutscenes), screenshot.mjs (README screenshot tool), record_gif.mjs (gameplay GIF
                       recorder), bench.mjs (frame-time bench), benchstats.mjs (its pure helpers), cdp.mjs (shared browser helpers),
                       captura.py (headless capture that checks the game draws), sim.js (headless balance simulator),
                       simulate.mjs (its CLI)
@@ -303,7 +314,8 @@ The script uses Python 3 and only the standard library, with fixed seeds, so the
 | v0.6 | Evolutions, the hunting Matriarch (faster, burrows toward distant heroes), off-screen boss arrow | Done |
 | v0.7 | Paper-puppet enemies, phones in portrait, start screen, faster frames | Done |
 | v0.9 | Paper-puppet hero and Matriarch (passives on the hero's body), 12 achievements, Endless, Hard, the Wardrobe | Done |
-| v1.0 | Installable app that works offline (PWA) | Planned |
+| v1.0 | Cutscenes, cut-paper effects, arena light and mist, new menus, sounds for every weapon, random Boss Rush builds, save data screen | Built, in final playtest |
+| Android | The game as an Android app that plays offline, with the save in the player's Google Play Games account | In progress |
 
 ## License
 

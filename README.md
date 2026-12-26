@@ -204,15 +204,15 @@ node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5
 
 Add `--shop max` to any mode to play with every shop upgrade bought. With it, the mortal `dodger` bot reaches 8:00 on 4 of seeds 1 to 5; without it, it dies between 239 and 292 s on all five.
 
-With the invincible `circle` bot, her health in Boss Rush (2363; 2250 in the other modes) gives fights of about a minute, depending on the build:
+The Matriarch has 3000 health, and up to 4500 as you buy shop upgrades. With the mortal `survivor` bot and the full shop, 12 normal runs gave fights of 25 to 55 seconds. In Boss Rush she always has 2370, and the invincible `circle` bot gives fights of about a minute, depending on the build:
 
 | Seed | Build | Fight |
 | --- | --- | --- |
 | 1 | Vein Pools 4, Claw Swipe 4, Blood Nova 4 | 60.9 s |
-| 2 | Vein Pools 3, Bone Orbit 5, Gaze Beam 4 | 74.1 s |
+| 2 | Vein Pools 3, Bone Orbit 5, Gaze Beam 4 | 74.6 s |
 | 3 | Abyssal Maw, Claw Swipe 3, Tentacle Lash 3 | 46.6 s |
-| 4 | Ravenous Brood, Bone Orbit 3, Gaze Beam 3 | 41.4 s |
-| 5 | Vein Pools 4, Bone Harpoon 4, Gaze Beam 4 | 52.6 s |
+| 4 | Ravenous Brood, Bone Orbit 3, Gaze Beam 3 | 43.7 s |
+| 5 | Vein Pools 4, Bone Harpoon 4, Gaze Beam 4 | 54.2 s |
 
 ## Benchmark
 

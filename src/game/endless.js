@@ -1,5 +1,6 @@
 import { BOSS } from '../data/boss.js';
 import { ITEMS } from '../data/items.js';
+import { SHOP, SHOP_ORDER } from '../data/shop.js';
 
 // Endless: the Matriarch comes back again and again, each round tougher. Set once per run.
 export function setupEndless(world) {
@@ -26,8 +27,14 @@ export function bossTrick(world) {
   return n === 1 ? null : TRICKS[(n - 2) % 3];
 }
 
+const SHOP_LEVELS = SHOP_ORDER.reduce((sum, id) => sum + SHOP[id].maxLevel, 0);
+
+// Share of the shop bought, 0 to 1.
+const shopShare = (shop) => SHOP_ORDER.reduce((sum, id) => sum + (shop[id] ?? 0), 0) / SHOP_LEVELS;
+
 export function bossHp(world) {
-  return BOSS.hp * (world.mode === 'bossrush' ? BOSS.rushHp : 1) * (1 + BOSS.endless.hpPerRound * (bossRound(world) - 1));
+  const extra = world.mode === 'bossrush' ? BOSS.rushHp : 1 + BOSS.shopHp * shopShare(world.shop);
+  return BOSS.hp * extra * (1 + BOSS.endless.hpPerRound * (bossRound(world) - 1));
 }
 
 // Multiplier for every hit of hers in the current round.

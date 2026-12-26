@@ -5,7 +5,7 @@ const TURN = 7; // radians per second an eye can turn
 const LIFE = 3.2; // seconds before an eye that finds nothing shuts
 const SEEK = 460; // how far an eye looks for its next foe
 const EYE = 9; // body radius, for the touch
-const AGAIN = 0.4; // a foe already burst by an eye of the same brood takes this much, so one big foe never eats the whole brood
+const AGAIN = 0.3; // a foe already burst by an eye of the same brood takes this much, so one big foe never eats the whole brood
 
 const hits = []; // reused buffer for grid queries
 const alive = (e) => e.hp > 0 && !e.buried;

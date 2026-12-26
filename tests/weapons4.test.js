@@ -9,6 +9,7 @@ import { computeStats } from '../src/data/passives.js';
 import { HERO } from '../src/data/balance.js';
 import { BOSS } from '../src/data/boss.js';
 import { bossHp } from '../src/game/endless.js';
+import { SHOP_MAX } from '../src/core/save.js';
 import { EVOLVED_LEVEL, WEAPONS } from '../src/data/weapons.js';
 
 const DT = 1 / 60;
@@ -137,13 +138,13 @@ test('nothing breaks with both weapons evolved in a full run', () => {
 // One big foe standing alone must not eat a whole volley: that is what melted the Matriarch in half the time.
 const dealt = (world, e) => 1e6 - e.hp;
 
-test('one foe takes the first harpoon in full and half of the others, on each way', () => {
+test('one foe takes the first harpoon in full and a quarter of the others, on each way', () => {
   const world = arena('boneHarpoon', EVOLVED_LEVEL);
   const e = dummy(world, 40);
   e.radius = 60; // wide enough for the three of them
   run(world, 2.5); // one volley: the first comes after a cooldown of 1.3 s
   const { damage } = WEAPONS.boneHarpoon.levels[EVOLVED_LEVEL - 1];
-  assert.equal(dealt(world, e), damage * (1 + 0.5 + 0.5) * 2);
+  assert.equal(dealt(world, e), damage * (1 + 0.25 + 0.25) * 2);
 });
 
 test('one foe takes the first eye of a brood in full and 40% of the others', () => {
@@ -151,7 +152,7 @@ test('one foe takes the first eye of a brood in full and 40% of the others', () 
   const e = dummy(world, 90);
   run(world, 2.5); // one volley: the first comes after a cooldown of 1.3 s
   const lv = WEAPONS.broodEyes.levels[4];
-  assert.ok(Math.abs(dealt(world, e) - lv.damage * (1 + 0.4 * (lv.eyes - 1))) < 1e-6, String(dealt(world, e)));
+  assert.ok(Math.abs(dealt(world, e) - lv.damage * (1 + 0.3 * (lv.eyes - 1))) < 1e-6, String(dealt(world, e)));
 });
 
 test('pools that overlap under the Matriarch count half; under any other foe they count in full', () => {
@@ -168,7 +169,16 @@ test('pools that overlap under the Matriarch count half; under any other foe the
   assert.equal(taken(true), 30);
 });
 
-test('the Matriarch has more health in Boss Rush', () => {
-  assert.equal(bossHp({ mode: 'bossrush', bossKills: 0 }), BOSS.hp * BOSS.rushHp);
-  assert.equal(bossHp({ mode: 'normal', bossKills: 0 }), BOSS.hp);
+test('the Matriarch has health of its own in Boss Rush, whatever the shop', () => {
+  assert.equal(bossHp({ mode: 'bossrush', bossKills: 0, shop: {} }), BOSS.hp * BOSS.rushHp);
+  assert.equal(bossHp({ mode: 'bossrush', bossKills: 0, shop: SHOP_MAX }), BOSS.hp * BOSS.rushHp);
+});
+
+test('the Matriarch gains health with the upgrades bought: none without them, all of it with the full shop', () => {
+  const hp = (shop, mode = 'normal') => bossHp({ mode, bossKills: 0, shop });
+  assert.equal(hp({}), BOSS.hp);
+  assert.equal(hp(SHOP_MAX), BOSS.hp * (1 + BOSS.shopHp));
+  assert.equal(hp(SHOP_MAX, 'endless'), hp(SHOP_MAX));
+  const some = hp({ vitality: 5, power: 5 });
+  assert.ok(some > hp({ vitality: 5 }) && some < hp(SHOP_MAX));
 });

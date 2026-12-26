@@ -6,7 +6,7 @@ const REEL = 1.25; // the way back is faster than the way out
 const CATCH = 26; // this near the hero it is back in his hand
 const LIFE = 5; // seconds: a hero who outruns it does not drag it forever
 
-const AGAIN = 0.5; // a foe already run through by another harpoon of the same throw takes this much, so one big foe never eats them all
+const AGAIN = 0.25; // a foe already run through by another harpoon of the same throw takes this much, so one big foe never eats them all
 const hits = []; // reused buffer for grid queries
 
 function nearest(world, x, y, reach) {

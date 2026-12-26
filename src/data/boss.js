@@ -4,7 +4,9 @@
 // An aimed warning goes after the hero for `follow` seconds, then stays put for `lock` seconds, and the blow lands. It
 // follows slower than he runs at base speed (150), so one who keeps running always gets out: tests/bossaim.test.js.
 export const BOSS = {
-  at: 480, hp: 2250, rushHp: 1.05, // a Boss Rush build comes ready-made, so she has this much more there
+  at: 480, hp: 3000,
+  shopHp: 0.5, // this much more with the full shop, in step with the levels bought: a hero with every upgrade felled her in 10 seconds
+  rushHp: 0.79, // Boss Rush gives a weaker ready-made build, and the shop adds nothing there, so the best times stay fair
   speed: 90, damage: 25, radius: 88, height: 302, victoryDelay: 1.5,
   attacks: {
     pause: 1.2, // between attacks; she walks only during it
@@ -28,7 +30,7 @@ export const BOSS = {
   // Endless: she returns every `every` seconds; each round adds to her hp and to her hits (round n: 1 + rate * (n - 1)).
   // The tricks from round 2 (game/endless.js): the short warning before doubleSweep's second pass, and the brutes of bruteBrood.
   endless: {
-    every: 300, delay: 5, hpPerRound: 1.4, damagePerRound: 0.15, sweepAgainWarn: 0.5, broodBrutes: 4,
+    every: 300, delay: 5, hpPerRound: 0.45, damagePerRound: 0.15, sweepAgainWarn: 0.5, broodBrutes: 4,
     // Extra multiplier of the horde per minute past BOSS.at (game/endless.js hordeScale), tuned with
     // `node tools/simulate.mjs --endless`: a full-shop run reaches 20:00 about half of the time.
     horde: { hpPerMinute: 0.6, damagePerMinute: 0.4 },

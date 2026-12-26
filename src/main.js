@@ -58,6 +58,9 @@ import * as achievements from './ui/achievements.js';
 import * as toast from './ui/toast.js';
 import * as wardrobe from './ui/wardrobe.js';
 import * as credits from './ui/credits.js';
+import * as saveData from './ui/savedata.js';
+import * as saveChoice from './ui/savechoice.js';
+import { createCloudSave } from './cloud/cloudsave.js';
 import * as howto from './ui/howto.js';
 import * as debug from './ui/debug.js';
 
@@ -81,6 +84,8 @@ const INTRO_BY_PARAM = new Map([['win', 'win'], ['hard', 'hardWin'], ['rush', 'r
 const INTRO_ID = INTRO_BY_PARAM.get(params.get('cutscene')) ?? 'intro';
 // ?ads=test turns on the ads and the store with stand-ins (src/ads/simulated.js). Without a service nothing about them is shown.
 const adsOn = params.get('ads') === 'test';
+// ?cloud=test turns on the save in the player's account with a stand-in (src/cloud/simulated.js).
+const cloudOn = params.get('cloud') === 'test';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -168,6 +173,51 @@ function persist(save) {
   } catch {
     lastWriteOk = false;
   }
+  cloud.changed();
+}
+
+// The save in the player's account. The Android app has the real one, in a file the site never loads.
+async function loadAccount() {
+  try {
+    if (isNativeApp()) return (await import('./cloud/playgames.js')).createPlayGamesAccount();
+    return cloudOn ? (await import('./cloud/simulated.js')).createSimulatedAccount() : null;
+  } catch {
+    return null;
+  }
+}
+const cloud = createCloudSave({
+  account: await loadAccount(),
+  storage: () => window.localStorage,
+  read: readSave,
+  write: persist,
+  onChange: (state) => {
+    if (mode === 'savedata') saveData.update(state);
+    askWhichSave();
+  },
+});
+let consentOpen = false; // the consent form is over the title
+
+// Over the title only, like the consent form, and after it.
+function askWhichSave() {
+  if (mode === 'title' && !consentOpen && !ads.busy && cloud.choiceDue()) show('savechoice');
+}
+
+async function chooseSave(side) {
+  const done = await cloud.choose(side);
+  if (!done) return false;
+  if (side === 'cloud') wearSaved();
+  if (mode === 'savechoice') show('title');
+  return true;
+}
+
+// The account first: if its copy cannot be deleted, everything stays, so nothing is left behind without the player knowing.
+async function deleteEverything() {
+  if (!['none', 'off', 'signedOut'].includes(cloud.state) && !(await cloud.remove())) return false;
+  const { noAdsPurchased } = readSave();
+  persist({ ...defaultSave(), noAdsPurchased });
+  applySettings(readSave().settings);
+  wearSaved();
+  return true;
 }
 
 // Ads and the purchase that removes them. While one is open the game under it is silent and takes no input.
@@ -233,7 +283,12 @@ async function syncPurchase() {
 
 // The consent form belongs over the title, never over a run. The game under it is not covered: if it never opens, nothing is stuck.
 function askConsent() {
-  if (mode === 'title' && nativeAds?.consent.formDue()) nativeAds.consent.showForm();
+  if (mode !== 'title' || !nativeAds?.consent.formDue()) return;
+  consentOpen = true;
+  nativeAds.consent.showForm().then(() => {
+    consentOpen = false;
+    askWhichSave();
+  });
 }
 
 // Continue on the end screen: Retry and Title come up first, and the ad opens over them, so no ad stands between a button and
@@ -250,7 +305,8 @@ async function continueWithAd() {
 const CUT_MAX_W = 1440; // canvas px: a scene has a dozen full-screen layers, too much for an integrated GPU above this; CSS scales it up
 
 // The menus are in the abyss; Settings opened from the pause keeps the frozen run behind it.
-const MENU_MODES = new Set(['start', 'title', 'upgrades', 'achievements', 'wardrobe', 'credits', 'howto']);
+const MENU_MODES = new Set(['start', 'title', 'upgrades', 'achievements', 'wardrobe', 'credits', 'howto', 'savedata', 'savechoice']);
+const ESCAPE_MODES = new Set(['settings', 'upgrades', 'achievements', 'wardrobe', 'credits', 'savedata', 'savechoice']); // they handle Escape themselves; the pad's B presses it
 const inMenu = () => MENU_MODES.has(mode) || (mode === 'settings' && settingsFrom === 'title');
 
 // The canvas backing size: the whole screen in device px, or less in a cutscene and in the menus.
@@ -389,6 +445,15 @@ async function applyHeroColor(colorId) {
   }
 }
 
+// Puts on the hero what the save says, after it was replaced. Hard may be locked in it, so the switch goes off.
+function wearSaved() {
+  const save = readSave();
+  hardOn = false;
+  applyHeroColor(equippedColor(save));
+  puppets.accessory = equippedAccessory(save);
+  wornEffect = equippedEffect(save);
+}
+
 // Screens: start -> cutscene -> title -> run <-> paused / levelup -> cutscene (normal and Boss Rush wins; Boss Rush starts with one) -> gameover; a death goes run -> death -> gameover (with ads, run -> revive -> run or death), and the other modes start with rise -> run. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
 let hudOn = false;
@@ -417,6 +482,8 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
   achievements.unmount();
   wardrobe.unmount();
   credits.unmount();
+  saveData.unmount();
+  saveChoice.unmount();
   howto.unmount();
   const wantHud = next === 'settings' ? settingsFrom === 'paused' : HUD_MODES.has(next);
   if (wantHud && !hudOn) hud.mount(ui, { onPause: pauseIfRunning });
@@ -455,6 +522,8 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
       ichor: save.ichor,
     });
     askConsent();
+    if (cloud.state === 'signedOut') cloud.check(); // the sign-in of the phone may have ended since
+    queueMicrotask(askWhichSave); // the account may have answered before the title; after this show() ends
   }
   if (next === 'upgrades') {
     upgrades.mount(ui, {
@@ -522,6 +591,23 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
       },
     });
   }
+  if (next === 'savedata') {
+    saveData.mount(ui, {
+      state: cloud.state,
+      onConnect: () => cloud.check({ ask: true }),
+      onChoose: () => { if (cloud.choice()) show('savechoice'); },
+      onDeleteCloud: () => cloud.remove(),
+      onDeleteAll: deleteEverything,
+      onBack: () => show('settings'),
+    });
+  }
+  if (next === 'savechoice') {
+    saveChoice.mount(ui, {
+      choice: cloud.choice(),
+      onPick: chooseSave,
+      onLater: () => { cloud.postpone(); show('title'); },
+    });
+  }
   if (next === 'credits') credits.mount(ui, { thumb: paintThumb, onBack: () => show('title') });
   if (next === 'howto') {
     howto.mount(ui, {
@@ -551,7 +637,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
       },
       onPrivacy: ads.privacyRequired() ? () => ads.privacy() : null,
     };
-    settingsScreen.mount(ui, { settings, onChange: applySettings, onBack: () => show(settingsFrom), store: store || null });
+    settingsScreen.mount(ui, { settings, onChange: applySettings, onBack: () => show(settingsFrom), store: store || null, onSaveData: settingsFrom === 'title' ? () => show('savedata') : null });
   }
   if (next === 'levelup') {
     const { cards: dealt, adUsed } = hand ?? { cards: levelCards(world), adUsed: false };
@@ -870,10 +956,12 @@ const shell = connectAppShell({
   onPause: () => {
     pauseIfRunning();
     audio.sleep();
+    cloud.flush();
   },
   onResume: () => {
     audio.wake();
     syncPurchase();
+    cloud.check();
   },
 });
 
@@ -884,6 +972,7 @@ if (debugOn) debug.mount(ui);
 nativeAds?.start();
 nativeAds?.consent.check().then(askConsent);
 if (ads.enabled) syncPurchase();
+cloud.check();
 
 // Browsers block sound until a gesture, so the audio context is made on the first one.
 // The music starts after that; a failed unlock simply leaves the game silent.
@@ -938,7 +1027,7 @@ startLoop({
       }
       if (bPress) {
         if (mode === 'paused') show('run');
-        else if (mode === 'settings' || mode === 'upgrades' || mode === 'achievements' || mode === 'wardrobe' || mode === 'credits') pressEscape();
+        else if (ESCAPE_MODES.has(mode)) pressEscape();
       }
     }
     if (keyboard.consume('KeyM')) {

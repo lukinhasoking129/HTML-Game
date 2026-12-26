@@ -1,5 +1,5 @@
 // Turns the AdMob and App plugins into the service that ads.js expects. Answers are plain: nothing here rejects or throws.
-import { createRetry } from './retry.js';
+import { createRetry } from '../core/retry.js';
 import { AD_IDS } from './ids.js';
 
 const FRESH_MS = 55 * 60 * 1000; // an ad expires after 60 minutes, so a loaded one is replaced before that

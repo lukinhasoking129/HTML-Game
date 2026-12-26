@@ -67,7 +67,8 @@ function adsPanel(store) {
   return panel;
 }
 
-export function mount(root, { settings, onChange, onBack, store = null }) {
+// onSaveData, from the title only, opens the Save data screen.
+export function mount(root, { settings, onChange, onBack, store = null, onSaveData = null }) {
   unmount();
   // The object we send on is the one main.js keeps, so the M key's in-place mute shows up here too.
   let current = settings;
@@ -116,6 +117,7 @@ export function mount(root, { settings, onChange, onBack, store = null }) {
       toggled?.catch(() => {}); // refused (e.g. no user gesture): the button just does nothing
     }));
   }
+  if (onSaveData) buttons.append(button('ag-btn', 'Save data', onSaveData));
   const back = button('ag-btn', 'Back', onBack);
   buttons.append(back);
 

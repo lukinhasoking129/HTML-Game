@@ -1,7 +1,7 @@
 // Sells the one purchase through the Play Store plugin and gives its price. Callers get plain answers and never a rejected promise.
 // A purchase that is owned but not confirmed yet is confirmed here, because the store refunds it after three days without that.
 // A pending purchase is never confirmed: it is not paid yet.
-import { createRetry } from './retry.js';
+import { createRetry } from '../core/retry.js';
 
 const QUERY_WAIT_MS = 20000; // the store query gives up after this long
 const DIALOG_WAIT_MS = 30000; // once the game is back on screen, a purchase still without an answer is decided by the query

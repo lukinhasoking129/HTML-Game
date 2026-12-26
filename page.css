@@ -1,0 +1,23 @@
+/* The text pages: privacy policy, terms of use and how to delete data. */
+:root { color-scheme: dark; }
+body {
+  margin: 0;
+  background: #16171a;
+  color: #f1ffd4;
+  font: 17px/1.6 "Segoe UI", system-ui, sans-serif;
+}
+main {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: max(32px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(48px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+h1, h2 { font-family: "Arial Black", "Segoe UI Black", Impact, system-ui, sans-serif; line-height: 1.25; }
+h1 { margin: 0 0 4px; font-size: 1.75rem; }
+h2 { margin: 2.2rem 0 0.4rem; font-size: 1.15rem; }
+p, ul { margin: 0.6rem 0; }
+ul { padding-left: 1.3rem; }
+li { margin: 0.35rem 0; }
+a { color: #3fc4c0; overflow-wrap: anywhere; }
+a:focus-visible { outline: 3px solid #f1ffd4; outline-offset: 3px; }
+.date { margin-top: 0; opacity: 0.8; }
+.short { margin: 1.4rem 0; padding: 4px 18px; background: #0d315a; border-radius: 8px; }

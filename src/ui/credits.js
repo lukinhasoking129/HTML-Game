@@ -1,12 +1,13 @@
-// Credits screen: who made the game, how the art was made, and links to the source and the privacy policy. Back or Esc returns.
+// Credits screen: who made the game, how the art was made, and links to the source, the privacy policy and the terms. Back or Esc returns.
 import { make, button } from './dom.js';
 
 let layer = null;
 let onKey = null;
 
 const REPO_URL = 'https://github.com/lukinhasoking129/HTML-Game';
-// The full address, so the Android app opens it in the browser instead of over the game.
+// The full addresses, so the Android app opens them in the browser instead of over the game.
 const PRIVACY_URL = 'https://lukinhasoking129.github.io/HTML-Game/privacy.html';
+const TERMS_URL = 'https://lukinhasoking129.github.io/HTML-Game/terms.html';
 
 function outsideLink(text, url) {
   const link = make('a', 'ag-link', text);
@@ -26,6 +27,7 @@ export function mount(root, { onBack, thumb }) {
     make('p', 'ag-credit', 'No libraries, no build step'),
     outsideLink('Source code on GitHub', REPO_URL),
     outsideLink('Privacy policy', PRIVACY_URL),
+    outsideLink('Terms of use', TERMS_URL),
   );
   const back = button('ag-btn', 'Back', onBack);
   layer = make('div', 'ag-layer');

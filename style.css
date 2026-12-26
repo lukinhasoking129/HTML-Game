@@ -3391,7 +3391,8 @@ button.ag-item:focus-visible {
   box-shadow: inset 0 0 0 2px var(--ag-gold);
 }
 
-.ag-revive-text {
+.ag-revive-text,
+.ag-save-text {
   max-width: min(520px, 100%);
   margin: 0;
   font-size: 18px;
@@ -3511,4 +3512,85 @@ button.ag-item:focus-visible {
   min-height: 1.4em;
   margin: 0;
   font-size: 20px;
+}
+
+/* Save data and the choice between two saves. */
+.ag-save-text {
+  max-width: min(600px, 100%);
+}
+
+.ag-save-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 300px));
+  gap: 18px;
+}
+
+.ag-save-side {
+  min-width: 0;
+  padding: 18px;
+}
+
+.ag-save-side .ag-row {
+  gap: 12px;
+  font-family: var(--ag-text);
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ag-save-side .ag-btn {
+  min-width: 0;
+  margin-top: auto; /* both buttons on one line, whatever is above them */
+}
+
+.ag-save-side .ag-btn:focus-visible {
+  outline-offset: 0; /* clear of the line above */
+}
+
+.ag-save-choice > .ag-h2,
+.ag-save-data > .ag-h2 {
+  text-align: center;
+}
+
+.ag-save-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  opacity: 0.85;
+}
+
+@media (max-width: 600px) {
+  .ag-save-sides {
+    gap: 10px;
+    width: 100%;
+  }
+
+  .ag-save-side {
+    padding: 12px;
+  }
+
+  .ag-save-side .ag-row {
+    font-size: 14px;
+  }
+
+  .ag-save-side .ag-btn {
+    padding: 10px 6px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (max-height: 480px) {
+  .ag-save-text {
+    font-size: 15px;
+  }
+
+  .ag-save-side {
+    gap: 4px;
+    padding: 10px 16px;
+  }
+
+  .ag-save-side .ag-row {
+    font-size: 14px;
+  }
 }

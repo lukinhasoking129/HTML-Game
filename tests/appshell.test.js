@@ -20,6 +20,8 @@ const BACK = {
   achievements: 'escape',
   wardrobe: 'escape',
   credits: 'escape',
+  savedata: 'escape',
+  savechoice: 'escape',
   cutscene: 'escape',
   death: 'escape',
   rise: 'escape',

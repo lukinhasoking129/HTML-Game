@@ -1,6 +1,6 @@
 // Asks the consent situation and opens the privacy form when the law asks for one. Callers get plain answers and never a rejected promise.
 // Asking shows nothing. A request that fails (no internet, for example) is asked again later.
-import { createRetry } from './retry.js';
+import { createRetry } from '../core/retry.js';
 
 const ASK_MS = 60 * 1000; // a request still unanswered by then counts as failed
 

@@ -217,3 +217,20 @@ test('Privacy options that do not open say so', async () => {
   await click(root, 'Privacy options');
   assert.match(messageOf(root), /privacy options/i);
 });
+
+test('Settings: Save data is there only when the screen was opened from the title', () => {
+  const has = (root) => {
+    const names = [];
+    for (let i = 0; i < 12; i++) names.push(moveFocus(root, 'next').textContent);
+    return names.includes('Save data');
+  };
+  assert.equal(has(open()), false);
+  const root = new FakeEl('div');
+  document.activeElement = null;
+  let opened = 0;
+  settingsScreen.mount(root, { settings: SETTINGS, onChange() {}, onBack() {}, onSaveData: () => { opened += 1; } });
+  assert.equal(has(root), true);
+  while (document.activeElement.textContent !== 'Save data') moveFocus(root, 'next');
+  document.activeElement.dispatchEvent({ type: 'click' });
+  assert.equal(opened, 1);
+});

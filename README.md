@@ -221,6 +221,7 @@ Add these to the URL:
 - `?seed=N` fixes the random seed, so a run can be repeated
 - `?mode=bossrush` skips the start screen and opens the title with the Boss Rush button focused (the run starts on a click, because browsers only allow sound after one)
 - `?ads=test` turns on the ads and the *Remove Ads* purchase with stand-ins: a placeholder ad with a countdown and a store that charges nothing (see [Ads](#ads))
+- `?cloud=test` turns on the save in the player's account with a stand-in that lives in the browser (see [Save data](#save-data))
 - `?stress=1` starts a stress run straight away: 450 enemies kept alive, spawner off, hero invincible
 
 ## Ads
@@ -235,14 +236,22 @@ The site has no ads, and without an ad service none of this is on screen. The ru
 A real service and store plug into `createAds` (`src/ads/ads.js`) with the functions described at the top of `src/ads/simulated.js`.
 
 ## Project structure
+## Save data
+
+The progress is kept in the browser. *Settings*, *Save data* shows where it is and deletes it.
+
+The Android app can also keep a copy in the player's Google Play Games account (`src/cloud/`). If the account has a save this device has not seen, the game shows both and asks which one to keep; until then nothing is sent and nothing is replaced. The sound and screen options, the purchase and the ad counts never leave the device. `?cloud=test` shows it with a stand-in account that starts with a save from another device.
+
 
 ```
 index.html            page shell and canvas
 style.css             screen and HUD styles
-privacy.html          privacy policy, linked from Credits
+privacy.html          privacy policy, linked from Credits; terms.html (terms of use) and delete-data.html (how to delete
+                      data) sit beside it, and page.css styles the three
 src/
   main.js             entry point: loop, screens, sprite loading
-  core/               engine basics: camera, keyboard, gamepad, touch, loop, grid, object pool, seeded RNG, save, settings
+  core/               engine basics: camera, keyboard, gamepad, touch, loop, grid, object pool, seeded RNG, save, settings,
+                      retry with growing waits, the app around the page
   data/               balance and content tables: weapons, passives, enemies, items, waves, boss, shop, achievements, cosmetics
   game/               game rules: world step, player, enemies, combat, pickups, level-up, boss, Boss Rush and Endless setup,
                       Hard, shop, achievements, end-of-run results, title crowd
@@ -253,6 +262,8 @@ src/
   ads/                ads and the Remove Ads purchase: when a full-screen ad is due, the one door to the ad service and
                       the store, and the stand-ins for tests
   fx/                 visual effects: time freeze and slow motion, particles, decals, damage numbers, shake
+  cloud/              the save in the player's account: what is sent, when to ask which save to keep, the Play Games
+                      account of the Android app and a stand-in for tests
                       (pure and tested; they read world events and never write to the world)
   audio/              sound: cue rules (pure and tested), synthesized effects, live music
 assets/               procedural SVG sprites and logo (generated), assets/icons/ (weapon and passive icons),

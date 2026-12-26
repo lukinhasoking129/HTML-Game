@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRetry } from '../src/ads/retry.js';
+import { createRetry } from '../src/core/retry.js';
 
 test('retry waits 5 s, 10 s, 20 s and never more than 5 minutes', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

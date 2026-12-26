@@ -73,6 +73,8 @@ const { SHOP, SHOP_ORDER } = await import('../src/data/shop.js');
 const upgrades = await import('../src/ui/upgrades.js');
 const credits = await import('../src/ui/credits.js');
 const howto = await import('../src/ui/howto.js');
+const saveData = await import('../src/ui/savedata.js');
+const saveChoice = await import('../src/ui/savechoice.js');
 const gameover = await import('../src/ui/gameover.js');
 const title = await import('../src/ui/title.js');
 const achievements = await import('../src/ui/achievements.js');
@@ -111,6 +113,8 @@ function buttons(root) {
 beforeEach(() => {
   upgrades.unmount();
   credits.unmount();
+  saveData.unmount();
+  saveChoice.unmount();
   howto.unmount();
   gameover.unmount();
   title.unmount();
@@ -527,6 +531,7 @@ test('credits: a link to the public privacy policy in a new tab', () => {
   assert.equal(link.href, 'https://lukinhasoking129.github.io/HTML-Game/privacy.html');
   assert.equal(link.target, '_blank');
   assert.equal(link.rel, 'noopener noreferrer');
+  assert.equal(find(root, (el) => el._text === 'Terms of use').href, 'https://lukinhasoking129.github.io/HTML-Game/terms.html');
 });
 
 test('credits: Back has focus, and Back or Esc call onBack', () => {
@@ -540,6 +545,133 @@ test('credits: Back has focus, and Back or Esc call onBack', () => {
   assert.equal(back, 2);
   credits.unmount();
   assert.equal(keydownCount(), 0);
+});
+
+// ---------- Save data and the choice between two saves ----------
+
+const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+const labels = (root) => findAll(root, (el) => el.tagName === 'button').map((b) => b._text);
+const press = async (root, label) => {
+  const b = find(root, (el) => el.tagName === 'button' && el._text === label);
+  assert.ok(b, `${label} is not in ${labels(root)}`);
+  b.click();
+  await settle();
+};
+
+function mountSaveData(state, over = {}) {
+  const root = new FakeEl('div');
+  const calls = [];
+  const say = (name) => async () => { calls.push(name); return true; };
+  saveData.mount(root, {
+    state, onConnect: say('connect'), onChoose: () => calls.push('choose'), onDeleteCloud: say('cloud'), onDeleteAll: say('all'), onBack: () => calls.push('back'), ...over,
+  });
+  return { root, calls };
+}
+
+test('save data: each state of the account offers what makes sense in it', () => {
+  const rest = ['Delete all my progress', 'Back'];
+  for (const [state, extra] of [
+    ['none', []], ['waiting', []], ['signedOut', ['Save to my account']], ['off', ['Save to my account']],
+    ['synced', ['Delete from my account']], ['choice', ['Choose a save', 'Delete from my account']],
+    ['newer', ['Delete from my account']], ['unreadable', ['Delete from my account']], ['failed', ['Delete from my account']],
+  ]) assert.deepEqual(labels(mountSaveData(state).root), [...extra, ...rest], state);
+});
+
+test('save data: deleting asks first, with Go back in focus, and then says what happened', async () => {
+  const { root, calls } = mountSaveData('synced');
+  await press(root, 'Delete all my progress');
+  assert.deepEqual(calls, []);
+  assert.equal(find(root, (el) => el._text === 'Go back').focused, true);
+  assert.ok(textOf(root).includes('and from your account'));
+  await press(root, 'Go back');
+  await press(root, 'Delete all my progress');
+  await press(root, 'Yes, delete everything');
+  assert.deepEqual(calls, ['all']);
+  assert.ok(textOf(root).includes('Your progress was deleted.'));
+});
+
+test('save data: a failed delete says that nothing was deleted', async () => {
+  const { root } = mountSaveData('synced', { onDeleteCloud: async () => false });
+  await press(root, 'Delete from my account');
+  await press(root, 'Yes, delete the copy');
+  assert.ok(textOf(root).includes('nothing was deleted'));
+});
+
+test('save data: a new state changes the screen, but not under a question', async () => {
+  const { root } = mountSaveData('waiting');
+  saveData.update('synced');
+  assert.ok(labels(root).includes('Delete from my account'));
+  await press(root, 'Delete from my account');
+  saveData.update('failed');
+  assert.ok(labels(root).includes('Yes, delete the copy'));
+});
+
+test('save data: Esc leaves a question first, then the screen', async () => {
+  const { root, calls } = mountSaveData('none');
+  await press(root, 'Delete all my progress');
+  pressEsc();
+  assert.deepEqual(calls, []);
+  pressEsc();
+  assert.deepEqual(calls, ['back']);
+  saveData.unmount();
+  assert.equal(keydownCount(), 0);
+});
+
+const SIDE = { ichor: 640, upgrades: 5, achievements: 1, bestTime: 512, fresh: false };
+
+async function mountChoice(t, { device = SIDE, cloud = {}, onPick } = {}) {
+  let now = 1000;
+  t.mock.method(performance, 'now', () => now);
+  const root = new FakeEl('div');
+  const calls = [];
+  saveChoice.mount(root, {
+    choice: { device, cloud: { ...SIDE, savedAt: null, ...cloud } },
+    onPick: onPick ?? (async (side) => { calls.push(side); return true; }),
+    onLater: () => calls.push('later'),
+  });
+  return { root, calls, wait: () => { now += 700; } };
+}
+
+test('save choice: a tap meant for the title does not answer; after that it asks before replacing', async (t) => {
+  const { root, calls, wait } = await mountChoice(t);
+  await press(root, 'Restore this save');
+  assert.ok(labels(root).includes('Keep this save'), 'still on the comparison');
+  wait();
+  await press(root, 'Restore this save');
+  assert.deepEqual(calls, []);
+  assert.ok(textOf(root).includes('The progress on this device will be replaced'));
+  await press(root, 'Go back');
+  await press(root, 'Keep this save');
+  assert.ok(textOf(root).includes('The save in your account will be replaced'));
+  await press(root, 'Yes, keep this one');
+  assert.deepEqual(calls, ['device']);
+});
+
+test('save choice: with nothing to lose it does not ask twice', async (t) => {
+  const { root, calls, wait } = await mountChoice(t, { device: { ...SIDE, fresh: true } });
+  assert.ok(textOf(root).includes('Nothing earned yet'));
+  wait();
+  await press(root, 'Restore this save');
+  assert.deepEqual(calls, ['cloud']);
+});
+
+test('save choice: a failure comes back to the comparison and says so', async (t) => {
+  const { root, wait } = await mountChoice(t, { onPick: async () => false });
+  wait();
+  await press(root, 'Keep this save');
+  await press(root, 'Yes, keep this one');
+  assert.ok(textOf(root).includes('Nothing was changed'));
+  assert.ok(labels(root).includes('Restore this save'));
+});
+
+test('save choice: Esc goes back from the question, then leaves it for later', async (t) => {
+  const { root, calls, wait } = await mountChoice(t);
+  wait();
+  await press(root, 'Restore this save');
+  pressEsc();
+  assert.deepEqual(calls, []);
+  pressEsc();
+  assert.deepEqual(calls, ['later']);
 });
 
 // ---------- How to play ----------

@@ -27,6 +27,7 @@ export function createSoundtrack(ctx, dest, { tracks = TRACKS, load = fetchBytes
   synth ??= createMusic(ctx, out);
   const buffers = {};
   const asked = new Set(); // ids already requested; a failed one is not asked again until the next start()
+  const failed = new Set();
   let bus = null;          // every track goes through it: the duck under the menus
   let voice = null;        // the track on: { id, src, gain, from, at }
   let runAt = 0;           // where the run track goes on from after a boss fight
@@ -63,7 +64,7 @@ export function createSoundtrack(ctx, dest, { tracks = TRACKS, load = fetchBytes
         buffers[id] = buffer;
         guard(update)();
       })
-      .catch(() => {}); // the generated music stays on
+      .catch(() => failed.add(id)); // the generated music stays on
   }
 
   // A decoded track takes about 50 MB. One that cannot be needed soon is dropped and asked for again later.
@@ -123,7 +124,8 @@ export function createSoundtrack(ctx, dest, { tracks = TRACKS, load = fetchBytes
     playing = true;
     boss = false;
     runAt = 0;
-    for (const id of asked) if (!buffers[id]) asked.delete(id);
+    for (const id of failed) asked.delete(id);
+    failed.clear();
     request('menu');
     request('run');
     update();

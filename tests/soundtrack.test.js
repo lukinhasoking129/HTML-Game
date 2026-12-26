@@ -226,3 +226,18 @@ test('only two tracks stay in memory: the menu one leaves for the boss, and the 
   assert.equal(count('boss'), 2);
   assert.equal(count('run'), 1);
 });
+
+test('a track still loading is not asked for twice; one that failed is asked for again on the next start', async () => {
+  const { music, asked } = setup();
+  music.setRun(false); // as the game does when the sound unlocks
+  music.start();
+  await settle();
+  assert.deepEqual(asked, [TRACKS.menu.url, TRACKS.run.url]);
+
+  const offline = setup({ fail: ['menu', 'run'] });
+  offline.music.start();
+  await settle();
+  offline.music.stop(0.3);
+  offline.music.start();
+  assert.equal(offline.asked.filter((url) => url === TRACKS.run.url).length, 2);
+});

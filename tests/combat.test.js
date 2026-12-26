@@ -126,3 +126,36 @@ test('a hit marks the enemy as hit for HURT_TIME, and the kill event carries its
   assert.equal(kill.facing, -1);
   assert.equal(kill.scale, ELITE.scale[kill.enemyType]);
 });
+
+test('A foe hit many times a second turns white at most three times in any second, and every hit still hurts', () => {
+  for (const elite of [false, true]) {
+    const world = createWorld({ seed: 1 });
+    const foe = spawnEnemy(world, 'brute', 300, 0, { elite });
+    foe.hp = foe.maxHp = 1e6;
+    const starts = [];
+    let before = false;
+    for (let i = 0; i < 300; i++) {
+      world.time = i * DT;
+      if (i % 6 === 0) applyDamage(world, foe, 1, 'clawSwipe'); // ten hits a second
+      const white = foe.flash > 0;
+      if (white && !before) starts.push(world.time);
+      before = white;
+      foe.flash = Math.max(0, foe.flash - DT);
+    }
+    assert.equal(foe.hp, 1e6 - 50);
+    assert.ok(starts.length >= 10, `still flashes: ${starts.length} in 5 s`);
+    for (const t of starts) assert.ok(starts.filter((u) => u >= t && u < t + 1).length <= 3, `more than 3 from ${t}`);
+  }
+});
+
+test('A reused foe flashes on its first hit', () => {
+  const world = createWorld({ seed: 1 });
+  world.time = 10;
+  const first = spawnEnemy(world, 'brute', 300, 0);
+  applyDamage(world, first, 1, 'clawSwipe');
+  world.enemies.release(first);
+  const again = spawnEnemy(world, 'brute', 300, 0);
+  assert.equal(again, first, 'the pool gives the same object back');
+  applyDamage(world, again, 1, 'clawSwipe');
+  assert.ok(again.flash > 0);
+});

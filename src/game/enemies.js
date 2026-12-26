@@ -40,6 +40,7 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.bornAt = -1; // world.time of a brood birth, for the jump out of the ground (draw.js); -1 for the rest
   e.xp = elite ? def.xp * ELITE.xp : def.xp;
   e.flash = 0;
+  e.whiteAt = -Infinity; // world.time it last turned white (combat.js)
   e.hurtT = 0; // seconds left of the puppet's hit pose
   e.contactCd = 0;
   e.orbitHitAt = -Infinity;

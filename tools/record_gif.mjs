@@ -35,27 +35,31 @@ async function setup(ticks, zoom) {
   const hud = await import('/src/ui/hud.js');
   const { drawFrame } = await import('/src/render/draw.js');
   const { loadSprites, createSpriteCache } = await import('/src/render/sprites.js');
-  const { loadRig, createPuppetCache } = await import('/src/render/puppet.js');
+  const { loadRig, loadEliteRigs, createPuppetCache } = await import('/src/render/puppet.js');
   const { createCamera, followCamera } = await import('/src/core/camera.js');
   const { computeStats } = await import('/src/data/passives.js');
   const { HERO } = await import('/src/data/balance.js');
   const { shaftAt } = await import('/src/render/lightshaft.js');
+  const { spawnEnemy } = await import('/src/game/enemies.js');
 
   const g = window.__game;
   g.invincible = true;
-  const rigs = new Map((await Promise.all(['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter'].map((n) => loadRig(n)))).map((r) => [r.type, r]));
+  const foes = ['enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter'];
+  const rigs = new Map((await Promise.all(foes.map((n) => loadRig(n)))).map((r) => [r.type, r]));
   const pieces = Object.fromEntries([...rigs].map(([type, rig]) => [type, rig.parts.map((part) => part.id)]));
   const names = ['hero', 'hero-blink', 'enemy-crawler', 'enemy-flyer', 'enemy-brute', 'enemy-spitter', 'enemy-matriarch', 'floor',
     'gem-small', 'gem-medium', 'gem-large', 'spit', 'item-heal', 'item-magnet', 'item-chest', 'item-ichor', 'item-bomb', 'bone-shard'];
   const cache = createSpriteCache(await loadSprites(names), 1);
-  const puppets = { cache: createPuppetCache(rigs, 1), rigs, hero: await loadRig('hero'), boss: await loadRig('enemy-matriarch') };
+  const puppets = { cache: createPuppetCache(rigs, 1), rigs, elites: await loadEliteRigs(foes), hero: await loadRig('hero'), boss: await loadRig('enemy-matriarch') };
   const fx = F.createFx();
   const cam = createCamera();
   const ctx = document.getElementById('game').getContext('2d');
 
-  // Claw Swipe at the last level with its passive: the next card screen offers the evolution.
-  g.inventory.weapons = { clawSwipe: 5, boneOrbit: 4, gazeBeam: 3 };
-  g.inventory.passives = { sharpBone: 3, thickHide: 3, manyEyes: 1 };
+  // The harpoon and the brood at the last level with their passives: the next card screen offers both evolutions.
+  // Sharp Bone at 5 turns the claw into the scythe.
+  g.inventory.weapons = { boneHarpoon: 5, broodEyes: 5, clawSwipe: 4 };
+  g.inventory.passives = { weakSpots: 3, racingPulse: 3, sharpBone: 5 };
+  g.xp = -1e6; // no card screen but the one offer() opens
   g.heroStats = computeStats(HERO, g.inventory.passives, g.shop);
   g.player.hp = g.heroStats.maxHp;
   g.level = 18;
@@ -83,6 +87,8 @@ async function setup(ticks, zoom) {
     hud.update(g);
   };
 
+  const elite = (type, dx, dy) => spawnEnemy(g, type, g.player.x + dx, g.player.y + dy, { elite: true });
+
   window.__rec = {
     // Plays up to `seconds` without drawing, stopping early when `until` turns true.
     skip(seconds, until = null) {
@@ -103,6 +109,9 @@ async function setup(ticks, zoom) {
     horde() {
       this.jump(215);
       this.skip(9);
+      elite('brute', 190, -70);
+      elite('crawler', -210, 60);
+      elite('flyer', 120, 130);
       cam.x = g.player.x;
       cam.y = g.player.y;
       draw();
@@ -113,13 +122,20 @@ async function setup(ticks, zoom) {
       draw();
       window.__ui.setMode('levelup');
     },
+    // The elites left are almost dead, so one falls to the evolved harpoons and leaves its chest.
+    weaken() {
+      for (const e of g.enemies.items) if (e.elite) e.hp = Math.min(e.hp, 40);
+    },
     matriarch() {
+      g.inventory.weapons.broodEyes = 6;
       g.bossCutsceneShown = true; // the GIF shows the fight, not her birth cutscene
       g.enemies.items.length = 0;
+      g.items.items.length = 0; // the chests of the last scene
+      g.gems.items.length = 0;
       this.jump(479.9);
       g.waveIndex = Infinity; // none of the special waves the jump skipped
-      // A sweep with her close enough to be on screen.
-      const near = (w) => w.boss && w.boss.ai.stage === 'sweepWarn' && Math.abs(w.boss.x - w.player.x) < 220 && Math.abs(w.boss.y - w.player.y) < 130;
+      // A sweep with her close enough to be on screen, and still well alive: this build would fell her on the way there.
+      const near = (w) => w.boss && (w.boss.hp = w.boss.maxHp * 0.95) && w.boss.ai.stage === 'sweepWarn' && Math.abs(w.boss.x - w.player.x) < 220 && Math.abs(w.boss.y - w.player.y) < 130;
       const warned = this.skip(60, near);
       bot = BOTS.circle({ x: g.player.x, y: g.player.y });
       cam.x = g.player.x;
@@ -179,13 +195,14 @@ try {
 
   await js('window.__rec.horde()'); // scene 1: the horde and the puppets
   await play(30);
-  await js('window.__rec.offer()'); // scene 2: the evolution card, picked, then the full-circle claws
+  await js('window.__rec.offer()'); // scene 2: the evolution card, picked, then the great harpoons
   await sleep(700); // the cards slide in
   await shoot();
   for (let i = 0; i < 10; i++) fs.copyFileSync(path.join(frames, `f${String(count - 1).padStart(3, '0')}.png`), path.join(frames, `f${String(count++).padStart(3, '0')}.png`));
-  await js(`document.querySelector('.ag-card').click()`);
+  await js(`[...document.querySelectorAll('.ag-card')].find((c) => c.textContent.includes('Leviathan Hooks')).click()`);
   await sleep(200);
-  await play(25);
+  await js('window.__rec.weaken()');
+  await play(28);
   console.log('matriarch', JSON.stringify(await js('window.__rec.matriarch()')));
   await sleep(4000); // her entrance banner fades out // scene 3: the Matriarch
   await play(40);

@@ -9,6 +9,8 @@ import { rollDrops, spawnItem } from './items.js';
 import { HURT_TIME } from '../render/puppetpose.js';
 
 const CRIT = 2;
+const WHITE = 0.08; // seconds a foe stays white after a blow
+const WHITE_EVERY = 0.4; // ...at most this often for each foe: over three flashes a second can harm a photosensitive player
 
 // Deals up to `amount` damage to `enemy` (never more than its remaining hp) and pushes it.
 // kx/ky is the raw push; the enemy's knockbackResist scales it here.
@@ -24,7 +26,10 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   const dealt = Math.min(crit ? amount * CRIT : amount, enemy.hp - floor);
   if (dealt <= 0) return 0;
   enemy.hp -= dealt;
-  enemy.flash = 0.08;
+  if (world.time - enemy.whiteAt >= WHITE_EVERY) {
+    enemy.flash = WHITE;
+    enemy.whiteAt = world.time;
+  }
   enemy.hurtT = HURT_TIME; // the puppet's hit pose; the sprite ignores it
   const k = 1 - ENEMIES[enemy.type].knockbackResist;
   enemy.kx += kx * k;

@@ -298,6 +298,27 @@ export const SFX_RECIPES = {
     },
   },
 
+  // Harpoon: a bone clack as it leaves the hand, and a long whistle that falls as it flies.
+  harpoon: {
+    dur: 0.4,
+    build(ctx) {
+      noise(ctx, { len: 0.03, peak: 0.55, filter: 'bandpass', from: 2200, q: 3 });
+      noise(ctx, { t: 0.02, len: 0.34, peak: 0.3, filter: 'bandpass', from: 2800, to: 700, q: 3 });
+      tone(ctx, { from: 210, to: 110, len: 0.14, peak: 0.2 });
+    },
+  },
+
+  // Brood: three wet blips, each a little higher, as the eyes slip out.
+  brood: {
+    dur: 0.36,
+    build(ctx) {
+      tone(ctx, { from: 260, to: 520, t: 0, len: 0.1, peak: 0.16 });
+      tone(ctx, { from: 330, to: 640, t: 0.07, len: 0.1, peak: 0.15 });
+      tone(ctx, { from: 400, to: 780, t: 0.14, len: 0.12, peak: 0.14 });
+      noise(ctx, { len: 0.22, peak: 0.12, filter: 'lowpass', from: 900, to: 400, q: 0.8 });
+    },
+  },
+
   // Elite death: a fall 180 -> 38 Hz, a bone snap at the start and a short sawtooth snarl through a closing lowpass.
   eliteDeath: {
     dur: 0.9,

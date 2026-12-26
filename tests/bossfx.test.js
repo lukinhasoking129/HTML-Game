@@ -150,7 +150,7 @@ function fakeWorld(effects) {
   return {
     player: { x: 0, y: 0, hp: 100, animT: 0, moving: false, facing: 1 },
     heroStats: { maxHp: 100 },
-    pools: { items: [] },
+    pools: { items: [] }, harpoons: [], brood: [],
     gems: { items: [] },
     items: { items: [] },
     enemies: { items: [] },

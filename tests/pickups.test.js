@@ -1,3 +1,4 @@
+import { HARD, xpWorth } from '../src/data/waves.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
@@ -23,6 +24,13 @@ test('splitXp breaks XP into 20, 5 and 1 chunks, greedy', () => {
   assert.deepEqual(splitXp(1), [1]);
 });
 
+test('on Hard a crystal keeps its plain value, times the Hard share', () => {
+  const world = createWorld({ seed: 1, hard: true });
+  addGem(world, 5, 0);
+  updateGems(world, DT);
+  assert.equal(world.xp, HARD.xp);
+});
+
 test('gem at 50 is pulled inside the 60 radius and reaches the hero in under 1 s', () => {
   const world = createWorld({ seed: 1 });
   addGem(world, 50, 0);
@@ -32,7 +40,7 @@ test('gem at 50 is pulled inside the 60 radius and reaches the hero in under 1 s
     steps++;
   }
   assert.equal(world.gems.count, 0, 'gem was not collected within 1 s');
-  assert.equal(world.xp, 1);
+  assert.equal(world.xp, xpWorth(0));
   assert.ok(world.events.some((e) => e.type === 'gem' && e.value === 1));
 });
 
@@ -64,7 +72,7 @@ test('several gems collected in one step are all collected (reverse iteration)',
   addGem(world, -5, 0);
   updateGems(world, DT);
   assert.equal(world.gems.count, 0);
-  assert.equal(world.xp + xpToNext(1) * (world.level - 1), 3); // all 3 XP gained, even if they levelled up
+  assert.equal(world.xp + xpToNext(1) * (world.level - 1), 3 * xpWorth(0)); // all 3 crystals counted, even if they levelled up
 });
 
 test('above 300 gems the oldest calm ones merge into one, down to 250; flying gems stay intact', () => {

@@ -237,6 +237,11 @@ function floorLight(ctx, world, toX, toY, zd, cw, ch, scene) {
       light(ctx, BOSS_LIGHT, toX(fx.x + Math.cos(fx.angle) * reach), toY(fx.y + Math.sin(fx.angle) * reach), reach * 1.25 * zd, 130 * zd, 0.5, fx.angle);
     }
   }
+  for (const b of world.brood) {
+    const x = toX(b.x);
+    const y = toY(b.y);
+    if (!off(x, y, 40 * zd)) light(ctx, BONE_LIGHT, x, y + 8 * zd, 40 * zd, 28 * zd, 0.3);
+  }
   for (const ring of world.novas) {
     if (ring.t < 0) continue;
     const u = Math.min(1, ring.t / ring.grow);
@@ -255,11 +260,11 @@ const BIG_SHADOW = 70; // units across
 const FLYER_LIFT = 15; // units between a flyer and its shadow: it is in the air
 export const BOSS_GROUND = 128; // units from the Matriarch's centre down to where her tentacles touch the floor
 
-// A dark patch under each foe and the hero, so they stand on the floor instead of floating over it. A small one is two
+// A dark patch under each foe out of the light, so it stands on the floor instead of floating over it. A small one is two
 // plain boxes, a long flat one and a short tall one: enlarging the small canvas rounds them into a soft oval. An oval or an
 // image for each of a crowd of 300 looked the same and cost over 3 ms. Only the big ones, which are few, are a real oval:
 // there the corners of the boxes would show.
-function shadows(ctx, world, toX, toY, zd, cw, ch, scene) {
+function shadows(ctx, world, toX, toY, zd, cw, ch) {
   ctx.fillStyle = `rgba(0, 0, 0, ${SHADOW_ALPHA})`;
   const put = (x, y, w) => {
     const px = toX(x);
@@ -273,29 +278,38 @@ function shadows(ctx, world, toX, toY, zd, cw, ch, scene) {
     ctx.fillRect(px - half, py - half * 0.2, 2 * half, half * 0.4);
     ctx.fillRect(px - half * 0.68, py - half * 0.4, 1.36 * half, half * 0.8);
   };
-  const heroX = world.player.x - 5 * world.player.facing;
-  // In a shaft each one throws a second, longer one, away from the light.
-  const cast = (x, y, w, lit) => {
-    if (lit < 0.05) return;
-    const half = w * 0.74 * zd;
-    ctx.globalAlpha = 0.9 * lit;
-    const px = toX(x - w * 0.33);
-    const py = toY(y + w * 0.14);
-    if (w > BIG_SHADOW || x === heroX) ctx.drawImage(shadowImage(), px - half, py - half * 0.42, 2 * half, half * 0.84);
-    else ctx.fillRect(px - half * 0.8, py - half * 0.26, 1.6 * half, half * 0.52);
-    ctx.globalAlpha = 1;
-  };
   for (const e of world.enemies.items) {
     if (e.buried) continue;
-    const y = e.boss ? e.y + BOSS_GROUND : floorOf(e);
-    const w = e.boss ? 330 : e.radius * (e.type === 'flyer' ? 1.8 : 2.6);
-    put(e.x, y, w);
-    cast(e.x, y, w, lightAt(e.x, y));
+    const y = shadowY(e);
+    if (e.boss || lightAt(e.x, y) < IN_LIGHT) put(e.x, y, shadowWidth(e));
   }
-  if (scene) return;
-  const y = world.player.y + FEET - 3;
-  put(heroX, y, 52);
-  cast(heroX, y, 52, wake.light);
+}
+
+const shadowY = (e) => (e.boss ? e.y + BOSS_GROUND : floorOf(e));
+const shadowWidth = (e) => (e.boss ? 330 : e.radius * (e.type === 'flyer' ? 1.8 : 2.6));
+
+// On the bright floor of a shaft a shadow is easy to see, so there it is drawn sharp, on the canvas itself and on every
+// frame: with the rest, painted every other frame, it trembled behind the one who walks. It stays under his feet, and the
+// more light he is in, the longer it reaches to the side away from the shaft. The hero's is always one of these.
+const IN_LIGHT = 0.03;
+function litShadows(ctx, world, toX, toY, zd, cw, ch, scene) {
+  const put = (x, y, w, light) => {
+    const long = (w / 2) * (1 + 0.45 * light) * zd;
+    const px = toX(x - w * 0.24 * light);
+    const py = toY(y - w * 0.05 * (1 - light * 0.4));
+    if (px + long < 0 || px - long > cw || py + long < 0 || py - long > ch) return;
+    ctx.fillStyle = `rgba(4, 14, 16, ${(0.36 + 0.16 * light).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(px, py, long, w * 0.17 * (1 + 0.15 * light) * zd, -0.06 * light, 0, 2 * Math.PI);
+    ctx.fill();
+  };
+  for (const e of world.enemies.items) {
+    if (e.buried || e.boss) continue;
+    const y = shadowY(e);
+    const light = lightAt(e.x, y);
+    if (light >= IN_LIGHT) put(e.x, y, shadowWidth(e), light);
+  }
+  if (!scene) put(world.player.x - 5 * world.player.facing, world.player.y + FEET - 3, 52, wake.light);
 }
 
 const EDGE = 32; // px of the screen it covers past each side, so it can slide with the camera until it is painted again
@@ -326,14 +340,14 @@ function paint(world, toX, toY, zd, cw, ch, t, still, scene) {
   g.drawImage(darkImage(), sx(world.player.x) - w, sy(world.player.y) - h, 2 * w, 2 * h);
   drawShafts(g, sx, sy, k);
   floorLight(g, world, sx, sy, k, w, h, scene);
-  shadows(g, world, sx, sy, k, w, h, scene);
+  shadows(g, world, sx, sy, k, w, h);
   Object.assign(air, { world, x: toX(0), y: toY(0), zd, scene, fresh: true });
 }
 
 // Puts it all over the floor and the blood, under everything that matters in the fight. toX, toY: world to canvas px;
 // t: seconds, for the drift of the mist (none with still); scene: he is not on the floor (he dies, or comes into the run).
 // blasts: the bombs' waves. Returns the light a shaft throws on him, 0..1; lightAt gives it for anything else until the next frame.
-// It is painted every other frame, and slides with the camera on the one between: a shadow two units late is not seen.
+// It is painted every other frame, and slides with the camera on the one between: in the dark, a shadow two units late is not seen (litShadows has the rest).
 export function drawAtmosphere(ctx, world, toX, toY, zd, cw, ch, t, { still = false, scene = false, blasts = [] } = {}) {
   const pad = EDGE / zd;
   lookForShafts(-toX(0) / zd - pad, -toY(0) / zd - pad, (cw - toX(0)) / zd + pad, (ch - toY(0)) / zd + pad, still ? 0 : t);
@@ -353,6 +367,7 @@ export function drawAtmosphere(ctx, world, toX, toY, zd, cw, ch, t, { still = fa
     dy = 0;
   }
   ctx.drawImage(air.canvas, dx - EDGE, dy - EDGE, air.canvas.width * SMALL, air.canvas.height * SMALL);
+  litShadows(ctx, world, toX, toY, zd, cw, ch, scene);
   drawDust(ctx, toX, toY, zd, cw, ch, wake.dt, still);
   return wake.light;
 }

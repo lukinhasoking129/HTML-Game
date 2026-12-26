@@ -2,16 +2,16 @@
 // puppetpose.js. Each walk frame and each wind-up frame is baked once per size, on canvas, and then drawn like a sprite.
 import { puppetPose, PUPPET_PERIOD } from './puppetpose.js';
 import { loadImage } from './sprites.js';
-import { ELITES, paintCrown } from './elitefx.js';
+import { ELITES } from './elitefx.js';
 
 export const FRAMES = 10; // frames in one walk cycle; each one is baked once
 export const WINDUP_FRAMES = 4; // frames of a shot's wind-up, from calm (0) to full (1); each one is baked once
 const FRAME_SIDE = 0.15; // extra frame width on each side, as a fraction of the sprite width
 const FRAME_TOP = 0.1; // extra frame height on top, as a fraction of the sprite height
 const FRAME_BOTTOM = 0.1; // extra frame height below, for tails and blades that swing under the feet
-const CROWN_SIDE = 0.3; // the same three for an elite, whose crown and rim reach further out
-const CROWN_TOP = 0.6;
-const CROWN_BOTTOM = 0.16;
+const ELITE_SIDE = 0.2; // the same three for an elite, whose long limbs swing further and carry a rim
+const ELITE_TOP = 0.14;
+const ELITE_BOTTOM = 0.16;
 
 const frac = (x) => x - Math.floor(x);
 
@@ -49,6 +49,7 @@ export async function loadRig(name, swap = null) {
     name,
     type: name.replace(/^enemy-/, ''),
     viewBox: info.viewBox,
+    foot: info.foot, // the elites only (see loadEliteRigs)
     ground: info.ground, // the Matriarch only: the line her sunk body is cut at
     parts,
     byId,
@@ -66,14 +67,14 @@ export async function loadRig(name, swap = null) {
   return rig;
 }
 
-// The elite look of the foes: the same pieces in stronger colours, with a crown and the colour of the rim round them.
+// The elite look of the foes: a body of its own on the plain foe's joints and scale (elite_parts in tools/generate_art.py).
+// tall: how much taller its viewBox is than the plain one; foot: units it goes below the plain floor line; rim: round it.
 export async function loadEliteRigs(names) {
   const list = await Promise.all(names.map(async (name) => {
     const type = name.replace(/^enemy-/, '');
-    const { swap, flame, ink, without = [] } = ELITES[type];
-    const rig = await loadRig(name, swap);
-    const parts = rig.parts.filter((p) => !without.includes(p.id));
-    return { ...rig, parts, crown: (g) => paintCrown(g, type), rim: { color: flame[0], ink } };
+    const { viewBox, flame, ink } = ELITES[type];
+    const rig = await loadRig(`${name}-elite`);
+    return { ...rig, type, tall: rig.viewBox[3] / viewBox[3], rim: { color: flame[0], ink } };
   }));
   return new Map(list.map((rig) => [rig.type, rig]));
 }
@@ -225,20 +226,13 @@ export function createPuppetCache(rigs, dpr) {
   // Swinging limbs reach past the sprite's box, so the frame gets room on every side.
   // The side margins are even, so the feet stay at the centre; draw the frame from (-w / 2, padBottom - h).
   const bakeFrame = (rig, pose, hPx, wPx) => {
-    const mx = Math.ceil(wPx * (rig.crown ? CROWN_SIDE : FRAME_SIDE));
-    const mt = Math.ceil(hPx * (rig.crown ? CROWN_TOP : FRAME_TOP));
-    const mb = Math.ceil(hPx * (rig.crown ? CROWN_BOTTOM : FRAME_BOTTOM));
+    const mx = Math.ceil(wPx * (rig.rim ? ELITE_SIDE : FRAME_SIDE));
+    const mt = Math.ceil(hPx * (rig.rim ? ELITE_TOP : FRAME_TOP));
+    const mb = Math.ceil(hPx * (rig.rim ? ELITE_BOTTOM : FRAME_BOTTOM));
     const c = canvasOf(wPx + 2 * mx, hPx + mt + mb);
     const ctx = c.getContext('2d');
     const [vx, vy, vw, vh] = rig.viewBox;
     ctx.setTransform(wPx / vw, 0, 0, hPx / vh, (-vx * wPx) / vw + mx, (-vy * hPx) / vh + mt);
-    if (rig.crown) { // behind the body, and it moves with the root piece
-      ctx.save();
-      pivot(ctx, rig.root.pivot, pose.body);
-      pivot(ctx, rig.root.pivot, pose.parts[rig.root.id]);
-      rig.crown(ctx);
-      ctx.restore();
-    }
     drawRig(ctx, rig, pose, (p) => plainPart(rig, p, hPx, wPx));
     Object.assign(c, { spriteW: wPx, spriteH: hPx, padX: mx, padTop: mt, padBottom: mb });
     return c;

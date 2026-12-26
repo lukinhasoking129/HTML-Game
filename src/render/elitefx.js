@@ -1,65 +1,48 @@
-// What makes an elite stand out, in the cut-paper style: stronger colours, a crown of bone thorns on the back and an ink
+// What makes an elite stand out beside its own body (elite_parts in tools/generate_art.py), in the cut-paper style: an ink
 // flame that licks the silhouette. Places are in the viewBox units of each foe's drawing, so they follow its pieces.
 import { ELITE } from '../data/enemies.js';
 import { WORLD_SCALE } from './sprites.js';
-import { addRibbon as ribbon, hash, thorn } from './weaponfx.js';
+import { addRibbon as ribbon, hash } from './weaponfx.js';
 import { addImages, drawCell } from './deathfx.js';
 
 const INK = '#010101';
-const BONE = '#f1ffd4';
-const BONE_SHADE = '#c7cc9b';
 const DEG = Math.PI / 180;
 
-// swap: the foe's own colours to the elite's (light, base, shade). flame: [edge, heart]. ink: its outline, in units.
-// crown: thorns [x, y, degrees, length, width, hook]. fire: tongues [x, y, degrees, length, width], rooted under the body.
+// viewBox: the plain foe's, which these places are in. flame: [edge, heart]. ink: its outline, in units.
+// fire: tongues [x, y, degrees, length, width], rooted under the body.
 export const ELITES = {
   crawler: {
     viewBox: [-1.03, -8.23, 66.94, 55],
-    swap: { '#b0213a': '#ea2f3f', '#85132a': '#b80f2c', '#5c1036': '#6b0830' },
     flame: ['#d81e4a', '#ff8a6a'],
     ink: 1.7,
-    without: ['spikes'], // the crown takes the place of its own spikes
-    crown: [[19, 18, -150, 21, 9, 0.3], [25, 15, -121, 28, 10, 0.2], [32, 13, -95, 41, 12, 0.12], [39, 14, -66, 31, 10.5, -0.2], [45, 18, -36, 20, 9, -0.3]],
     fire: [[9, 27, -140, 26, 13], [12, 14, -122, 36, 14], [24, 11, -103, 33, 14], [40, 11, -80, 36, 14], [51, 13, -62, 38, 14], [57, 27, -42, 26, 13]],
   },
   flyer: {
     viewBox: [-2.67, -7.84, 71.54, 60],
-    swap: { '#9c6c10': '#e8a317', '#704a0b': '#b06a0c', '#4e260a': '#6b2f08' },
     flame: ['#d97a10', '#ffd66a'],
     ink: 1.7,
-    crown: [[29, 7, -122, 17, 8, -0.3], [33, 5, -96, 27, 9.5, -0.15], [38, 7, -66, 20, 8.5, 0.3]],
     fire: [[8, 19, -138, 25, 13], [13, 12, -112, 34, 14], [24, 15, -100, 28, 13], [44, 14, -80, 30, 13], [55, 13, -68, 35, 14], [62, 22, -44, 25, 13]],
   },
   spitter: {
     viewBox: [-0.22, -13.78, 55.02, 70],
-    swap: { '#537814': '#7fb80f', '#3a5410': '#4f8a10', '#263212': '#2c4a0c' },
     flame: ['#4f9a14', '#c9ee5a'],
     ink: 1.9,
-    crown: [[12, 20, -172, 13, 7, 0.4], [13, 14, -146, 20, 8.5, 0.3], [18, 9, -120, 28, 10, 0.2], [25, 7, -98, 23, 9, 0.2]],
     fire: [[10, 29, -150, 26, 13], [14, 18, -128, 35, 14], [22, 11, -104, 32, 13], [33, 11, -84, 33, 13], [37, 19, -58, 32, 13], [39, 29, -36, 24, 12]],
   },
   brute: {
     viewBox: [-11.55, -21.53, 168.14, 180],
-    swap: { '#7b2fb0': '#a944f0', '#561a86': '#7a20c0', '#3f1456': '#4c1272' },
     flame: ['#8a2be0', '#dba6ff'],
     ink: 4.9,
-    crown: [[44, 40, -124, 46, 19, -0.3], [56, 36, -104, 64, 23, -0.2], [72, 34, -84, 76, 25, 0.2], [88, 36, -62, 58, 21, 0.3]],
     fire: [[8, 84, -142, 62, 34], [18, 48, -122, 84, 37], [46, 40, -102, 70, 35], [92, 36, -80, 74, 35], [122, 44, -62, 86, 38], [136, 78, -40, 64, 34]],
   },
 };
-
-// The crown, behind the body: wide-based thorns of uneven size, the tallest off the middle.
-export function paintCrown(g, type) {
-  const E = ELITES[type];
-  for (const [x, y, a, len, w, hook] of E.crown) thorn(g, x, y, a * DEG, len, w, E.ink, hook, BONE, BONE_SHADE);
-}
 
 // The flame is a loop of FRAMES drawings, each painted once per zoom and kept as two images (see drawCell in deathfx.js):
 // drawing its curves live costs almost 1 ms per elite.
 const FRAMES = 16;
 const FPS = 12;
 const TAU = Math.PI * 2;
-const UNIT = WORLD_SCALE * ELITE.scale; // world units per unit of a foe's drawing, at an elite's size
+const unitOf = (type) => WORLD_SCALE * ELITE.scale[type]; // world units per unit of a foe's drawing, at an elite's size
 
 // The tongues at f, 0..1 of the loop: [points, half width] in the foe's units. They lean back and up, stretch and shrink
 // out of step. f null: reduced motion, one still drawing.
@@ -99,6 +82,7 @@ function sparks(type, f, list) {
 function paintFlame(g, type, f, edge) {
   const E = ELITES[type];
   const list = tongues(type, f);
+  const UNIT = unitOf(type);
   const all = f === null ? list : list.concat(sparks(type, f, list));
   const paint = (color, half, use) => {
     g.beginPath();

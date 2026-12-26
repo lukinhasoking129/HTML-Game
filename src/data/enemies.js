@@ -1,4 +1,5 @@
 import { BOSS } from './boss.js';
+import { along } from './waves.js';
 
 // Enemy stats. Sizes are in world units.
 export const ENEMIES = {
@@ -10,8 +11,12 @@ export const ENEMIES = {
   matriarch: { sprite: 'enemy-matriarch', height: BOSS.height, radius: BOSS.radius, hp: BOSS.hp, speed: BOSS.speed, damage: BOSS.damage, xp: 0, knockbackResist: 1, move: 'boss' },
 };
 
-// HP multiplier that grows with the minute of the run.
-export const hpScale = (minute) => 1 + 0.12 * minute;
+// HP multiplier that grows with the minute of the run: slowly while the hero's weapons are at their first levels, and in
+// full from 8:00 on. Hard has the full one from the start.
+const fullScale = (minute) => 1 + 0.12 * minute;
+const EASY_SCALE = [[0, 1], [2, 1.05], [4, 1.25], [6, 1.65], [8, fullScale(8)]];
+export const hpScale = (minute, hard = false) => (hard || minute >= 8 ? fullScale(minute) : along(EASY_SCALE, minute));
 
 // Elites appear every `every` seconds: bigger, tougher, hit harder, drop more XP and a chest.
-export const ELITE = { every: 90, scale: 1.3, hp: 8, damage: 1.5, xp: 5 };
+// The small foes grow more than the Brute, so the elite's own drawing is seen in a crowd.
+export const ELITE = { every: 90, scale: { crawler: 1.65, flyer: 1.6, spitter: 1.55, brute: 1.3 }, hp: 8, damage: 1.5, xp: 5 };

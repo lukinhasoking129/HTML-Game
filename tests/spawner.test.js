@@ -1,15 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { spawnRate, pickEnemyType, MAX_ALIVE, SPAWN_MARGIN } from '../src/data/waves.js';
+import { spawnRate, xpWorth, pickEnemyType, MAX_ALIVE, SPAWN_MARGIN } from '../src/data/waves.js';
 import { xpToNext } from '../src/data/balance.js';
 import { spawnPoint, updateSpawner } from '../src/game/spawner.js';
 
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 
-test('spawnRate: 1.5 at minute 0 and 4.5 at minute 5', () => {
-  assert.ok(near(spawnRate(0), 1.5));
-  assert.ok(near(spawnRate(5), 4.5));
+test('spawnRate: thin until 8:00, never falling, and full from then on; Hard is full from the start', () => {
+  assert.ok(near(spawnRate(0), 1.3));
+  assert.ok(near(spawnRate(5), 3.3));
+  assert.ok(near(spawnRate(0, true), 1.5) && near(spawnRate(5, true), 4.5));
+  for (let m = 0; m < 30; m += 0.25) {
+    assert.ok(spawnRate(m + 0.25) > spawnRate(m), `minute ${m}`);
+    assert.ok(m < 8 ? spawnRate(m) < spawnRate(m, true) : near(spawnRate(m), spawnRate(m, true)), `minute ${m}`);
+  }
+});
+
+test('xpWorth: a crystal is worth more while the horde is thin, and its plain value from 8:00 on', () => {
+  for (let m = 0; m < 8; m += 0.5) assert.ok(xpWorth(m) > 1 && xpWorth(m) < 2, `minute ${m}: ${xpWorth(m)}`);
+  for (const m of [8, 12, 30]) assert.ok(near(xpWorth(m), 1));
 });
 
 test('xpToNext: 3 at level 1 and 18 at level 3', () => {
@@ -63,7 +73,7 @@ const makeWorld = (extra = {}) => ({
   ...extra,
 });
 
-test('updateSpawner: about 15 spawns in 10 s at minute 0', () => {
+test('updateSpawner: about 13 spawns in 10 s at minute 0', () => {
   const world = makeWorld();
   let spawned = 0;
   const spy = (type, x, y) => {
@@ -73,7 +83,7 @@ test('updateSpawner: about 15 spawns in 10 s at minute 0', () => {
   };
   const dt = 1 / 60;
   for (let i = 0; i < 600; i++) updateSpawner(world, dt, spy);
-  assert.ok(Math.abs(spawned - 15) <= 1, `spawned ${spawned}`);
+  assert.ok(Math.abs(spawned - 13) <= 1, `spawned ${spawned}`);
 });
 
 test('updateSpawner: never goes above MAX_ALIVE', () => {

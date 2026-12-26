@@ -1,0 +1,65 @@
+{
+ "viewBox": [
+  -10.77,
+  -16.92,
+  87.74,
+  70.73
+ ],
+ "root": "torso",
+ "foot": 1.66,
+ "note": "the elite look of the foe: the same pieces, pivots and scale as its plain rig. viewBox is the plain one grown up and evenly to both sides; foot = how far it goes below the plain one",
+ "parts": [
+  {
+   "id": "tail",
+   "file": "enemy-flyer-elite/tail.svg",
+   "pivot": [
+    32.57,
+    26.06
+   ],
+   "parent": "torso",
+   "order": 0,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "wing_l",
+   "file": "enemy-flyer-elite/wing_l.svg",
+   "pivot": [
+    29.53,
+    14.76
+   ],
+   "parent": "torso",
+   "order": 1,
+   "side": -1,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "wing_r",
+   "file": "enemy-flyer-elite/wing_r.svg",
+   "pivot": [
+    35.61,
+    14.76
+   ],
+   "parent": "torso",
+   "order": 2,
+   "side": 1,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "torso",
+   "file": "enemy-flyer-elite/torso.svg",
+   "pivot": [
+    33.0,
+    17.37
+   ],
+   "parent": null,
+   "order": 3,
+   "side": null,
+   "step": null,
+   "foot": null
+  }
+ ]
+}

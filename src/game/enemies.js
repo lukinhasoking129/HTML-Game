@@ -19,10 +19,10 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   const e = world.enemies.spawn();
   if (e === null) return null;
   const def = ENEMIES[type];
-  const scale = elite ? ELITE.scale : 1;
+  const scale = elite ? ELITE.scale[type] ?? 1.3 : 1;
   // The Matriarch keeps her own hp and hits (endless rounds scale her in game/endless.js, not here).
   const horde = (key) => (type === 'matriarch' ? 1 : hordeScale(world, key));
-  const hp = def.hp * hpScale(world.time / 60) * (elite ? ELITE.hp : 1) * horde('hpPerMinute');
+  const hp = def.hp * hpScale(world.time / 60, world.hard) * (elite ? ELITE.hp : 1) * horde('hpPerMinute');
   e.type = type;
   e.x = x;
   e.y = y;

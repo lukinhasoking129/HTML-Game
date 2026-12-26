@@ -22,6 +22,7 @@ async function setup(ticks, zoom) {
   window.__ui.setMode('title');
   await wait(300);
   document.querySelector('.ag-mode--play .ag-strip').click();
+  document.querySelector('button.ag-starter').click(); // the claw
   if (window.__ui.mode === 'howto') [...document.querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)).click();
   window.__ui.setMode('run'); // past the scene that starts a run
   window.requestAnimationFrame = () => 0; // freeze the game's own loop

@@ -46,6 +46,9 @@ const DIFF_TEXT = {
   radius: (a, b) => `Radius ${a} → ${b}`,
   rings: (a, b) => (b === 2 ? 'Second ring' : `Rings ${a} → ${b}`),
   pools: (a, b) => `Pools ${a} → ${b}`,
+  harpoons: (a, b) => (b === 2 ? 'Second harpoon' : `Harpoons ${a} → ${b}`),
+  eyes: (a, b) => `Eyes ${a} → ${b}`,
+  burst: (a, b) => `Burst ${a} → ${b}`,
   duration: (a, b) => `Duration ${a} → ${b} s`,
 };
 

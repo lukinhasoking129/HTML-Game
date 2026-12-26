@@ -1,0 +1,148 @@
+{
+ "viewBox": [
+  -16.5,
+  -20.32,
+  97.89,
+  71.78
+ ],
+ "root": "shell",
+ "foot": 4.69,
+ "note": "the elite look of the foe: the same pieces, pivots and scale as its plain rig. viewBox is the plain one grown up and evenly to both sides; foot = how far it goes below the plain one",
+ "parts": [
+  {
+   "id": "spikes",
+   "file": "enemy-crawler-elite/spikes.svg",
+   "pivot": [
+    31.7,
+    12.68
+   ],
+   "parent": "shell",
+   "order": 0,
+   "side": null,
+   "tripod": null,
+   "foot": null
+  },
+  {
+   "id": "leg_l_low",
+   "file": "enemy-crawler-elite/leg_l_low.svg",
+   "pivot": [
+    24.3,
+    27.47
+   ],
+   "parent": "shell",
+   "order": 1,
+   "side": -1,
+   "tripod": 0,
+   "foot": [
+    10.04,
+    38.04
+   ]
+  },
+  {
+   "id": "leg_l_mid",
+   "file": "enemy-crawler-elite/leg_l_mid.svg",
+   "pivot": [
+    21.13,
+    22.19
+   ],
+   "parent": "shell",
+   "order": 2,
+   "side": -1,
+   "tripod": 1,
+   "foot": [
+    2.64,
+    31.17
+   ]
+  },
+  {
+   "id": "leg_l_high",
+   "file": "enemy-crawler-elite/leg_l_high.svg",
+   "pivot": [
+    22.19,
+    17.44
+   ],
+   "parent": "shell",
+   "order": 3,
+   "side": -1,
+   "tripod": 0,
+   "foot": [
+    2.64,
+    17.44
+   ]
+  },
+  {
+   "id": "leg_r_low",
+   "file": "enemy-crawler-elite/leg_r_low.svg",
+   "pivot": [
+    38.57,
+    27.47
+   ],
+   "parent": "shell",
+   "order": 4,
+   "side": 1,
+   "tripod": 1,
+   "foot": [
+    54.95,
+    39.1
+   ]
+  },
+  {
+   "id": "leg_r_mid",
+   "file": "enemy-crawler-elite/leg_r_mid.svg",
+   "pivot": [
+    42.27,
+    21.66
+   ],
+   "parent": "shell",
+   "order": 5,
+   "side": 1,
+   "tripod": 0,
+   "foot": [
+    62.34,
+    30.64
+   ]
+  },
+  {
+   "id": "leg_r_high",
+   "file": "enemy-crawler-elite/leg_r_high.svg",
+   "pivot": [
+    41.21,
+    16.38
+   ],
+   "parent": "shell",
+   "order": 6,
+   "side": 1,
+   "tripod": 1,
+   "foot": [
+    61.82,
+    15.32
+   ]
+  },
+  {
+   "id": "shell",
+   "file": "enemy-crawler-elite/shell.svg",
+   "pivot": [
+    32.23,
+    23.78
+   ],
+   "parent": null,
+   "order": 7,
+   "side": null,
+   "tripod": null,
+   "foot": null
+  },
+  {
+   "id": "head",
+   "file": "enemy-crawler-elite/head.svg",
+   "pivot": [
+    31.7,
+    24.3
+   ],
+   "parent": "shell",
+   "order": 8,
+   "side": null,
+   "tripod": null,
+   "foot": null
+  }
+ ]
+}

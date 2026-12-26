@@ -8,15 +8,20 @@ import { dropXp } from './pickups.js';
 import { rollDrops, spawnItem } from './items.js';
 import { HURT_TIME } from '../render/puppetpose.js';
 
+const CRIT = 2;
+
 // Deals up to `amount` damage to `enemy` (never more than its remaining hp) and pushes it.
 // kx/ky is the raw push; the enemy's knockbackResist scales it here.
+// A weapon may find a weak spot (Weak Spots) and hit twice as hard. The dice are rolled only with a chance to win.
 // weaponId null is the bomb: it is no weapon, so it stays out of the damage table and shows no number per foe.
 export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   // Dead (still in the grid until the next step), or buried: the grid is built before she buries herself, so weapons can still reach her that step.
   if (enemy.hp <= 0 || enemy.buried) return 0;
   // The hero's death in this same step beats hers: the Matriarch keeps 1 hp.
   const floor = enemy.boss && world.state === 'dead' ? 1 : 0;
-  const dealt = Math.min(amount, enemy.hp - floor);
+  const chance = world.heroStats?.critChance ?? 0;
+  const crit = weaponId !== null && chance > 0 && world.rng.chance(chance);
+  const dealt = Math.min(crit ? amount * CRIT : amount, enemy.hp - floor);
   if (dealt <= 0) return 0;
   enemy.hp -= dealt;
   enemy.flash = 0.08;
@@ -26,7 +31,7 @@ export function applyDamage(world, enemy, amount, weaponId, kx = 0, ky = 0) {
   enemy.ky += ky * k;
   if (weaponId !== null) {
     world.stats.damageByWeapon[weaponId] = (world.stats.damageByWeapon[weaponId] ?? 0) + dealt;
-    world.events.push({ type: 'hit', x: enemy.x, y: enemy.y, amount: dealt, weaponId });
+    world.events.push({ type: 'hit', x: enemy.x, y: enemy.y, amount: dealt, weaponId, ...(crit ? { crit } : {}) });
   }
   if (enemy.hp <= 0) {
     enemy.hp = 0;

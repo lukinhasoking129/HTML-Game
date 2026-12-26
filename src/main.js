@@ -31,6 +31,7 @@ import { loadLayers, rasterize, maxZoom } from './render/cutsceneart.js';
 import { CUTSCENES } from './data/cutscenes.js';
 import { snapshotPrev, lerpIn, lerpOut } from './render/interp.js';
 import { MAX_ALIVE } from './data/waves.js';
+import { openEvolved, starterOf } from './data/starters.js';
 import { COLORS, equippedColor, equippedAccessory, equippedEffect } from './data/cosmetics.js';
 import { createAudio } from './audio/engine.js';
 import { createCues, cuesFor, heartDue } from './audio/cues.js';
@@ -57,6 +58,7 @@ import * as upgrades from './ui/upgrades.js';
 import * as achievements from './ui/achievements.js';
 import * as toast from './ui/toast.js';
 import * as wardrobe from './ui/wardrobe.js';
+import * as starter from './ui/starter.js';
 import * as credits from './ui/credits.js';
 import * as saveData from './ui/savedata.js';
 import * as saveChoice from './ui/savechoice.js';
@@ -305,8 +307,8 @@ async function continueWithAd() {
 const CUT_MAX_W = 1440; // canvas px: a scene has a dozen full-screen layers, too much for an integrated GPU above this; CSS scales it up
 
 // The menus are in the abyss; Settings opened from the pause keeps the frozen run behind it.
-const MENU_MODES = new Set(['start', 'title', 'upgrades', 'achievements', 'wardrobe', 'credits', 'howto', 'savedata', 'savechoice']);
-const ESCAPE_MODES = new Set(['settings', 'upgrades', 'achievements', 'wardrobe', 'credits', 'savedata', 'savechoice']); // they handle Escape themselves; the pad's B presses it
+const MENU_MODES = new Set(['start', 'title', 'starter', 'upgrades', 'achievements', 'wardrobe', 'credits', 'howto', 'savedata', 'savechoice']);
+const ESCAPE_MODES = new Set(['settings', 'starter', 'upgrades', 'achievements', 'wardrobe', 'credits', 'savedata', 'savechoice']); // they handle Escape themselves; the pad's B presses it
 const inMenu = () => MENU_MODES.has(mode) || (mode === 'settings' && settingsFrom === 'title');
 
 // The canvas backing size: the whole screen in device px, or less in a cutscene and in the menus.
@@ -481,6 +483,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
   upgrades.unmount();
   achievements.unmount();
   wardrobe.unmount();
+  starter.unmount();
   credits.unmount();
   saveData.unmount();
   saveChoice.unmount();
@@ -501,9 +504,9 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
     const normal = save.records.normal;
     const endless = save.records.endless;
     title.mount(ui, {
-      onPlay: () => beginRun(),
+      onPlay: () => show('starter'), // the starting weapon first; Retry keeps the last one
       onBossRush: () => beginRun({ mode: 'bossrush' }),
-      onEndless: () => beginRun({ mode: 'endless' }),
+      onEndless: () => show('starter', { runAs: 'endless' }),
       onUpgrades: () => show('upgrades'),
       onAchievements: () => show('achievements'),
       onWardrobe: () => show('wardrobe'),
@@ -588,6 +591,18 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
         save.cosmetics.effect = id;
         persist(save);
         wornEffect = equippedEffect(save);
+      },
+    });
+  }
+  if (next === 'starter') {
+    starter.mount(ui, {
+      save: readSave(),
+      onBack: () => show('title'),
+      onPick: (id) => {
+        const save = readSave();
+        save.startWeapon = id;
+        persist(save);
+        beginRun({ mode: runAs });
       },
     });
   }
@@ -738,10 +753,12 @@ function stress(w) {
 // retry skips the Boss Rush opening scene, already seen this session, and shortens the start of the other modes.
 function startRun({ mode = 'normal', retry = false } = {}) {
   runMode = mode;
+  const save = readSave();
   world = createWorld({
     seed: fixedSeed ?? ((Date.now() % 2147483647) || 1),
     view: world.view,
-    shop: readSave().shop,
+    shop: save.shop,
+    weapon: starterOf(save), // Boss Rush draws its own build over it
     hard: mode === 'normal' && hardOn,
   });
   if (mode === 'bossrush') setupBossRush(world);
@@ -864,6 +881,14 @@ function grantLive() {
   if (ids.length === 0) return;
   persist(save);
   toast.announce(ids);
+}
+
+// A weapon evolved for the first time opens as a starting weapon, saved and announced right away.
+function openWeapon(id) {
+  const save = readSave();
+  const fresh = openEvolved(save, [id]);
+  persist(save);
+  toast.announce(fresh.map((weapon) => ({ weapon })));
 }
 
 // Quit from the pause keeps the Ichor but is not a result, so it sets no records.
@@ -1170,6 +1195,7 @@ startLoop({
     for (const c of cuesFor(cues, heard, soundNow, Math.random, ear)) audio.play(c.id, c.rate, c.pan);
     if (mode === 'run' && heartDue(cues, soundNow, world.player.hp / world.heroStats.maxHp)) audio.play('heart');
     for (const ev of world.events) {
+      if (ev.type === 'evolve') openWeapon(ev.id);
       if (ev.type === 'chest') pendingChestToast = chestToastText(ev.card);
       // No hit-stop after the card pick: the micro-pause would run on the card screen.
       // Hit-stop only on elite kills and the bomb: on every hurt or brute kill it fired often enough to read as lag.

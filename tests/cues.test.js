@@ -147,7 +147,7 @@ test('weapon and progress events map to their own sounds', () => {
 });
 
 test('every cue id is in SFX_IDS', () => {
-  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive']);
+  assert.deepEqual(SFX_IDS, ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive', 'harpoon', 'brood']);
   const c = createCues();
   const all = [
     { type: 'claw' }, { type: 'beam' }, { type: 'hit' }, { type: 'kill', enemyType: 'brute' },
@@ -156,7 +156,7 @@ test('every cue id is in SFX_IDS', () => {
     { type: 'shot' }, { type: 'item' }, { type: 'bomb' },
     { type: 'bossIntro' }, { type: 'bossPhase', phase: 3 }, { type: 'bossAttack', attack: 'sweep' },
     { type: 'bossAttack', attack: 'slam' }, { type: 'bossAttack', attack: 'brood' }, { type: 'bossDeath' },
-    { type: 'lash' }, { type: 'nova' }, { type: 'pool' }, { type: 'orbit' }, { type: 'evolve' }, { type: 'revive' },
+    { type: 'lash' }, { type: 'nova' }, { type: 'pool' }, { type: 'orbit' }, { type: 'evolve' }, { type: 'revive' }, { type: 'harpoon' }, { type: 'brood' },
   ];
   for (let t = 0; t < 1; t += 0.1) {
     for (const q of cuesFor(c, all, t, MID)) assert.ok(SFX_IDS.includes(q.id), q.id);

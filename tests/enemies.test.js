@@ -57,12 +57,17 @@ test('450 spawns fill the pool and the 451st returns null', () => {
   assert.equal(spawnEnemy(world, 'crawler', 0, 0), null);
 });
 
-test('crawler hp at minute 5 is 10 x 1.6', () => {
-  const world = createWorld();
-  world.time = 5 * 60;
-  const e = spawnEnemy(world, 'crawler', 0, 0);
-  assert.ok(Math.abs(e.hp - 16) < 1e-9, `hp was ${e.hp}`);
-  assert.equal(e.maxHp, e.hp);
+test('crawler hp at minute 5 is 10 x 1.45, and 10 x 1.6 on Hard; from minute 8 on both are the same', () => {
+  const hpAt = (minute, hard) => {
+    const world = createWorld({ hard });
+    world.time = minute * 60;
+    const e = spawnEnemy(world, 'crawler', 0, 0);
+    assert.equal(e.maxHp, e.hp);
+    return e.hp;
+  };
+  assert.ok(Math.abs(hpAt(5, false) - 14.5) < 1e-9);
+  assert.ok(Math.abs(hpAt(5, true) - 16) < 1e-9);
+  for (const minute of [8, 20]) assert.ok(Math.abs(hpAt(minute, false) - hpAt(minute, true)) < 1e-9);
 });
 
 test('a pooled object reused by spawnEnemy is not buried', () => {

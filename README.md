@@ -16,7 +16,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - **Cutscenes** in cut-paper shadow style: the opening, the Matriarch's birth in the middle of the fight, the Boss Rush intro and win, and the normal and Hard endings. All of them can be skipped
 - **Cut-paper effects**: every weapon, enemy death, elite, Spitter shot, chest, level up and attack of the Matriarch is drawn as cut paper, in the same style as the figures
 - **Death and arrival**: a run starts with The Watcher rising out of the abyss and ends with the abyss taking him back. The defeat screen shows what killed him and how close the run came to the Matriarch
-- **Paper-puppet enemies**: every regular enemy is cut into paper pieces (legs, wings, arms, a spout) that turn on their own joints. Crawlers scuttle, flyers flap, brutes stomp and spitters rear their spout before they spit. A hit jolts the whole body, and a kill breaks the foe into its pieces, which tumble away and fade. Elites use the same puppets at their size
+- **Paper-puppet enemies**: every regular enemy is cut into paper pieces (legs, wings, arms, a spout) that turn on their own joints. Crawlers scuttle, flyers flap, brutes stomp and spitters rear their spout before they spit. A hit jolts the whole body, and a kill breaks the foe into its pieces, which tumble away and fade. Elites are puppets of their own, on the same joints
 - **Paper-puppet hero**: The Watcher is a paper puppet too, with its own poses and blinking. Each passive adds a piece to its body, and the pieces change at passive levels 3 and 5
 - **Phones in portrait**: portrait is the main layout and landscape still works. The joystick starts anywhere except the pause button, the view zoom follows the screen area, the level-up cards stack, the menus compact on short screens, and the HUD keeps clear of notches. On touch screens the whole HUD sits at the top (level, time and pause, the health bar with its number, the weapons in one row), away from the thumb and easy to read on the move, and the Skip button of the cutscenes is in the top left corner
 - **Start screen**: *Tap to start* (or *Click or press any key*), so the music and sound start with the first click, tap or key (browsers do not count a gamepad button as one, so with only a gamepad the sound waits for a key or a tap)
@@ -41,22 +41,26 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - **Boss Rush**: from the title, start at 7:30 at level 20 with a random build (three weapons and two to four passives at uneven levels, sometimes with one weapon already evolved), and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**
 - **Endless**: unlocked by beating the Matriarch. After 8:00 she comes back every 5 minutes, each round with more health and harder hits. From round 2 the rounds take turns: a double sweep, a brute brood and a double burrow. The horde grows every minute past 8:00, and only half of the Ichor earned after 8:00 is kept. When a level-up has only heals and Ichor left to offer, it gives stacking rewards instead, and the Matriarch's chest gives big ones. Only here, foes can drop a **bomb** (at most one a minute, from 1:00 on): it kills every foe on the screen and takes 15% of the Matriarch's max health, but it never kills her
 - **Hard**: a switch on the title, unlocked by beating Boss Rush (*Rush Breaker*). It applies to normal runs only. The horde is much denser, elites come every 45 seconds instead of 90, crystals give less XP so the hero levels at a normal pace, and the Matriarch's sweep fires twice. Hard has its own records
-- Six weapons that fire on their own, each with 5 levels and an evolution:
+- **Starting weapon**: pick it before a run. Claw Swipe and Gaze Beam are open from the start; evolve any other weapon once and you can start with it too. Retry keeps your pick, and Boss Rush still draws its own build
+- Eight weapons that fire on their own, each with 5 levels and an evolution:
   - **Claw Swipe** slashes in an arc at the nearest foe; from level 3 it also swings back the opposite way
   - **Gaze Beam** fires a piercing beam from the drawn eye at the nearest foe
   - **Bone Orbit** keeps bone shards circling you
   - **Tentacle Lash** whips the nearest foe and the one behind you
   - **Blood Nova** bursts a ring of blood that pushes foes away
   - **Vein Pools** opens pools of corrupt blood under foes that keep hurting them
+  - **Bone Harpoon** runs a line of foes through, then comes back through them
+  - **Brood Eyes** lets out small eyes that hunt foes and burst on them
   - Up to 4 weapons and 4 passives per run
-- Six passives: Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger
+- Eight passives: Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger, Racing Pulse (weapons strike 6% faster per level) and Weak Spots (6% chance per level to deal double damage). With Sharp Bone at level 5 the claw becomes a scythe, and Claw Swipe cuts in one wide slash instead of three
 - **Evolutions**: a weapon at level 5 evolves when you also hold its paired passive (at any level). The next level-up always offers the evolution as a gold card, and a chest can give it too. The evolved weapon keeps its slot and gets a new effect (see the table below)
 - Four enemy types: Crawler, Flyer, Brute and the **Spitter**, a ranged enemy that keeps its distance and spits acid shots you can dodge
-- Elites every 90 seconds (every 45 on Hard): bigger, much tougher, they hit harder and drop a chest
+- Elites every 90 seconds (every 45 on Hard): an evolved form of each enemy with a drawing of its own, much tougher; they hit harder and drop a chest
+- **Chests you cannot miss**: a gold beam and rays mark each one, and an arrow on the edge of the screen points to the ones out of view
 - Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (the shop's currency), chests (a free upgrade plus 25 ichor, announced with a toast) and, in Endless only, the bomb (clears the screen)
 - Special waves at 2:00, 4:00, 6:00 and 7:30: rings of crawlers, flyer swarms from one side, a brute pack, and a mixed final wave
 - Weapon and passive icons on the level-up cards and in the HUD slots
-- Continuous spawner that ramps up over time
+- Continuous spawner that ramps up over time, gently until the middle of the run
 - Contact damage and HP, with XP crystals that fly to you; old crystals merge into bigger ones to keep the map readable
 - Level-up cards: choose 1 of 3 upgrades (a new weapon, a weapon level or a passive); in Endless, once everything is maxed, 1 of 4 small bonuses
 - Title screen, HUD, game over, and a pause screen with the run's weapons, passives and the hero's numbers
@@ -70,12 +74,14 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 
 | Weapon | Passive | Evolution | What changes |
 | --- | --- | --- | --- |
-| Claw Swipe | Sharp Bone | Rending Talons | Three curved claws sweep a full circle around you. |
+| Claw Swipe | Sharp Bone | Rending Talons | Your claws sweep a full circle around you. |
 | Gaze Beam | Many Eyes | Thousand Gaze | Five piercing beams strike the nearest foes. |
 | Bone Orbit | Thick Hide | Ossuary Ward | Six bone shards orbit you, and a shard that touches an enemy shot clears it. |
 | Tentacle Lash | Quick Tendrils | Writhing Mass | Eight lashes: the four straight ones and four diagonal ones. |
 | Blood Nova | Hunger | Crimson Tide | Two blood rings. Each foe a ring hits heals you a little. |
 | Vein Pools | Abyssal Pull | Abyssal Maw | Four pools open under foes and pull them toward their centre. |
+| Bone Harpoon | Weak Spots | Leviathan Hooks | Three great harpoons run through everything, both ways. |
+| Brood Eyes | Racing Pulse | Ravenous Brood | Six eyes hunt at once, and each one bursts on two foes. |
 
 ### Achievements
 
@@ -92,13 +98,13 @@ Each achievement pays its Ichor once (from 50 to 150). *Untouched* pays Ichor on
 | Fully Grown | Win with four passives at level 5 | Bone Crown |
 | Twenty Minutes Deep | Survive 20 minutes in Endless | Horns |
 | Elite Hunter | Slay 50 elites | Wine Claw strike |
-| Every Shape | Evolve all six weapons | Ink Trail |
+| Every Shape | Evolve every weapon | Ink Trail |
 | Bare Handed | Win with no upgrades bought | Bone Burst |
 | Untouched | Take no damage in the first 3 minutes | Nothing (Ichor only) |
 
 ## Sound
 
-Every sound effect is synthesized in the browser: 26 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus; when the Matriarch arrives it switches to a heavier boss theme at 132 BPM with a kick on every beat. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
+Every sound effect is synthesized in the browser: 28 effects are rendered once with `OfflineAudioContext`, so there are no audio files. The music is generated live in D Phrygian at 100 BPM by a lookahead sequencer, with layers that join at minutes 0, 1, 3 and 6 and duck under the menus; when the Matriarch arrives it switches to a heavier boss theme at 132 BPM with a kick on every beat. Repeated sounds are limited to 4 per 50 ms with a little pitch variation, gem pickups climb a semitone when chained, and a heartbeat plays below 25% health. Audio starts on the first click or key press, as browsers require.
 
 ## Technical highlights
 
@@ -196,17 +202,17 @@ Boss Rush has its own mode, which reports the fight length (from the Matriarch's
 node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5
 ```
 
-Add `--shop max` to any mode to play with every shop upgrade bought. With it, the mortal `dodger` bot lives longer (220 to 276 s against 205 to 226 s on seeds 1 to 5) but still never reaches 8:00, so the shop helps without making the run trivial.
+Add `--shop max` to any mode to play with every shop upgrade bought. With it, the mortal `dodger` bot reaches 8:00 on 4 of seeds 1 to 5; without it, it dies between 239 and 292 s on all five.
 
-With the invincible `circle` bot, her health (1960) gives fights of about a minute, depending on the build:
+With the invincible `circle` bot, her health in Boss Rush (2363; 2250 in the other modes) gives fights of about a minute, depending on the build:
 
 | Seed | Build | Fight |
 | --- | --- | --- |
-| 1 | Tentacle Lash 4, Claw Swipe 4, Blood Nova 4 | 59.6 s |
-| 2 | Blood Nova 3, Gaze Beam 5, Bone Orbit 4 | 72.6 s |
-| 3 | Crimson Tide, Claw Swipe 3, Bone Orbit 3 | 58.5 s |
-| 4 | Abyssal Maw, Gaze Beam 3, Claw Swipe 3 | 34.5 s |
-| 5 | Blood Nova 4, Tentacle Lash 4, Claw Swipe 4 | 80.5 s |
+| 1 | Vein Pools 4, Claw Swipe 4, Blood Nova 4 | 60.9 s |
+| 2 | Vein Pools 3, Bone Orbit 5, Gaze Beam 4 | 74.1 s |
+| 3 | Abyssal Maw, Claw Swipe 3, Tentacle Lash 3 | 46.6 s |
+| 4 | Ravenous Brood, Bone Orbit 3, Gaze Beam 3 | 41.4 s |
+| 5 | Vein Pools 4, Bone Harpoon 4, Gaze Beam 4 | 52.6 s |
 
 ## Benchmark
 
@@ -270,7 +276,7 @@ src/
                       Hard, shop, achievements, end-of-run results, title crowd
   game/weapons/       one module per weapon
   render/             drawing, sprite cache, hero pose, paper puppets (poses, baked walk frames, the hero's passive pieces)
-  ui/                 DOM screens: start, title, HUD, cards, pause, game over, settings, upgrades, achievements, wardrobe,
+  ui/                 DOM screens: start, title, starting weapon, HUD, cards, pause, game over, settings, upgrades, achievements, wardrobe,
                       credits, how to play, touch joystick, gamepad focus, debug panel
   ads/                ads and the Remove Ads purchase: when a full-screen ad is due, the one door to the ad service and
                       the store, and the stand-ins for tests

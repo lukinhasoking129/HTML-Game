@@ -1,0 +1,100 @@
+{
+ "viewBox": [
+  -2.23,
+  -15.25,
+  59.04,
+  71.47
+ ],
+ "root": "sac",
+ "foot": 0.0,
+ "note": "the elite look of the foe: the same pieces, pivots and scale as its plain rig. viewBox is the plain one grown up and evenly to both sides; foot = how far it goes below the plain one",
+ "parts": [
+  {
+   "id": "leg_back",
+   "file": "enemy-spitter-elite/leg_back.svg",
+   "pivot": [
+    28.63,
+    29.52
+   ],
+   "parent": null,
+   "order": 0,
+   "side": 0,
+   "step": 0.3333,
+   "foot": [
+    31.31,
+    49.65
+   ]
+  },
+  {
+   "id": "leg_l",
+   "file": "enemy-spitter-elite/leg_l.svg",
+   "pivot": [
+    20.58,
+    29.52
+   ],
+   "parent": null,
+   "order": 1,
+   "side": -1,
+   "step": 0,
+   "foot": [
+    4.47,
+    46.52
+   ]
+  },
+  {
+   "id": "leg_r",
+   "file": "enemy-spitter-elite/leg_r.svg",
+   "pivot": [
+    32.21,
+    28.63
+   ],
+   "parent": null,
+   "order": 2,
+   "side": 1,
+   "step": 0.6667,
+   "foot": [
+    50.1,
+    46.52
+   ]
+  },
+  {
+   "id": "spout",
+   "file": "enemy-spitter-elite/spout.svg",
+   "pivot": [
+    29.52,
+    10.74
+   ],
+   "parent": "sac",
+   "order": 3,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "sac",
+   "file": "enemy-spitter-elite/sac.svg",
+   "pivot": [
+    25.05,
+    17.89
+   ],
+   "parent": null,
+   "order": 4,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "head",
+   "file": "enemy-spitter-elite/head.svg",
+   "pivot": [
+    17.89,
+    28.18
+   ],
+   "parent": "sac",
+   "order": 5,
+   "side": null,
+   "step": null,
+   "foot": null
+  }
+ ]
+}

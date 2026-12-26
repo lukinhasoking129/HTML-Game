@@ -3594,3 +3594,114 @@ button.ag-item:focus-visible {
     font-size: 14px;
   }
 }
+
+/* The weapon a run starts with: a card per weapon. */
+.ag-layer.ag-starter-screen {
+  gap: 18px;
+  padding-top: max(16px, var(--ag-safe-top));
+  padding-bottom: max(16px, var(--ag-safe-bottom));
+}
+
+.ag-starter-screen .ag-h2 {
+  font-size: clamp(26px, 4vw, 46px);
+  line-height: 1;
+  text-align: center;
+}
+
+.ag-starters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  width: min(860px, 100%);
+}
+
+.ag-starter {
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 14px 10px;
+}
+
+.ag-starter-icon {
+  width: clamp(52px, 10vh, 84px);
+  height: auto;
+}
+
+.ag-starter-name {
+  font-size: 15px;
+}
+
+.ag-starter-text {
+  font-family: var(--ag-text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-transform: none;
+}
+
+.ag-starter.ag-locked .ag-starter-icon {
+  filter: grayscale(1) brightness(0.45);
+}
+
+.ag-starter.ag-locked .ag-starter-text {
+  color: var(--ag-glow);
+}
+
+@media (max-width: 640px) {
+  .ag-starters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .ag-starter {
+    padding: 10px 6px;
+  }
+
+  .ag-starter-name {
+    font-size: 13px;
+  }
+
+  .ag-starter-text {
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 480px) {
+  .ag-layer.ag-starter-screen {
+    gap: 8px;
+  }
+
+  .ag-starters {
+    gap: 8px;
+  }
+
+  .ag-starter {
+    gap: 2px;
+    padding: 6px;
+  }
+
+  .ag-starter-icon {
+    width: 40px;
+  }
+
+  .ag-starter-name {
+    font-size: 11px;
+  }
+
+  .ag-starter-text {
+    font-size: 11px;
+  }
+
+  .ag-starter-screen .ag-h2 {
+    font-size: 24px;
+  }
+
+  .ag-starter-screen > .ag-btn {
+    position: absolute;
+    top: max(6px, var(--ag-safe-top));
+    left: max(16px, var(--ag-safe-left));
+    min-width: 0;
+    padding: 4px 16px;
+    font-size: 13px;
+  }
+}

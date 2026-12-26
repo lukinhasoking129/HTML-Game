@@ -11,6 +11,8 @@ function makeWorld() {
     items: { items: [] },
     shots: { items: [] },
     orbit: { shards: [] },
+    harpoons: [],
+    brood: [],
   };
 }
 

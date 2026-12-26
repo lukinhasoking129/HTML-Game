@@ -103,7 +103,7 @@ function star(ctx, x, y, n, r, inner, turn, rad, color, grow = 0) {
 // document (the tests) there is no image, and the caller paints straight onto the canvas.
 const bakes = new Map();
 let bakesZd = 0;
-function baked(key, zd, w, h, paint) {
+export function baked(key, zd, w, h, paint) {
   if (typeof document === 'undefined') return null;
   if (zd !== bakesZd || bakes.size > 200) {
     bakes.clear();
@@ -251,7 +251,8 @@ export function drawNova(ctx, ring, x, y, zd, still = false) {
 // end at full reach: hair-thin where they start, heavy at the point, so the eye reads where the blow came from. They
 // always fall from above, whichever side he strikes. Arcs wider than 180 degrees (Rending Talons) become three rakes.
 const WHITE = '#ffffff';
-export function drawClaw(ctx, fx, x, y, zd, wine = false, still = false) {
+export function drawClaw(ctx, fx, x, y, zd, wine = false, still = false, scythe = false) {
+  if (scythe) return drawScythe(ctx, fx, x, y, zd, wine, still);
   const tones = wine ? ['#5c1036', '#c02a45', '#f1b0b8'] : [BONE_DARK, BONE, WHITE];
   const R = fx.range * zd;
   const p = clamp(fx.t / fx.life);
@@ -287,6 +288,47 @@ export function drawClaw(ctx, fx, x, y, zd, wine = false, still = false) {
   ribbons(ctx, cuts, tones[0]);
   ribbons(ctx, cuts.map(([q, h]) => [q.slice(5), (u, i, side) => h(5 / 16 + (11 / 16) * u) * (side * way < 0 ? 0.3 : 0.95)]), tones[1]);
   ribbons(ctx, cuts.map(([q, h]) => [q.slice(9), (u, i, side) => h(9 / 16 + (7 / 16) * u) * (side * way < 0 ? -0.15 : 0.6)]), tones[2]);
+}
+
+// With Sharp Bone at level 5 the claw is a scythe, and its blow is one great crescent: its outer edge runs at full reach
+// and the belly swells behind the point. Rending Talons takes it all the way round.
+function drawScythe(ctx, fx, x, y, zd, wine, still) {
+  const tones = wine ? ['#5c1036', '#c02a45', '#f1b0b8'] : [BONE_DARK, BONE, WHITE];
+  const R = fx.range * zd;
+  const p = clamp(fx.t / fx.life);
+  const round = fx.arcRad > Math.PI;
+  const way = round || Math.cos(fx.angle) >= 0 ? 1 : -1;
+  const head = still ? 1 : 1 - (1 - clamp(p / 0.55)) ** 2;
+  const tail = clamp((p - 0.3) / 0.7) ** 1.4;
+  if (head - tail < 0.03) return;
+  const N = round ? 40 : 22;
+  const belly = R * (round ? 0.34 : 0.44) * (1 - 0.35 * p);
+  // u: 0 at the tail, 1 at the point. The belly is widest at 68 % and the point is sharp.
+  const swell = (u) => (u < 0.68 ? Math.sin((Math.PI / 2) * (u / 0.68)) ** 1.5 : Math.cos((Math.PI / 2) * ((u - 0.68) / 0.32)) ** 0.8);
+  const at = (u, r) => {
+    const a = fx.angle + way * fx.arcRad * (tail + (head - tail) * u - 0.5) * (round ? 1 : 1.06);
+    return [x + Math.cos(a) * r, y + Math.sin(a) * r];
+  };
+  // From the outer edge inward: from..to are shares of the belly; ink widens the shape by that many px.
+  const crescent = (from, to, u0, color, ink = 0) => {
+    ctx.beginPath();
+    for (let side = 0; side < 2; side++) {
+      for (let j = 0; j <= N; j++) {
+        const v = (side ? N - j : j) / N;
+        const u = u0 + (1 - u0) * v;
+        const w = belly * swell(u) * (u0 ? Math.min(1, v * 4) : 1);
+        const r = R * 0.98 - w * (side ? to : from) + (side ? -ink : ink) * (0.25 + 0.75 * swell(u));
+        ctx.lineTo(...at(u, r));
+      }
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  crescent(0, 1, 0, INK, 2.4 * zd * (1 - 0.5 * p));
+  crescent(0, 1, 0, tones[0]);
+  crescent(0, 0.62, 0.16, tones[1]);
+  crescent(0.04, 0.26, 0.42, tones[2]);
 }
 
 // Bone Orbit: the cut each shard leaves in the air, a thin blade along its circle that starts just behind the shard and
@@ -583,5 +625,39 @@ function paintImpact(ctx, kind, seed, p, x, y, zd, still) {
     star(ctx, x, y, 7, 11 * zd * k, 0.5, 0, rad, TEAL);
   } else if (kind === 'bloodNova') {
     chips(3, 2.4, BLOOD, 13);
+  } else if (kind === 'boneHarpoon') { // run through: a long wound along the throw, and the blood that comes out behind
+    chips(5, 1.1, BLOOD_LIGHT, 11);
+    inkSliver(ctx, x, y, 0, 60 * zd * Math.min(1, k * 1.2), 13 * zd * k, ink, BLOOD, BONE);
+  } else if (kind === 'broodEyes' || kind === 'ravenousBrood') {
+    const great = kind === 'ravenousBrood';
+    const size = (great ? 1.15 : 1) * zd * (0.55 + 0.6 * Math.min(1, p * 4)) * (p < 0.4 ? 1 : 1 - ((p - 0.4) / 0.6) ** 2);
+    // The hatchling bursts into a splash of the hero's light, never lost in the blood of the horde; drops of its own and scraps of its hood fly off.
+    for (let i = 0; i < 4; i++) {
+      const a = ((i + 0.6 * h(i + 3)) / 4) * TAU + 0.4;
+      const d = (17 + 13 * fly) * zd;
+      thorn(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, a, 16 * size, 11 * size, ink * 0.8, i % 2 ? 0.9 : -0.9, TEAL, TEAL_DARK);
+      const b = a + 0.75;
+      inkSliver(ctx, x + Math.cos(b) * d * 1.35, y + Math.sin(b) * d * 1.35, b, 11 * size, 6 * size, ink * 0.6, BLOOD);
+    }
+    for (const [grow, m, color] of [[ink, 1, INK], [0, 1, TEAL_DARK], [0, 0.8, TEAL], [0, 0.54, GLOW], [0, 0.32 * (1 - 0.5 * p), BONE]]) {
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * TAU;
+        const q = (i % 3 ? 17 + 3 * h(i) : 20 + 17 * h(i + 11)) * m * size + (size > 0.1 * zd ? grow : 0);
+        ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    if (great && p < 0.7) { // the evolved one bites first: its ring of fangs shuts on the prey
+      const shut = still ? 1 : Math.min(1, p / 0.2);
+      const thin = p < 0.45 ? 1 : (0.7 - p) / 0.25;
+      for (let i = 0; i < 7; i++) {
+        const a = ((i + 0.3 * h(i + 20)) / 7) * TAU;
+        const d = (44 - 14 * shut) * zd;
+        thorn(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, a + Math.PI - 0.2, (21 + 6 * h(i + 7)) * zd * thin, 13 * zd * thin, 1.6 * zd, 0.45, BONE, BONE_SHADE);
+      }
+    }
   }
 }

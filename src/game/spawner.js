@@ -57,12 +57,13 @@ export function updateDirector(world, spawn) {
 // 'ring': evenly around the hero, outside the view. 'side': along one random edge of the view grown by SPAWN_MARGIN.
 function spawnGroup(world, group, spawn) {
   const { player: p, view } = world;
+  const count = (world.hard && group.hard) || group.count;
   const rect = visibleRect({ x: p.x, y: p.y }, view.w, view.h, view.zoom);
   if (group.shape === 'ring') {
     const r = Math.hypot(rect.x1 - rect.x0, rect.y1 - rect.y0) / 2 + RING_PAD;
     const start = world.rng.range(0, 2 * Math.PI);
-    for (let i = 0; i < group.count; i++) {
-      const a = start + (2 * Math.PI * i) / group.count;
+    for (let i = 0; i < count; i++) {
+      const a = start + (2 * Math.PI * i) / count;
       spawn(group.type, p.x + r * Math.cos(a), p.y + r * Math.sin(a));
     }
     return;
@@ -72,8 +73,8 @@ function spawnGroup(world, group, spawn) {
   const y0 = rect.y0 - SPAWN_MARGIN;
   const y1 = rect.y1 + SPAWN_MARGIN;
   const side = world.rng.pick(['top', 'bottom', 'left', 'right']);
-  for (let i = 0; i < group.count; i++) {
-    const t = (i + 0.5) / group.count;
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
     const jitter = world.rng.range(-SIDE_JITTER, SIDE_JITTER);
     if (side === 'top' || side === 'bottom') {
       spawn(group.type, x0 + (x1 - x0) * t + jitter, side === 'top' ? y0 : y1);

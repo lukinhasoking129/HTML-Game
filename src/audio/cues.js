@@ -1,7 +1,7 @@
 // Pure sound-cue rules: which sound plays, how fast, and when.
 // No Web Audio here; the caller turns each { id, rate } into a sound.
 
-export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive'];
+export const SFX_IDS = ['claw', 'beam', 'impact', 'death', 'gem', 'levelup', 'hurt', 'chest', 'spit', 'pickup', 'heart', 'click', 'focus', 'bossIntro', 'sweepCharge', 'lock', 'slam', 'bomb', 'lash', 'nova', 'pool', 'orbit', 'eliteDeath', 'bossDeath', 'evolve', 'revive', 'harpoon', 'brood'];
 
 const LIMIT_COUNT = 4;      // max sounds of one id...
 const LIMIT_WINDOW = 0.05;  // ...in this many seconds
@@ -41,6 +41,8 @@ const ID_OF = new Map([
   ['nova', 'nova'],
   ['pool', 'pool'],
   ['orbit', 'orbit'],
+  ['harpoon', 'harpoon'],
+  ['brood', 'brood'],
   ['evolve', 'evolve'],
   // An aimed blow is heard three times: low when the warning starts to follow the hero, high when it locks, and the blow.
   // The sinking (bossBurrow) is silent: her disc (bossDisc) is what warns.

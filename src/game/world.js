@@ -18,7 +18,8 @@ import { MAX_ALIVE, HARD } from '../data/waves.js';
 
 // shop: the save's shop levels (id → level); secondChance is the only one that changes the rules here.
 // hard: the Hard difficulty (normal mode only; see HARD in src/data/waves.js).
-export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop = {}, hard = false } = {}) {
+// weapon: the one the run starts with (src/data/starters.js).
+export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop = {}, hard = false, weapon = 'clawSwipe' } = {}) {
   const heroStats = computeStats(HERO, {}, shop);
   return {
     seed,
@@ -53,10 +54,12 @@ export function createWorld({ seed = 1, view = { w: 1920, h: 1080, zoom: 1, dpr:
     grid: new SpatialGrid(64),
     view,
     stats: { kills: 0, damageByWeapon: {}, eliteKills: 0, evolved: [], firstHurtAt: null },
-    inventory: { weapons: { clawSwipe: 1 }, passives: {} },
+    inventory: { weapons: { [weapon]: 1 }, passives: {} },
     weaponTimers: {},
     orbit: { angle: 0, cycleT: 0, active: true, shards: [] }, // Bone Orbit state
     novas: [], // Blood Nova rings
+    harpoons: [], // Bone Harpoons out of his hand
+    brood: [], // Brood Eyes on the hunt
     items: createPool(() => ({}), 200), // heal, magnet, ichor, bomb and chest pickups
     pools: createPool(() => ({}), 32), // Vein Pools
     shots: createPool(() => ({}), 200), // enemy projectiles (Spitter)

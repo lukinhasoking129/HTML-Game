@@ -49,6 +49,7 @@ test('defaultSave is version 3 with empty progress', () => {
     achievements: {},
     counters: { eliteKills: 0, evolvedWeapons: [] },
     cosmetics: { color: null, accessory: null, effect: null },
+    startWeapon: null,
     noAdsPurchased: false,
     ads: { runsFinished: 0, runsSinceAd: 0 },
   });

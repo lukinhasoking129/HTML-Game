@@ -18,7 +18,7 @@ export const DEBRIS_LIFE = 1.1; // seconds a loose puppet piece stays visible
 
 export const IMPACT_LIFE = 0.17; // seconds the mark of a blow stays on the foe
 const IMPACT_CAP = 60;
-const IMPACT_WEAPONS = new Set(['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash', 'bloodNova']); // the pools mark the floor
+const IMPACT_WEAPONS = new Set(['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash', 'bloodNova', 'boneHarpoon']); // the pools mark the floor
 
 // Seconds that a Spitter's flash at the mouth, a splash on the hero and a splash on the floor stay.
 export const SPIT_LIFE = { muzzle: 0.2, hit: 0.34, miss: 1 };
@@ -361,8 +361,12 @@ export function fxEvents(fx, events, world, { numbers = true, pieces = {}, effec
           y: e.y,
           amount: e.amount,
           t: 0,
-          big: e.amount >= BIG_NUMBER,
+          big: e.amount >= BIG_NUMBER || e.crit === true,
+          ...(e.crit ? { crit: true } : {}),
         });
+        break;
+      case 'broodBurst': // one mark per eye, where it burst, not one per foe
+        pushCapped(fx.impacts, IMPACT_CAP, { kind: e.great ? 'ravenousBrood' : 'broodEyes', x: e.x, y: e.y, ang: 0, seed: Math.round(e.x * 3 + e.y), t: 0 });
         break;
       case 'kill':
         onKill(fx, e, world.player, pieces, debris, effect, reducedMotion);

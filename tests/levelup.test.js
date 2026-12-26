@@ -112,7 +112,7 @@ test('a new world never offers newWeapon for clawSwipe (already owned)', () => {
   }
 });
 
-test('weaponUp of clawSwipe from level 1 to 2 says "Damage 12 → 16"', () => {
+test('weaponUp of clawSwipe from level 1 to 2 says "Damage 15 → 18"', () => {
   let found = 0;
   for (let seed = 1; seed <= 200; seed++) {
     for (const c of rollCards(createWorld({ seed }))) {
@@ -120,7 +120,7 @@ test('weaponUp of clawSwipe from level 1 to 2 says "Damage 12 → 16"', () => {
         found++;
         assert.equal(c.from, 1);
         assert.equal(c.to, 2);
-        assert.ok(c.text.includes('Damage 12 → 16'), c.text);
+        assert.ok(c.text.includes('Damage 15 → 18'), c.text);
       }
     }
   }

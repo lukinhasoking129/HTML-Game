@@ -10,17 +10,17 @@ export const WEAPONS = {
     name: 'Claw Swipe',
     blurb: 'Slashes in an arc where you face.',
     levels: [
-      { cooldown: 1.0, damage: 12, range: 70, arcDeg: 120, knockback: 160, backSwing: false },
-      { cooldown: 1.0, damage: 16, range: 70, arcDeg: 120, knockback: 160, backSwing: false },
-      { cooldown: 1.0, damage: 16, range: 70, arcDeg: 120, knockback: 160, backSwing: true },
-      { cooldown: 0.85, damage: 16, range: 70, arcDeg: 120, knockback: 160, backSwing: true },
+      { cooldown: 1.0, damage: 15, range: 70, arcDeg: 120, knockback: 160, backSwing: false },
+      { cooldown: 1.0, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: false },
+      { cooldown: 1.0, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: true },
+      { cooldown: 0.85, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: true },
       { cooldown: 0.85, damage: 22, range: 91, arcDeg: 120, knockback: 160, backSwing: true },
       { cooldown: 0.75, damage: 30, range: 100, arcDeg: 360, knockback: 160, backSwing: false },
     ],
     evolution: {
       id: 'rendingTalons',
       name: 'Rending Talons',
-      blurb: 'Three curved claws sweep a full circle around you.',
+      blurb: 'Your claws sweep a full circle around you.',
       passive: 'sharpBone',
     },
   },
@@ -122,7 +122,45 @@ export const WEAPONS = {
       passive: 'abyssalPull',
     },
   },
+  boneHarpoon: {
+    id: 'boneHarpoon',
+    name: 'Bone Harpoon',
+    blurb: 'A harpoon runs foes through, then comes back through them.',
+    levels: [
+      { cooldown: 1.7, damage: 13, range: 230, radius: 15, speed: 560, knockback: 60, harpoons: 1 },
+      { cooldown: 1.7, damage: 18, range: 230, radius: 15, speed: 560, knockback: 60, harpoons: 1 },
+      { cooldown: 1.7, damage: 18, range: 300, radius: 15, speed: 620, knockback: 60, harpoons: 1 },
+      { cooldown: 1.7, damage: 18, range: 300, radius: 15, speed: 620, knockback: 60, harpoons: 2 },
+      { cooldown: 1.4, damage: 23, range: 300, radius: 15, speed: 620, knockback: 60, harpoons: 2 },
+      { cooldown: 1.3, damage: 30, range: 360, radius: 22, speed: 700, knockback: 80, harpoons: 3, great: true },
+    ],
+    evolution: {
+      id: 'leviathanHooks',
+      name: 'Leviathan Hooks',
+      blurb: 'Three great harpoons run through everything, both ways.',
+      passive: 'weakSpots',
+    },
+  },
+  broodEyes: {
+    id: 'broodEyes',
+    name: 'Brood Eyes',
+    blurb: 'Small eyes swim out, hunt foes and burst on them.',
+    levels: [
+      { cooldown: 1.6, damage: 14, range: 380, burst: 30, speed: 300, eyes: 2 },
+      { cooldown: 1.6, damage: 14, range: 380, burst: 30, speed: 300, eyes: 3 },
+      { cooldown: 1.6, damage: 19, range: 380, burst: 30, speed: 300, eyes: 3 },
+      { cooldown: 1.6, damage: 19, range: 380, burst: 38, speed: 300, eyes: 4 },
+      { cooldown: 1.3, damage: 21, range: 380, burst: 38, speed: 300, eyes: 5 },
+      { cooldown: 1.35, damage: 20, range: 460, burst: 42, speed: 360, eyes: 6, bites: 2 },
+    ],
+    evolution: {
+      id: 'ravenousBrood',
+      name: 'Ravenous Brood',
+      blurb: 'Six eyes hunt at once, and each one bursts on two foes.',
+      passive: 'racingPulse',
+    },
+  },
 };
 
 // Each new weapon joins WEAPON_ORDER in the task that creates its module, so cards never offer one without code.
-export const WEAPON_ORDER = ['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash', 'bloodNova', 'veinPools'];
+export const WEAPON_ORDER = ['clawSwipe', 'gazeBeam', 'boneOrbit', 'tentacleLash', 'bloodNova', 'veinPools', 'boneHarpoon', 'broodEyes'];

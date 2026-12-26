@@ -1091,6 +1091,122 @@ ICONS = [('clawSwipe', icon_claw), ('gazeBeam', icon_beam), ('boneOrbit', icon_o
          ('abyssalPull', icon_pull), ('sharpBone', icon_sharp), ('manyEyes', icon_eyes), ('hunger', icon_hunger)]
 
 
+def wraps(A, P, ats, half):
+    """the hero's tentacle in turns round a shaft."""
+    A.group([(P([(x - 2, -half), (x + 4, -half + 0.6), (x + 2, half), (x - 4, half - 0.6)]), HERO['light'], 1) for x in ats])
+
+
+def harpoon(A, at, a, s, rope=None):
+    """the Bone Harpoon: one long bone carved into uneven barbs, its 2 knuckles left at the end, pointing along the
+    angle a; at = the middle. The same shape as in src/render/thrownfx.js."""
+    P = lambda pts: place([(x + 37, y) for x, y in pts], s, a, at, c=(0, 0))
+    if rope:
+        A.group([(jitter(tentacle(rope, [12 * s, 12 * s, 11 * s, 10 * s, 8 * s, 0], 14), 0.3, A.rnd), HERO['light'], 1)])
+    bone = P([(0, 0.3), (-10, -4.6), (-21, -13), (-18, -5), (-30, -4.4), (-40, -13.4), (-36, -4), (-62, -4), (-68, -9), (-75, -6.5),
+              (-74, 0), (-76, 5.5), (-70, 9), (-63, 4), (-45, 4.4), (-50, 11), (-35, 5), (-26, 5), (-31, 15), (-16, 7), (-8, 4)])
+    A.group([(jitter(bone, 0.2, A.rnd), BONE, 1)],
+            [(GEM_BONE['base'], P([(-3, 0.8), (-36, 0.8), (-74, 1.5), (-76, 5.5), (-70, 9), (-63, 4), (-45, 4.4), (-50, 11), (-35, 5),
+                                   (-26, 5), (-31, 15), (-16, 7), (-8, 4)]))])
+    wraps(A, P, (-59, -51), 7)
+
+
+def icon_harpoon(A):
+    """Bone Harpoon: the harpoon thrown up and to the right, on a tentacle that reels it back."""
+    harpoon(A, (71, 53), -0.78, 1.12, rope=[(41, 83), (30, 97), (42, 107), (60, 99), (77, 100), (97, 95)])
+
+
+def icon_hooks(A):
+    """Leviathan Hooks: one great grapnel of 2 uneven bone hooks, hauled by a spine torn out whole."""
+    P = lambda pts: place([(x + 26, y) for x, y in pts], 1.0, -0.78, (73, 55), c=(0, 0))
+    for x, y, a, s in ((41, 88, -0.75, 0.95), (32, 98, -0.95, 0.8)):   # the vertebrae
+        V = lambda pts, x=x, y=y, a=a, s=s: place(pts, s * 1.5, a, (x, y), c=(0, 0))
+        A.group([(V([(-5, -3), (-1, -4), (-2, -9), (2, -5.4), (5, -3.4), (5, 3.4), (1.4, 4.4), (-1.6, 8), (-1, 4), (-5, 3)]), BONE, 0.8)],
+                [(GEM_BONE['base'], V([(-5, 0.3), (5, 0.4), (5, 3.4), (1.4, 4.4), (-1.6, 8), (-1, 4), (-5, 3)]))])
+    hooks = [(limb(P([(-27, 0), (-17, 9), (-11, 21), (-14, 33), (-25, 41), (-40, 42), (-52, 36)]), [12, 15, 16, 15, 11, 7, 0]), BONE, 1),
+             (limb(P([(-27, 0), (-19, -8), (-15, -17), (-19, -26), (-29, -31), (-42, -29)]), [11, 13, 13, 11, 7, 0]), BONE, 1),
+             (P([(-30, 40), (-34, 28), (-43, 40)]), BONE, 1), (P([(-23, -28), (-27, -19), (-34, -29)]), BONE, 1),
+             (P([(4, 0), (-14, -5), (-26, -7), (-48, -4.5), (-56, -8), (-61, 0), (-55, 8), (-48, 4.5), (-26, 7), (-13, 5)]), BONE, 1)]
+    A.group(hooks, [(GEM_BONE['base'], limb(P([(-24, 5), (-17, 14), (-15, 22), (-18, 31), (-27, 37), (-40, 40)]), [0, 6, 7, 6, 5, 0])),
+                    (GEM_BONE['base'], limb(P([(-24, -5), (-20, -11), (-18, -17), (-22, -24), (-31, -28)]), [0, 5, 6, 5, 0])),
+                    (GEM_BONE['base'], P([(-2, 1), (-26, 1.4), (-60, 1), (-55, 8), (-48, 4.5), (-26, 7), (-13, 5)]))])
+    wraps(A, P, (-41, -33), 9)
+
+
+def hatchling(A, x, y, r, a, fangs=False):
+    """one of the brood, swimming along the angle a: the hero's hood, his eye in the dark and 3 tentacles. fangs: the
+    evolved one, with a ring of teeth and 2 bone spines. The same shape as in src/render/thrownfx.js."""
+    flip = -1 if math.cos(a) < 0 else 1
+    P = lambda pts: place([(px, py * flip) for px, py in pts], r, a, (x, y), c=(0, 0))
+    A.group([(limb(P([(-0.7, d * 0.7), (-1.6, d * 1.5), (-2.3, d * 1.75), (-3.0, d * 1.6 + 0.25)]), [0.62 * r, 0.46 * r, 0.3 * r, 0]),
+              HERO['light'], 1) for d in (-0.66, 0.05, 0.72)])
+    if fangs:
+        A.group([(limb(P([(0.1, -1.2), (-0.35, -1.9), (-1.0, -2.3)]), [0.62 * r, 0.42 * r, 0]), BONE, 1),
+                 (limb(P([(-0.8, -1.1), (-1.25, -1.65), (-1.8, -1.95)]), [0.56 * r, 0.36 * r, 0]), BONE, 1)])
+    hood = [(1.02, -0.98), (0.42, -1.4), (-0.42, -1.44), (-1.2, -1.12), (-1.9, -1.28), (-2.5, -0.98), (-2.0, -0.72), (-1.62, -0.2),
+            (-1.7, 0.5), (-1.3, 1.02), (-0.5, 1.38), (0.36, 1.34), (0.98, 1.0), (1.3, 0.1)]
+    A.group([(jitter(P(hood), 0.2, A.rnd), HERO['base'], 1)],
+            [(HERO['light'], P(hood[:6] + [(-1.7, -0.96), (-1.1, -0.7), (-0.6, -0.84), (0.1, -1.0)])),
+             (VOID, P([(0.24 + math.cos(t * 2 * math.pi / 12) * 0.98, math.sin(t * 2 * math.pi / 12) * 1.03) for t in range(12)]))])
+    ex, ey = P([(0.26, 0)])[0]
+    if fangs:
+        A.eye(ex, ey, r * 0.44)
+        ring = []
+        for i in range(8):
+            t = (i + 0.2 * math.sin(i * 5)) / 8 * 2 * math.pi
+            at = lambda q, da: (0.24 + math.cos(t + da) * q, math.sin(t + da) * q)
+            ring.append((P([at(1.2, 0.24), at(1.2, -0.24), at((0.68, 0.84, 0.74, 0.86)[i % 4], 0.1)]), BONE, 0.6))
+        A.group(ring)
+    else:
+        A.eye(ex, ey, r * 0.72)
+
+
+def icon_brood(A):
+    """Brood Eyes: a hatchling swimming up out of the dark, a smaller one behind it (never side by side: that makes a face)."""
+    hatchling(A, 97, 95, 8.5, -0.3)
+    hatchling(A, 78, 47, 17, -0.6)
+
+
+def icon_ravenous(A):
+    """Ravenous Brood: a great one alone, its ring of fangs wide open round the eye."""
+    hatchling(A, 78, 58, 19, -0.5, True)
+
+
+def icon_pulse(A):
+    """Racing Pulse: a torn-out heart, crooked, its vessels cut short, with the beat in bone slivers on both sides."""
+    r = A.rnd
+    for ctrl, w in (([(52, 46), (46, 33), (50, 22)], 15), ([(70, 42), (76, 29), (90, 24)], 13), ([(62, 42), (62, 30), (66, 20)], 10)):
+        A.group([(limb([ctrl[0], ctrl[1], ctrl[2]], [w, w * 0.9, w * 0.8]), BLOOD['shadow'] if w == 10 else BLOOD['base'], 1)])
+    heart = jitter([(34, 52), (42, 38), (56, 38), (64, 45), (76, 36), (92, 42), (96, 58), (88, 78), (72, 98), (60, 109), (50, 96),
+                    (38, 76)], 0.6, r)
+    A.group([(heart, BLOOD['base'], 1)], [(BLOOD['light'], crescent(heart, (64, 66), -3.1, -1.5, 0.4)),
+                                          (BLOOD['shadow'], crescent(heart, (64, 66), -0.5, 1.7, 0.34)),
+                                          (POOL_VEIN, limb([(62, 50), (58, 62), (64, 74), (60, 88)], [0, 4, 3, 0])),
+                                          (POOL_VEIN, limb([(60, 64), (72, 66), (80, 60)], [3, 2.5, 0]))])
+    for R, k in ((39, 0.42), (47, 0.26)):
+        for side in (0, math.pi):
+            pts = arc((64, 70), R, side - k, side + k, 7)
+            A.group([(limb(pts, [0, 3, 5, 5.5, 5, 3, 0]), BONE, 0.7)])
+
+
+def icon_weak(A):
+    """Weak Spots: 4 bone needles of uneven length closing in on one bleeding wound."""
+    c, r = (64, 64), A.rnd
+    wound = [(c[0] + math.cos(a) * R, c[1] + math.sin(a) * R) for a, R in
+             ((-1.5, 23), (-0.9, 10), (-0.1, 21), (0.6, 11), (1.5, 25), (2.2, 10), (3.0, 20), (3.9, 11))]
+    A.group([(jitter(wound, 0.4, r), BLOOD['base'], 1)], [(BLOOD['light'], [(c[0] + (x - c[0]) * 0.55, c[1] + (y - c[1]) * 0.55) for x, y in wound])])
+    for a, near, far, w in ((-2.3, 13, 54, 15), (-0.75, 13, 48, 12), (0.82, 13, 56, 14), (2.4, 13, 48, 12)):
+        q = lambda R, d=0: (c[0] + math.cos(a) * R - math.sin(a) * d, c[1] + math.sin(a) * R + math.cos(a) * d)
+        mid = near + (far - near) * 0.55
+        needle = [q(near), q(mid, w * 0.38), q(far, w * 0.5), q(far - 5, 0), q(far - 1, -w * 0.5), q(mid, -w * 0.38)]
+        A.group([(jitter(needle, 0.3, r), BONE, 1)], [(GEM_BONE['base'], [q(near + 3), q(mid, w * 0.38), q(far - 1, w * 0.44), q(far - 5, 0)])])
+
+
+# (name, draw, passive, evolved): added later, so they keep their own seeds and the first 18 icons stay as they were
+LATER_ICONS = [('boneHarpoon', icon_harpoon, False, False), ('broodEyes', icon_brood, False, False),
+               ('racingPulse', icon_pulse, True, False), ('weakSpots', icon_weak, True, False),
+               ('leviathanHooks', icon_hooks, False, True), ('ravenousBrood', icon_ravenous, False, True)]
+
+
 # ---------------------------------------------------------------- the 6 evolved weapon icons
 # Each one is its base weapon's icon with more of the same thing (3 talons, 5 beams, 6 bones, 8 tentacles, 2 rings,
 # a maw in the pool), in a gold (Ichor) frame with gold corner fangs: "evolved" by colour and by shape.
@@ -1630,8 +1746,47 @@ def hunger(level):
     return [('veins', 'cloak', 'cloak', A, {})]
 
 
+# 7. Racing Pulse: thin swollen veins that climb the hood round the dark, forking, with the beat in them as knots
+PULSE = [   # (points from the root up, width at the root); no outline, like Hunger's veins on the cloak
+    [(-2.05, 1.35), (-2.0, 0.6), (-1.85, -0.1), (-1.6, -0.8), (-1.15, -1.4), (-0.6, -1.75)],
+    [(-1.98, 0.5), (-1.62, 0.2), (-1.5, -0.25)],
+    [(2.0, 1.3), (1.95, 0.55), (1.8, -0.15), (1.5, -0.8), (1.05, -1.25)],
+    [(-1.6, -0.8), (-1.3, -0.95), (-1.0, -0.95)],
+    [(1.95, 0.55), (1.62, 0.3), (1.5, -0.1)],
+    [(-1.15, -1.4), (-0.85, -1.35), (-0.5, -1.3)]]
+KNOTS = [(-1.98, 0.45), (1.92, 0.4), (-1.5, -0.95)]
+
+
+def racing_pulse(level):
+    A = new_art(270)
+    fat = {1: 0.2, 3: 0.23, 5: 0.27}[level]
+    for i, pts in enumerate(PULSE[:{1: 2, 3: 4, 5: 6}[level]]):
+        w = fat * (1 if len(pts) > 3 else 0.7)
+        A.layers.append((MEAT['base'], A._e(jitter(stroke(pts, [w * (1 - 0.9 * j / (len(pts) - 1)) for j in range(len(pts))], 14), 0.12, A.rnd))))
+    for x, y in KNOTS[:{1: 1, 3: 2, 5: 3}[level]]:
+        A.layers.append((MEAT['light'], A._e(blob(*grid_pt(x, y), fat * GRID * 0.95, fat * GRID * 1.35, 7, A.rnd, 0.12))))
+    return [('pulse', 'head', 'head', A, {})]
+
+
+# 8. Weak Spots: long barbed bone spears crossed on his back, of uneven length (5 short ones in a fan read as a hand)
+SPEARS = [((0.2, 2.2), 222, 5.3, 0.3), ((-0.3, 2.4), 318, 4.9, 0.28), ((0.3, 2.4), 203, 4.6, 0.27)]   # (foot, angle, length, width)
+
+
+def weak_spots(level):
+    A = new_art(280)
+    for (x, y), degrees, length, w in SPEARS[:{1: 1, 3: 2, 5: 3}[level]][::-1]:
+        a = math.radians(degrees)
+        def at(t, side=0.0):
+            u, v = length + t * w, side * w   # t: from the point back, in widths
+            return grid_pt(x + math.cos(a) * u - math.sin(a) * v, y + math.sin(a) * u + math.cos(a) * v)
+        body = [at(0), at(-2.2, 0.75), at(-3.9, 1.35), at(-3.1, 0.35), at(-10, 0.4), at(-10, -0.4), at(-3.4, -0.35), at(-4.6, -1.2), at(-2.4, -0.75)]
+        A.group([(jitter(body, 0.15, A.rnd), BONE, 0.9)], [(DARK_BONE, [at(-0.5), at(-2.3, 0.65), at(-3.6, 1.15), at(-3.2, 0.3), at(-10, 0.35), at(-10, 0.02)])])
+    return [('spears', 'cloak', None, A, dict(own_viewbox=True))]
+
+
 PASSIVES = [('thickHide', thick_hide), ('quickTendrils', quick_tendrils), ('abyssalPull', abyssal_pull),
-            ('sharpBone', sharp_bone), ('manyEyes', many_eyes), ('hunger', hunger)]
+            ('sharpBone', sharp_bone), ('manyEyes', many_eyes), ('hunger', hunger),
+            ('racingPulse', racing_pulse), ('weakSpots', weak_spots)]
 HERO_PASSIVES_NOTE = ('pivot and foot are in the viewBox coordinates of the path data; every piece uses the full sprite viewBox; '
                       'order is the drawing order; file is relative to parts/. passives: each passive has levels 1, 3 and 5, and each '
                       'level is a complete set that replaces the previous one (it does not add to it). The game uses set 1 for levels '
@@ -1885,6 +2040,232 @@ def puppet_parts(name, sprite=None):
     print(f'parts/{stem}: {len(pieces)} pieces written')
 
 
+# ---------------------------------------------------------------- the 4 elites: each foe grown into what it was becoming
+# The same joints, scale and outline as the plain foe, so it walks and falls apart with the same poses; the body is redrawn:
+# more bone, more limbs, its weapon overgrown. cut(id) opens a piece: the layers up to the next cut are that piece.
+CRIMSON = dict(light='#ea2f3f', base='#b80f2c', shadow='#6b0830')   # crawler elite
+AMBER = dict(light='#e8a317', base='#b06a0c', shadow='#6b2f08')     # flyer elite
+VIOLET = dict(light='#a944f0', base='#7a20c0', shadow='#4c1272')    # brute elite
+ACID = dict(light='#7fb80f', base='#4f8a10', shadow='#2c4a0c')      # spitter elite
+
+
+def elite_art(seed, k, d):
+    A = Art(seed, k, d)
+    A.cuts = []
+    return A, (lambda name: A.cuts.append((name, len(A.layers))))
+
+
+def bone(A, pts, ws, n=7, f=1.0, shade=True):
+    """a horn, claw or blade: bone, with a darker strip along one side."""
+    line, w = curve(pts, n), widths(ws, n)
+    body = limb(line, w)
+    dark = []
+    if shade:
+        nrm = []
+        for i in range(n):
+            (ax, ay), (bx, by) = line[max(i - 1, 0)], line[min(i + 1, n - 1)]
+            q = math.hypot(bx - ax, by - ay) or 1
+            nrm.append((-(by - ay) / q, (bx - ax) / q))
+        dark = [(GEM_BONE['base'], limb([(x + nx * v * 0.27, y + ny * v * 0.27) for (x, y), (nx, ny), v in zip(line, nrm, w)],
+                                        [v * 0.4 for v in w]))]
+    A.group([(body, BONE, f)], dark)
+
+
+def crawler_elite(k, d, T=CRIMSON, seed=311):
+    """the tick grown into a mantis: the high legs are bone scythes raised over it, the carapace is three stacked plates with
+    a bone ridge, and the spines stand up like a fan with the tallest off the middle."""
+    A, cut = elite_art(seed, k, d); r = A.rnd
+    cut('spikes')
+    for c, w in (([(38, 32), (27, 20), (17, 12), (8, 9)], 12), ([(46, 26), (39, 9), (34, -6), (33, -20)], 14),
+                 ([(58, 22), (58, 2), (63, -18), (73, -34)], 17), ([(71, 24), (78, 8), (87, -4), (98, -11)], 14),
+                 ([(81, 30), (93, 21), (103, 16), (113, 15)], 11)):
+        bone(A, c, [w, w * 0.75, w * 0.42, 0], 7, 0.95)
+    for name, thigh, tip, ws in (('leg_l_low', [(46, 52), (32, 50), (24, 56)], [(24, 56), (18, 65), (18, 74)], [9, 5.5, 0]),
+                                 ('leg_l_mid', [(40, 42), (24, 36), (12, 42)], [(12, 42), (4, 51), (2, 62)], [9, 5.5, 0]),
+                                 ('leg_l_high', [(42, 33), (28, 20), (12, 14)], [(14, 12), (0, 8), (-14, 18), (-19, 37), (-12, 50)], [13, 15, 13, 8, 0]),
+                                 ('leg_r_low', [(73, 52), (88, 49), (97, 56)], [(97, 56), (104, 65), (105, 75)], [9, 5.5, 0]),
+                                 ('leg_r_mid', [(80, 41), (97, 34), (111, 40)], [(111, 40), (119, 49), (121, 60)], [9, 5.5, 0]),
+                                 ('leg_r_high', [(78, 31), (92, 17), (108, 11)], [(106, 9), (122, 3), (138, 12), (145, 32), (139, 48)], [14, 17, 14, 9, 0])):
+        cut(name)
+        high = name.endswith('high')
+        if high:   # the scythe goes under the arm that swings it
+            bone(A, tip, ws, 9, 1.0)
+        A.group([(jitter(tentacle(thigh, [13, 11, 9] if high else [12, 10, 8], 5), 0.4, r), T['base'], 1)])
+        if not high:
+            bone(A, tip, ws, 5, 0.85, shade=False)
+    cut('shell')
+    for pts, tone in (([(30, 44), (29, 31), (38, 21), (52, 15), (70, 14), (85, 20), (94, 31), (93, 45), (85, 52), (38, 52)], 'shadow'),
+                      ([(33, 44), (37, 33), (48, 26), (60, 23), (74, 25), (86, 33), (90, 45), (80, 55), (44, 55)], 'base'),
+                      ([(38, 48), (45, 40), (60, 36), (75, 39), (84, 48), (76, 58), (60, 60), (46, 58)], 'light')):
+        body = jitter(pts, 0.7, r)
+        A.group([(body, T[tone], 1)], [(T['shadow'], crescent(body, (61, 40), 0.3, 2.8, 0.14))] if tone == 'base' else [])
+    for x, y, h in ((44, 25, 9), (60, 20, 11), (77, 24, 9)):   # the ridge: short thorns along the edge of the top plate
+        bone(A, [(x, y + 5), (x + 1, y - h * 0.4), (x + 4, y - h)], [8, 5, 0], 4, 0.7, shade=False)
+    cut('head')
+    bone(A, [(47, 62), (34, 70), (33, 83), (46, 93)], [10, 9, 6, 0], 7, 0.95)
+    bone(A, [(74, 62), (88, 69), (90, 82), (78, 92)], [9.5, 8.5, 5.5, 0], 7, 0.95)
+    bone(A, [(44, 50), (35, 46), (30, 38)], [8, 5, 0], 5, 0.8, shade=False)
+    bone(A, [(77, 49), (87, 45), (91, 36)], [8, 5, 0], 5, 0.8, shade=False)
+    A.group([(jitter([(41, 51), (50, 43), (69, 43), (80, 50), (79, 62), (70, 72), (61, 76), (51, 71), (42, 62)], 0.5, r), T['light'], 1)],
+            [(T['base'], [(44, 63), (60, 68), (77, 63), (70, 71), (61, 75), (51, 70)])])
+    A.eye(59, 57, 9)
+    return A
+
+
+def flyer_elite(k, d, T=AMBER, seed=323):
+    """the wasp-bat with a second pair of wings under the first, ragged and wide, a crown of three horns, tusks that cross
+    under the chin and a tail that ends in a double hook."""
+    A, cut = elite_art(seed, k, d); r = A.rnd
+    cut('tail')
+    A.group([(jitter(tentacle([(75, 58), (67, 72), (80, 86), (70, 102)], [12, 10, 8, 5], 9), 0.4, r), T['shadow'], 1)])
+    bone(A, [(71, 98), (62, 106), (63, 116), (74, 120)], [9, 8, 5, 0], 7, 0.95)
+    bone(A, [(72, 99), (80, 104), (88, 103)], [7, 5, 0], 5, 0.9, shade=False)
+    for side, name in ((-1, 'wing_l'), (1, 'wing_r')):
+        cut(name)
+        m = (lambda q: q) if side < 0 else (lambda q: (150 - q[0] + (3 if q[0] < 40 else 0), q[1] - (4 if q[0] < 40 else 0)))   # not a mirror: the far end is higher
+        low = [m(q) for q in [(68, 44), (40, 46), (12, 62), (20, 68), (14, 86), (30, 76), (36, 94), (48, 76), (62, 80), (70, 60)]]
+        A.group([(jitter(low, 0.8, r), T['shadow'], 1)], [(GEM_BONE['base'], limb([m((40, 46)), m(p)], [3, 0])) for p in ((14, 86), (36, 94))])
+        top = [m(q) for q in [(68, 34), (46, 16), (24, 0), (-14, 14), (2, 26), (-10, 46), (10, 44), (6, 66), (26, 55), (34, 74), (46, 57), (58, 68), (68, 52)]]
+        A.group([(jitter(top, 0.8, r), T['base'], 1)],
+                [(T['light'], [m(q) for q in [(66, 35), (46, 18), (26, 3), (30, 16), (46, 30), (62, 40)]])] +
+                [(BONE, limb([m((24, 0)), m(p)], [4, 0])) for p in ((-14, 14), (-10, 46), (6, 66), (34, 74))])
+        A.group([(tentacle([m(q) for q in [(68, 34), (47, 13), (24, 0)]], [8, 7, 5.5], 6), BONE, 0.9)])
+        bone(A, [m(q) for q in [(24, 1), (15, -9), (15, -20), (24, -28)]], [8, 6.5, 4, 0], 6, 0.9)
+    cut('torso')
+    body = jitter([(65, 30), (76, 26), (87, 31), (91, 43), (86, 57), (79, 68), (72, 69), (65, 57), (61, 43)], 0.5, r)
+    A.group([(body, T['shadow'], 1)], [(T['base'], crescent(body, (76, 46), -2.6, -0.4, 0.3)), A.sliver([(65, 49), (76, 52), (87, 48)], 0.6),
+                                      A.sliver([(68, 58), (76, 61), (84, 57)], 0.55)])
+    bone(A, [(70, 36), (56, 45), (54, 60), (64, 73), (78, 74)], [10, 9, 7, 4, 0], 8, 1.0)
+    bone(A, [(84, 36), (97, 44), (99, 57), (90, 68), (77, 69)], [9.5, 8.5, 6.5, 3.5, 0], 8, 1.0)
+    for c, w in (([(68, 9), (58, -3), (54, -16)], 9), ([(77, 3), (75, -14), (80, -31)], 11), ([(87, 8), (98, -3), (106, -15)], 9)):
+        bone(A, c, [w, w * 0.65, 0], 6, 0.95)
+    head = [(61, 14), (67, 4), (78, -1), (90, 4), (96, 14), (95, 26), (89, 37), (82, 46), (76, 49), (69, 41), (63, 28)]
+    A.group([(jitter(head, 0.4, r), T['light'], 1)], [(T['base'], [(64, 29), (76, 38), (94, 27), (88, 37), (82, 45), (76, 48), (70, 41)]),
+                                                      A.sliver([(84, 1), (87, 12), (84, 24)], 0.5)])
+    A.eye(74.5, 17, 7)
+    return A
+
+
+def brute_elite(k, d, T=VIOLET, seed=337):
+    """the tank armoured in its own bones: tall blades on both humps, horns round the eye, an open rib cage on the belly and
+    a sickle on each arm, the right one the bigger."""
+    A, cut = elite_art(seed, k, d); r = A.rnd
+    for name, c, ws in (('leg_mid', [(60, 84), (62, 98), (57, 110), (52, 117)], [20, 17, 14, 11]),
+                        ('leg_l', [(44, 80), (38, 95), (30, 107), (20, 115)], [27, 24, 20, 14]),
+                        ('leg_r', [(78, 80), (85, 96), (93, 108), (103, 114)], [27, 24, 19, 13])):
+        cut(name)
+        A.group([(jitter(tentacle(c, ws, 7), 0.7, r), T['shadow'], 1)])
+        (x, y) = c[-1]
+        s = -1 if name == 'leg_l' else 1
+        for dx, dy, w in ((-6, 0, 6), (1, 2, 7), (8, 0, 6)):   # bone toes
+            bone(A, [(x + dx - s, y - 5), (x + dx, y + dy), (x + dx + 2 * s, y + dy + 5)], [w, w * 0.7, 0], 4, 0.7, shade=False)
+    cut('trunk')
+    for c, w in (([(24, 34), (10, 22), (-3, 16), (-15, 18)], 15), ([(30, 22), (22, 4), (17, -14), (20, -32)], 17), ([(43, 20), (42, 6), (45, -8)], 12),
+                 ([(82, 14), (80, -4), (85, -20)], 13), ([(92, 14), (99, -8), (110, -26), (125, -38)], 20), ([(102, 28), (118, 17), (133, 13), (146, 17)], 16)):
+        bone(A, c, [w, w * 0.78, w * 0.45, 0][:len(c)] if len(c) == 4 else [w, w * 0.6, 0], 8, 1.0)
+    trunk = [(16, 52), (16, 36), (22, 22), (32, 13), (42, 15), (48, 22), (55, 27), (62, 28), (70, 25), (76, 18), (84, 9), (94, 7),
+             (104, 15), (110, 28), (112, 42), (108, 56), (101, 69), (92, 81), (84, 89), (72, 93), (58, 95), (45, 91), (33, 85), (27, 75), (21, 63)]
+    hole = [(38, 65), (50, 61), (63, 60), (82, 63), (87, 73), (79, 84), (72, 89), (60, 91), (49, 88), (37, 77)]
+    A.group([(jitter(trunk, 1.1, r), T['base'], 1)],
+            [(T['light'], [(20, 34), (25, 23), (33, 15), (42, 17), (36, 25), (27, 36)]), (T['light'], [(78, 20), (85, 11), (94, 9), (103, 17), (94, 20), (85, 26)]),
+             (VOID, hole)])
+    # ribs that fall from a breastbone to both sides, over the hollow belly. Level ones under the eye read as a grin
+    for y, wl, wr, w in ((67, 21, 22, 6), (75, 19, 22, 5.5), (83, 13, 15, 5)):
+        bone(A, [(60, y - 3), (60 - wl * 0.6, y - 1), (60 - wl, y + 7)], [w, w, 0], 5, 0.6, shade=False)
+        bone(A, [(62, y - 3), (62 + wr * 0.6, y), (62 + wr, y + 8)], [w, w, 0], 5, 0.6, shade=False)
+    bone(A, [(61, 59), (60, 72), (61.5, 84), (60, 93)], [8, 7, 5.5, 0], 6, 0.7)
+    A.group([(blob(61, 40, 23, 18, 11, r, 0.1), T['light'], 1)])
+    bone(A, [(43, 32), (34, 27), (32, 17), (38, 8)], [10, 8, 5, 0], 7, 0.85)
+    bone(A, [(79, 32), (89, 28), (92, 17), (86, 6)], [10, 8, 5, 0], 7, 0.85)
+    A.eye(61.5, 39.5, 14)
+    cut('arm_l')
+    bone(A, [(16, 94), (2, 103), (-7, 116), (-4, 130), (8, 137)], [17, 15, 11, 6, 0], 9, 1.0)
+    A.group([(jitter(tentacle([(26, 38), (12, 52), (5, 70), (9, 86), (17, 99)], [27, 24, 20, 19, 19], 8), 0.6, r), T['base'], 1)])
+    bone(A, [(8, 60), (-5, 56), (-14, 46)], [10, 7, 0], 5, 0.85, shade=False)
+    cut('arm_r')
+    bone(A, [(106, 94), (128, 100), (146, 113), (152, 132), (141, 148), (126, 152)], [22, 21, 17, 12, 6, 0], 11, 1.0)
+    A.group([(jitter(tentacle([(100, 36), (115, 52), (121, 72), (115, 92), (109, 102)], [31, 29, 27, 27, 23], 8), 0.6, r), T['base'], 1)])
+    bone(A, [(120, 58), (134, 52), (145, 40)], [12, 8, 0], 5, 0.85, shade=False)
+    bone(A, [(121, 76), (134, 74), (146, 65)], [10, 7, 0], 5, 0.85, shade=False)
+    return A
+
+
+def spitter_elite(k, d, T=ACID, seed=341):
+    """the turret with a second, smaller spout on its back, a sac about to burst (boils of bile between the veins), knees that
+    end in spikes and a horned head."""
+    A, cut = elite_art(seed, k, d); r = A.rnd
+    for name, thigh, shin, knee in (('leg_back', [(64, 72), (72, 85), (70, 97)], [(70, 95), (69, 104), (70, 112)], None),
+                                    ('leg_l', [(46, 66), (26, 52), (10, 56)], [(12, 55), (7, 80), (8, 105)], [(13, 58), (4, 46), (3, 33)]),
+                                    ('leg_r', [(72, 64), (94, 47), (109, 53)], [(108, 52), (114, 79), (114, 105)], [(107, 55), (117, 42), (118, 28)])):
+        cut(name)
+        if knee:
+            bone(A, knee, [9, 6, 0], 5, 0.85, shade=False)
+        A.group([(jitter(tentacle(thigh, [12, 10, 9] if knee else [10, 8, 7], 5), 0.3, r), T['base' if knee else 'shadow'], 1)])
+        bone(A, shin, [9, 6.5, 0], 6, 0.85, shade=knee is not None)
+    cut('spout')
+    A.group([(jitter(tentacle([(44, 24), (36, 8), (24, -2), (15, -4)], [15, 12, 10, 13], 7), 0.3, r), T['base'], 1)],   # the second spout
+            [(VENOM, limb([(17, -10), (15, -4), (13, 2)], [0, 4, 0])), A.sliver([(33, 13), (38, 9), (43, 6)], 0.5)])
+    bone(A, [(29, -8), (26, -2), (24, 5)], [4, 6, 4], 4, 0.75, shade=False)
+    A.group([(jitter(tentacle([(66, 24), (76, 8), (89, -2), (100, -9)], [21, 17, 15, 20], 7), 0.3, r), T['light'], 1)],
+            [(VENOM, limb([(94, -18), (100, -9), (105, -1)], [0, 6, 0])), A.sliver([(63, 12), (71, 16), (79, 20)], 0.5), A.sliver([(72, 0), (78, 6), (85, 10)], 0.5)])
+    for c in ([(72, 5), (64, -3), (62, -14)], [(84, -8), (80, -18), (83, -28)]):   # thorns down the back of the big spout
+        bone(A, c, [8, 5.5, 0], 5, 0.8, shade=False)
+    bone(A, [(83, -12), (89, -3), (94, 6)], [6, 8, 6], 4, 0.85, shade=False)
+    cut('sac')
+    for c, w in (([(32, 30), (20, 24), (11, 14)], 10),):
+        bone(A, c, [w, w * 0.65, 0], 5, 0.9, shade=False)
+    sac = jitter(blob(57, 39, 33, 30, 13, r, 0.08, rot=0.2), 0.4, r)
+    veins = [A.sliver(c, 0.6, VENOM) for c in ([(66, 16), (59, 24), (62, 33), (54, 40)], [(59, 24), (49, 23), (43, 29)], [(76, 24), (77, 33), (70, 39), (74, 49)], [(77, 33), (85, 38)])]
+    A.group([(sac, T['base'], 1)], [(T['shadow'], crescent(sac, (57, 39), 0.15, 2.9, 0.4))] + veins)
+    for x, y, q in ((80, 47, 6.5), (45, 17, 5), (68, 26, 4)):   # boils
+        A.group([(blob(x, y, q, q * 0.92, 8, r, 0.1), VENOM, 0.6)], [(BONE, limb([(x - q * 0.5, y - q * 0.05), (x - q * 0.2, y - q * 0.5), (x + q * 0.3, y - q * 0.55)], [0, q * 0.26, 0]))])
+    cut('head')
+    bone(A, [(29, 58), (18, 58), (11, 67)], [9, 7, 0], 6, 0.85, shade=False)
+    bone(A, [(47, 73), (47, 83), (40, 90)], [8, 6, 0], 5, 0.85, shade=False)
+    bone(A, [(34, 74), (31, 83), (24, 87)], [7, 5, 0], 5, 0.85, shade=False)
+    A.group([(jitter(blob(40, 63, 18, 15, 9, r, 0.06), 0.3, r), T['light'], 1)])
+    A.eye(39.5, 62.5, 10)
+    return A
+
+
+ELITE_DRAW = {'crawler': crawler_elite, 'flyer': flyer_elite, 'brute': brute_elite, 'spitter': spitter_elite}
+
+
+def elite_parts(name):
+    """Writes parts/enemy-<name>-elite/<id>.svg and its .json: the plain foe's joints, scale and floor line, with a viewBox that
+    grows up and evenly to both sides for what the elite has on top. The plain foe's parts must be written first."""
+    cfg, stem = PUPPETS[name], f'enemy-{name}-elite'
+    plain = json.loads((OUT / 'parts' / f'enemy-{name}.json').read_text(encoding='utf-8'))
+    d = max(cfg['target'] * OUTLINE_PCT, OUTLINE_MIN)
+    k = 1.0
+    for _ in range(6):   # the same loop as generate(), on the plain foe
+        x0, x1, y0, y1 = cfg['draw'](k, d).bbox()
+        k *= cfg['target'] / ((y1 - y0) * (1 + 2 * MARGIN))
+    A = ELITE_DRAW[name](k, d)
+    px, py, pw, ph = plain['viewBox']
+    x0, x1, y0, y1 = A.bbox()
+    room = 1.5 * k
+    side = max(0.0, px - x0 + room, x1 + room - px - pw)
+    top = max(0.0, py - y0 + room)
+    foot = max(0.0, y1 + room - py - ph)
+    vb = [round(v, 2) for v in (px - side, py - top, pw + 2 * side, ph + top + foot)]
+    ids = [c for c, _ in A.cuts]
+    assert ids == [p['id'] for p in plain['parts']], (name, ids)
+    folder = OUT / 'parts' / stem
+    folder.mkdir(parents=True, exist_ok=True)
+    whole = lambda layers: Art.markup(vb, layers).replace(' '.join(f'{v:.1f}' for v in vb), ' '.join(f'{v:g}' for v in vb))
+    parts = []
+    for i, (pid, start) in enumerate(A.cuts):
+        end = A.cuts[i + 1][1] if i + 1 < len(A.cuts) else len(A.layers)
+        (folder / f'{pid}.svg').write_text(whole(A.layers[start:end]), encoding='utf-8', newline='\n')
+        parts.append({**plain['parts'][i], 'file': f'{stem}/{pid}.svg'})
+    info = dict(viewBox=vb, root=plain['root'], foot=round(foot, 2),
+                note='the elite look of the foe: the same pieces, pivots and scale as its plain rig. viewBox is the plain one grown up and '
+                     'evenly to both sides; foot = how far it goes below the plain one', parts=parts)
+    (OUT / 'parts' / f'{stem}.json').write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
+    print(f'parts/{stem}: {len(parts)} pieces, viewBox {vb} (plain {plain["viewBox"]}), {len(A.layers)} layers')
+
+
 # ---------------------------------------------------------------- main: writes every file in the output folder
 if __name__ == '__main__':
     # the hero and the enemies cut into paper puppets: each one writes its sprite and its parts (outlines in PUPPETS)
@@ -1895,6 +2276,8 @@ if __name__ == '__main__':
     puppet_parts('flyer')
     puppet_parts('brute')
     puppet_parts('spitter')
+    for name in ELITE_DRAW:
+        elite_parts(name)
     generate(spit, 15, 'spit.svg')
     floor()
     # XP crystals: 0.27 / 0.33 / 0.42 of the hero (1.5x the first size)
@@ -1914,6 +2297,8 @@ if __name__ == '__main__':
         icon(draw, name, 211 + 2 * i, passive=i >= 6)
     for i, (name, draw) in enumerate(EVOLVED_ICONS):   # the evolved weapons, in the same order as the 6 weapons
         icon(draw, name, 241 + 2 * i, evolved=True)
+    for i, (name, draw, passive, evolved) in enumerate(LATER_ICONS):
+        icon(draw, name, 281 + 2 * i, passive=passive, evolved=evolved)
     # The final boss, 3.5 x the hero; outline 2.7% of the drawing (viewBox / 1.08), like the hero
     puppet_parts('matriarch')
     # The title logo, a UI piece out of the one scale: viewBox 300 tall (~530 wide, drawn ~400-700 px wide);

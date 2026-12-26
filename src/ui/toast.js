@@ -2,6 +2,7 @@
 // It takes no clicks and no focus (no button, no tab stop; CSS sets pointer-events: none). The timer runs in real time, so a pause does not hold it.
 import { make } from './dom.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
+import { WEAPONS } from '../data/weapons.js';
 
 export const CARD_MS = 3000;
 
@@ -34,14 +35,22 @@ export function unmount() {
   host = null;
 }
 
-// Queues the ids to show; the first one shows at once when no card is up.
+// Queues the achievement ids to show, or { weapon } for one that opened as a starting weapon; the first one shows at once when no card is up.
 export function announce(ids) {
   if (!host || ids.length === 0) return;
   queue.push(...ids);
   if (!showing) next();
 }
 
+function weaponCard(id) {
+  const el = make('div', 'ag-ach-card');
+  el.append(make('span', 'ag-ach-card-label', 'New starting weapon'), make('span', 'ag-ach-card-name', WEAPONS[id].name),
+    make('span', 'ag-ach-card-unlocks', 'Pick it when you press Play'));
+  return el;
+}
+
 function card(id) {
+  if (id.weapon) return weaponCard(id.weapon);
   const t = cardText(id);
   const el = make('div', 'ag-ach-card');
   el.append(make('span', 'ag-ach-card-label', 'Achievement unlocked'), make('span', 'ag-ach-card-name', t.name));

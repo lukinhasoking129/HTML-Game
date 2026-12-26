@@ -448,6 +448,66 @@
    "file": "hero/passives/hunger-5-veins.svg",
    "parent": "cloak",
    "after": "cloak"
+  },
+  {
+   "id": "racingPulse",
+   "level": 1,
+   "file": "hero/passives/racingPulse-1-pulse.svg",
+   "parent": "head",
+   "after": "head"
+  },
+  {
+   "id": "racingPulse",
+   "level": 3,
+   "file": "hero/passives/racingPulse-3-pulse.svg",
+   "parent": "head",
+   "after": "head"
+  },
+  {
+   "id": "racingPulse",
+   "level": 5,
+   "file": "hero/passives/racingPulse-5-pulse.svg",
+   "parent": "head",
+   "after": "head"
+  },
+  {
+   "id": "weakSpots",
+   "level": 1,
+   "file": "hero/passives/weakSpots-1-spears.svg",
+   "parent": "cloak",
+   "after": null,
+   "viewBox": [
+    -13.6,
+    -6.24,
+    117.95,
+    100.0
+   ]
+  },
+  {
+   "id": "weakSpots",
+   "level": 3,
+   "file": "hero/passives/weakSpots-3-spears.svg",
+   "parent": "cloak",
+   "after": null,
+   "viewBox": [
+    -14.82,
+    -6.24,
+    119.16,
+    100.0
+   ]
+  },
+  {
+   "id": "weakSpots",
+   "level": 5,
+   "file": "hero/passives/weakSpots-5-spears.svg",
+   "parent": "cloak",
+   "after": null,
+   "viewBox": [
+    -16.68,
+    -6.24,
+    121.03,
+    100.0
+   ]
   }
  ],
  "accessories": [

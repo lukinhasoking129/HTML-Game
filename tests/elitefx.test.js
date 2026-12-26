@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SPAWNABLE } from '../src/data/waves.js';
+import { ELITE } from '../src/data/enemies.js';
 import { createWorld } from '../src/game/world.js';
 import { spawnEnemy } from '../src/game/enemies.js';
 import { createFx, fxEvents } from '../src/fx/fxworld.js';
 import { drawFrame } from '../src/render/draw.js';
-import { drawFlame, ELITES, paintCrown } from '../src/render/elitefx.js';
+import { drawFlame, ELITES } from '../src/render/elitefx.js';
 
 const asset = (path) => readFileSync(new URL('../assets/parts/' + path, import.meta.url), 'utf8');
 const infoOf = (type) => JSON.parse(asset(`enemy-${type}.json`));
@@ -29,19 +30,26 @@ test('every foe that can be an elite has its look, and it fits its drawing', () 
     assert.ok(E, `no elite look for ${type}`);
     const info = infoOf(type);
     assert.deepEqual(E.viewBox, info.viewBox, `${type} viewBox`);
-    const svgs = info.parts.map((p) => asset(p.file).toLowerCase()).join('');
-    for (const from of Object.keys(E.swap)) assert.ok(svgs.includes(from), `${type}: ${from} is not in its pieces`);
-    for (const id of E.without ?? []) assert.ok(info.parts.some((p) => p.id === id), `${type}: no piece ${id}`);
+    assert.ok(ELITE.scale[type] > 1, `${type} size`);
   }
 });
 
-test('no two thorns of a crown are alike', () => {
-  for (const [type, E] of Object.entries(ELITES)) {
-    const lengths = E.crown.map((c) => c[3]);
-    assert.equal(new Set(lengths).size, lengths.length, `${type}: ${lengths}`);
-    const { ctx, log } = recordingCtx();
-    paintCrown(ctx, type);
-    assert.ok(log.some((x) => x[0] === 'fill'));
+test("an elite has a body of its own on the plain foe's joints, so it walks and falls with the same poses", () => {
+  for (const type of SPAWNABLE) {
+    const plain = infoOf(type);
+    const elite = infoOf(`${type}-elite`);
+    const joints = (info) => info.parts.map(({ file, ...joint }) => joint);
+    assert.deepEqual(joints(elite), joints(plain), type);
+    assert.equal(elite.root, plain.root);
+    const [x, y, w, h] = plain.viewBox;
+    const [ex, ey, ew, eh] = elite.viewBox;
+    assert.ok(Math.abs(ex + ew / 2 - x - w / 2) < 0.02, `${type}: centred on the plain one`);
+    assert.ok(Math.abs(ey + eh - y - h - elite.foot) < 0.02 && eh > h, `${type}: feet on the same floor line`);
+    for (let i = 0; i < plain.parts.length; i++) {
+      const svg = asset(elite.parts[i].file);
+      assert.notEqual(svg, asset(plain.parts[i].file), `${type} ${plain.parts[i].id}`);
+      assert.ok(svg.includes(`viewBox="${elite.viewBox.join(' ')}"`), `${type} ${plain.parts[i].id} viewBox`);
+    }
   }
 });
 
@@ -98,7 +106,7 @@ test('only an elite is drawn from the elite pieces, and plain ones do when those
   assert.deepEqual(rigsUsed(true, false), ['plain']);
 });
 
-test('a dead elite falls in its own colours and its crown splinters', () => {
+test('a dead elite falls in its own colours and its bones splinter', () => {
   const pieces = { crawler: ['shell', 'head'] };
   const kill = (elite) => {
     const fx = createFx(2);

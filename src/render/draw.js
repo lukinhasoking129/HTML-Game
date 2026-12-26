@@ -10,6 +10,7 @@ import { frameIndex, FRAMES, WINDUP_FRAMES, windupProgress, windupWhite, drawRig
 import { shakeOffset, BONE, BOSS_COLORS, DECAL_LIFE, NUMBER_LIFE, HURT_LIFE, DEBRIS_LIFE, INK_LIFE, CRACK_COLOR } from '../fx/fxworld.js';
 import { offscreenArrow } from './indicator.js';
 import { createRng } from '../core/rng.js';
+import { gemGrowth } from '../core/camera.js';
 import { drawBeam, drawClaw, drawImpact, drawLashes, drawNova, drawPool, drawShardTrail, lashFeet } from './weaponfx.js';
 import { drawFlame, ELITES } from './elitefx.js';
 import { drawShot, drawSpit, drawSwell, SHOT_REACH } from './shotfx.js';
@@ -18,6 +19,8 @@ import { drawCharge, drawDeathPool, drawGush, drawSlamAir, drawSlamFloor, drawSl
 import { drawHeroDeath } from './herodeath.js';
 import { drawRewardAir, drawRewardBehind, drawRewardFloor } from './rewardfx.js';
 import { drawBombGlow, drawBlast } from './bombfx.js';
+import { drawBroodEye, drawHarpoon } from './thrownfx.js';
+import { drawChestArrow, drawChestMark, drawChestRays } from './chestfx.js';
 import { BOSS_GROUND, SHOT_LIFT, coverAlpha, drawAtmosphere, floorOf, noAtmosphere } from './atmosphere.js';
 import { cutToShaft, lightAt, shaftNear } from './lightshaft.js';
 import { LIGHT_STEPS, lightStep, litImage, litPiece, newLitFrame, paintLit } from './lit.js';
@@ -25,6 +28,7 @@ import { HERO } from '../data/balance.js';
 import { WEAPONS } from '../data/weapons.js';
 
 const FLOOR_TILE = 256; // world units
+const SCYTHE_AT = 5; // the Sharp Bone level whose piece on the hero is the scythe
 const BODY_X = 7; // units from the middle of his body to the middle of the sprite, which also holds the claw
 const HERO_EYE_X = 0.4; // fraction of the sprite width where the eye (pivot) sits
 const actors = []; // reused each frame
@@ -82,7 +86,7 @@ function prepareElites(ctx, puppets, cache, zoom, still) {
   r.n++;
   const winding = i >= FRAMES;
   if (winding && !ENEMIES[rig.type].shot) return;
-  const h = enemyWorldH(cache, rig.type) * ELITE.scale;
+  const h = enemyWorldH(cache, rig.type) * ELITE.scale[rig.type] * tallOf(rig);
   const of = (white) => (winding ? r.cache.windup(rig, (i - FRAMES) / (WINDUP_FRAMES - 1), h, zoom, white) : r.cache.frame(rig, i, h, zoom, white, still));
   ctx.drawImage(step === 1 ? r.cache.rim(rig, of(false)) : of(step === 2), 0, 0, 1, 1);
 }
@@ -161,6 +165,11 @@ function lightBoss(ctx, e, x, y, size, zd, paint) {
 }
 
 // Drawn height in world units: the data height when the enemy has one (the Matriarch), else her sprite's.
+// An elite's drawing is taller than the plain foe's and on the same scale: how much taller, and the y that keeps its feet
+// where the plain one's are. h: its height in px.
+const tallOf = (rig) => rig?.tall ?? 1;
+const feetY = (rig, y, h) => (rig?.tall ? y + (h / rig.tall - h) / 2 + ((rig.foot ?? 0) * h) / rig.viewBox[3] : y);
+
 function enemyWorldH(cache, type) {
   return ENEMIES[type].height ?? cache.worldSize(ENEMIES[type].sprite).h;
 }
@@ -176,7 +185,7 @@ export function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets,
   const winding = e.windup ? windupProgress(e.shotT, shot.every, shot.windup) : 1;
   const white = e.flash > 0 || (e.windup && windupWhite(winding));
   const rig = (e.elite && puppets?.elites?.get(e.type)) || puppets?.rigs.get(e.type);
-  const worldH = enemyWorldH(cache, e.type) * e.scale;
+  const worldH = enemyWorldH(cache, e.type) * e.scale * tallOf(rig);
   let c;
   if (rig && e.windup) {
     c = puppets.cache.windup(rig, winding, worldH, zoom, white);
@@ -186,15 +195,16 @@ export function drawEnemy(ctx, e, cache, zoom, zd, toX, toY, t, cw, ch, puppets,
     c = cache.get(name, worldH, zoom, white);
   }
   const x = Math.round(toX(e.x));
-  const y = Math.round(toY(e.y));
-  // Reach from the centre: the feet pivot is half a sprite below it, and the rotated sprite stays inside its diagonal; an elite's frame has room for its crown and most of its flame.
+  const middle = Math.round(toY(e.y));
+  const y = Math.round(feetY(rig, middle, c.spriteH));
+  // Reach from the centre: the feet pivot is half a sprite below it, and the rotated sprite stays inside its diagonal; an elite's frame has room for its long limbs and most of its flame.
   if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2 + 8 + 4 * zd, cw, ch)) return;
   const [jx, jy] = birthScale(e, now, reducedMotion);
   if (e.elite) drawEliteFlame(ctx, e, rig, puppets, c, x, y, zd, reducedMotion, t);
   if (rig) {
     drawPuppet(ctx, e, rig, white ? c : litImage(c, lightAt(e.x, floorOf(e))), x, y, reducedMotion, jx, jy);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (e.windup) drawSwell(ctx, e, winding, x, y, zd);
+    if (e.windup) drawSwell(ctx, e, winding, x, middle, zd);
     return;
   }
   if (e.type === 'matriarch' && puppets?.boss && bossState) {
@@ -245,10 +255,10 @@ function drawDebris(ctx, fx, cache, puppets, zoom, toX, toY, cw, ch) {
   for (const d of fx.debris) {
     const rig = (d.elite && puppets.elites?.get(d.type)) || puppets.rigs.get(d.type);
     if (!rig) continue;
-    const c = puppets.cache.part(rig, d.id, enemyWorldH(cache, d.type) * d.scale, zoom);
+    const c = puppets.cache.part(rig, d.id, enemyWorldH(cache, d.type) * d.scale * tallOf(rig), zoom);
     const u = d.still ? 1 : Math.min(1, d.t / d.fly);
     const x = toX(d.x + d.dx * u);
-    const y = toY(d.y + d.dy * u - d.hop * 4 * u * (1 - u));
+    const y = feetY(rig, toY(d.y + d.dy * u - d.hop * 4 * u * (1 - u)), c.height);
     if (offCanvas(x, y, Math.hypot(c.width, c.height) + c.height / 2, cw, ch)) continue;
     const [vx, vy, vw, vh] = rig.viewBox;
     const joint = rig.byId?.[d.id]?.pivot ?? [vx + vw / 2, vy + vh / 2];
@@ -532,6 +542,7 @@ export function drawParticles(ctx, fx, toX, toY, zd, cw, ch, back = false) {
 const NUMBER_POP = 0.12; // seconds a number takes to settle to its size
 
 // Damage numbers: cream with a black outline. Two font settings per frame, one normal and one for big hits.
+const GOLD = '#ffd86a'; // a weak spot hit
 function drawNumbers(ctx, fx, toX, toY, zd, cw, ch) {
   if (fx.numbers.length === 0) return;
   ctx.textAlign = 'center';
@@ -548,6 +559,7 @@ function drawNumbers(ctx, fx, toX, toY, zd, cw, ch) {
       const x = toX(n.x);
       const y = toY(n.y);
       if (offCanvas(x, y, 4 * px, cw, ch)) continue; // room for a four-digit number
+      ctx.fillStyle = n.crit ? GOLD : BONE;
       ctx.globalAlpha = 1 - (n.t / NUMBER_LIFE) ** 3; // solid while it is read, then gone
       const text = String(Math.round(n.amount));
       const left = 1 - n.t / NUMBER_POP;
@@ -637,6 +649,21 @@ function drawBossWarns(ctx, world, toX, toY, zd, reducedMotion) {
   for (const fx of world.effects) {
     if (fx.type === 'sweepWarn') drawSweepWarn(ctx, fx, toX(fx.x), toY(fx.y), zd, reducedMotion);
     else if (fx.type === 'slamWarn') drawSlamWarn(ctx, fx, toX(fx.x), toY(fx.y), zd, reducedMotion);
+  }
+}
+
+// Arrows on the screen edge toward the two nearest chests out of view, clear of the HUD as hers is.
+function drawChestArrows(ctx, world, cam, view, t, reducedMotion, coarse, imageOf) {
+  const far = (it) => (it.x - world.player.x) ** 2 + (it.y - world.player.y) ** 2;
+  const chests = world.items.items.filter((it) => it.kind === 'chest' || it.kind === 'bigChest').sort((a, b) => far(a) - far(b));
+  const dpr = view.dpr || 1;
+  const len = (coarse ? 32 : 26) * dpr * (reducedMotion ? 1 : 1 + 0.08 * Math.sin(TAU * t));
+  let shown = 0;
+  for (const it of chests) {
+    const a = offscreenArrow(it, cam, view, 40, 0, coarse ? (view.h > view.w ? TOUCH_HUD.tall : TOUCH_HUD.wide) : 90);
+    if (!a) continue;
+    drawChestArrow(ctx, a, imageOf(it), dpr, len);
+    if (++shown === 2) return;
   }
 }
 
@@ -1047,20 +1074,26 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
 
   // 3. Gems, centred and never mirrored.
   const gemName = (value) => (value >= 20 ? 'gem-large' : value >= 5 ? 'gem-medium' : 'gem-small');
+  const grown = gemGrowth(zoom);
   for (const g of world.gems.items) {
-    const c = cache.get(gemName(g.value), cache.worldSize(gemName(g.value)).h, zoom);
+    const c = cache.get(gemName(g.value), cache.worldSize(gemName(g.value)).h * grown, zoom);
     const x = toX(g.x);
     const y = toY(g.y);
     if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;
     drawCentred(ctx, litImage(c, lightAt(g.x, g.y)), x, y);
   }
-  for (const it of world.items.items) {
+  const isChest = (it) => it.kind === 'chest' || it.kind === 'bigChest';
+  const itemImage = (it) => {
     const name = ITEMS[it.kind].sprite;
-    const scale = it.kind === 'bigChest' ? 2 : 1; // the Matriarch's chest is twice the chest pickup
-    const c = cache.get(name, cache.worldSize(name).h * scale, zoom);
+    const scale = it.kind === 'bigChest' ? 2 : grown; // the Matriarch's chest is far bigger than the elites'
+    return cache.get(name, cache.worldSize(name).h * scale, zoom);
+  };
+  for (const it of world.items.items) {
+    const c = itemImage(it);
     const x = toX(it.x);
     const y = toY(it.y);
     if (offCanvas(x, y, Math.hypot(c.width, c.height) / 2 + 1, cw, ch)) continue;
+    if (isChest(it)) drawChestRays(ctx, x, y, c.height, t, reducedMotion);
     if (it.kind === 'bomb') drawBombGlow(ctx, x, y, zd, t, reducedMotion);
     drawCentred(ctx, litImage(c, lightAt(it.x, it.y)), x, y);
   }
@@ -1138,6 +1171,13 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     if (!scene) drawHero(0, blinking); // in a scene he is drawn over everything (step 11)
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); // enemies leave their own matrix set; the shots below draw in screen space
+  for (const it of world.items.items) {
+    if (!isChest(it)) continue;
+    const x = toX(it.x);
+    const y = toY(it.y);
+    const { height } = itemImage(it);
+    if (!offCanvas(x, y, height * 5, cw, ch)) drawChestMark(ctx, x, y - height * 0.35, height, t, reducedMotion);
+  }
   if (fx) {
     drawDeaths(ctx, fx, toX, toY, zd);
     for (const d of fx.decals) if (d.kind === 'slam') drawSlamAir(ctx, d, toX(d.x), toY(d.y), zd);
@@ -1163,7 +1203,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     ctx.save();
     ctx.lineCap = 'round';
     if (fx.kind === 'claw') {
-      drawClaw(ctx, fx, toX(p.x), toY(p.y), zd, opts.effect === 'wineClaw', reducedMotion);
+      drawClaw(ctx, fx, toX(p.x), toY(p.y), zd, opts.effect === 'wineClaw', reducedMotion, world.inventory.passives.sharpBone >= SCYTHE_AT);
     } else if (fx.type === 'sweepWarn') {
       drawCharge(ctx, fx, toX(fx.x), toY(fx.y), zd);
     } else if (fx.type === 'sweep') {
@@ -1174,6 +1214,8 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
     }
     ctx.restore();
   }
+  for (const h of world.harpoons) drawHarpoon(ctx, h, toX(h.x), toY(h.y), toX(p.x), toY(p.y + 6), zd, reducedMotion);
+  for (const b of world.brood) drawBroodEye(ctx, b, toX(b.x), toY(b.y), zd, reducedMotion);
   for (const ring of world.novas) drawNova(ctx, ring, toX(ring.x), toY(ring.y), zd, reducedMotion);
   if (fx) {
     for (const im of fx.impacts) {
@@ -1223,6 +1265,7 @@ export function drawFrame(ctx, world, cam, view, cache, t, fx = null, opts = {})
   if (fx) drawVignette(ctx, world, t, cw, ch);
 
   // 10. Matriarch arrow, over the world and under the DOM HUD.
+  if (!scene) drawChestArrows(ctx, world, cam, view, t, reducedMotion, opts.coarse, itemImage);
   if (!scene) drawBossArrow(ctx, world, cam, view, t, reducedMotion, opts.coarse);
 
   // 11. The hero's death or his start, over everything.

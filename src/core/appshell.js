@@ -18,7 +18,7 @@ const BACK = new Map([
   ['paused', 'resume'],
   ['howto', 'title'],
   ['gameover', 'title'],
-  ...['settings', 'upgrades', 'achievements', 'wardrobe', 'credits', 'savedata', 'savechoice', 'cutscene', 'death', 'rise'].map((mode) => [mode, 'escape']),
+  ...['settings', 'upgrades', 'achievements', 'wardrobe', 'starter', 'credits', 'savedata', 'savechoice', 'cutscene', 'death', 'rise'].map((mode) => [mode, 'escape']),
 ]);
 
 // covered: an ad or a store dialog is over the game. Null: Back does nothing.

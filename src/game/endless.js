@@ -27,7 +27,7 @@ export function bossTrick(world) {
 }
 
 export function bossHp(world) {
-  return BOSS.hp * (1 + BOSS.endless.hpPerRound * (bossRound(world) - 1));
+  return BOSS.hp * (world.mode === 'bossrush' ? BOSS.rushHp : 1) * (1 + BOSS.endless.hpPerRound * (bossRound(world) - 1));
 }
 
 // Multiplier for every hit of hers in the current round.

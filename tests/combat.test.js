@@ -124,5 +124,5 @@ test('a hit marks the enemy as hit for HURT_TIME, and the kill event carries its
   applyDamage(world, e, 1e9, 'clawSwipe');
   const kill = world.events.find((ev) => ev.type === 'kill');
   assert.equal(kill.facing, -1);
-  assert.equal(kill.scale, ELITE.scale);
+  assert.equal(kill.scale, ELITE.scale[kill.enemyType]);
 });

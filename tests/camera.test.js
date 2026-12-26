@@ -1,12 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeZoom, createCamera, followCamera, visibleRect } from '../src/core/camera.js';
+import { computeZoom, createCamera, followCamera, gemGrowth, visibleRect } from '../src/core/camera.js';
 
 test('computeZoom: 1 at Full HD, clamped to 0.6..1.5', () => {
   assert.equal(computeZoom(1920, 1080), 1);
   assert.equal(computeZoom(375, 812), 0.6); // a phone is below the floor
   assert.equal(computeZoom(812, 375), 0.6); // the same phone in landscape
   assert.equal(computeZoom(3840, 2160), 1.5);
+});
+
+test('gemGrowth: gems are drawn larger, most of all on a phone', () => {
+  assert.equal(gemGrowth(1), 1.25);
+  assert.equal(gemGrowth(1.5), 1.25);
+  assert.ok(gemGrowth(0.6) > 1.7 && gemGrowth(0.6) < 1.8);
 });
 
 test('computeZoom at a 16:9 size between the clamps matches the old height / 1080', () => {

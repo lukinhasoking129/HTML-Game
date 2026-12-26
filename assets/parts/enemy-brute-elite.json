@@ -1,0 +1,100 @@
+{
+ "viewBox": [
+  -30.62,
+  -48.61,
+  206.29,
+  218.64
+ ],
+ "root": "trunk",
+ "foot": 11.56,
+ "note": "the elite look of the foe: the same pieces, pivots and scale as its plain rig. viewBox is the plain one grown up and evenly to both sides; foot = how far it goes below the plain one",
+ "parts": [
+  {
+   "id": "leg_mid",
+   "file": "enemy-brute-elite/leg_mid.svg",
+   "pivot": [
+    64.33,
+    90.06
+   ],
+   "parent": null,
+   "order": 0,
+   "side": 0,
+   "step": 0.5,
+   "foot": [
+    55.75,
+    125.43
+   ]
+  },
+  {
+   "id": "leg_l",
+   "file": "enemy-brute-elite/leg_l.svg",
+   "pivot": [
+    47.17,
+    85.77
+   ],
+   "parent": null,
+   "order": 1,
+   "side": -1,
+   "step": 0,
+   "foot": [
+    23.59,
+    123.29
+   ]
+  },
+  {
+   "id": "leg_r",
+   "file": "enemy-brute-elite/leg_r.svg",
+   "pivot": [
+    83.62,
+    85.77
+   ],
+   "parent": null,
+   "order": 2,
+   "side": 1,
+   "step": 0.5,
+   "foot": [
+    108.28,
+    122.22
+   ]
+  },
+  {
+   "id": "trunk",
+   "file": "enemy-brute-elite/trunk.svg",
+   "pivot": [
+    66.47,
+    58.96
+   ],
+   "parent": null,
+   "order": 3,
+   "side": null,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "arm_l",
+   "file": "enemy-brute-elite/arm_l.svg",
+   "pivot": [
+    27.87,
+    40.74
+   ],
+   "parent": "trunk",
+   "order": 4,
+   "side": -1,
+   "step": null,
+   "foot": null
+  },
+  {
+   "id": "arm_r",
+   "file": "enemy-brute-elite/arm_r.svg",
+   "pivot": [
+    107.21,
+    38.6
+   ],
+   "parent": "trunk",
+   "order": 5,
+   "side": 1,
+   "step": null,
+   "foot": null
+  }
+ ]
+}

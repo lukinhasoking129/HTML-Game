@@ -2,6 +2,7 @@
 import { applyDamage } from '../combat.js';
 import { visibleRect } from '../../core/camera.js';
 
+const BOSS_OVERLAP = 0.5; // the Matriarch is wide enough to stand in many pools at once: the ones after the first hurt her this much
 const FLOAT_EPS = 1e-9; // absorbs float error in the summed step times
 const hits = []; // reused buffer for grid queries
 const candidates = []; // reused buffer for foes on screen
@@ -66,7 +67,12 @@ function tickPool(world, pool) {
   world.grid.query(pool.x, pool.y, pool.radius, hits); // filters by dist - radius <= pool.radius
   for (const e of hits) {
     if (e.hp <= 0) continue; // killed earlier this step: still in the grid
-    applyDamage(world, e, pool.damage, 'veinPools');
+    let damage = pool.damage;
+    if (e.boss) {
+      if (world.time - (e.pooledAt ?? -Infinity) < pool.tick - FLOAT_EPS) damage *= BOSS_OVERLAP;
+      else e.pooledAt = world.time;
+    }
+    applyDamage(world, e, damage, 'veinPools');
   }
 }
 

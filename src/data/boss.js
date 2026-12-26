@@ -4,7 +4,8 @@
 // An aimed warning goes after the hero for `follow` seconds, then stays put for `lock` seconds, and the blow lands. It
 // follows slower than he runs at base speed (150), so one who keeps running always gets out: tests/bossaim.test.js.
 export const BOSS = {
-  at: 480, hp: 1960, speed: 90, damage: 25, radius: 88, height: 302, victoryDelay: 1.5,
+  at: 480, hp: 2250, rushHp: 1.05, // a Boss Rush build comes ready-made, so she has this much more there
+  speed: 90, damage: 25, radius: 88, height: 302, victoryDelay: 1.5,
   attacks: {
     pause: 1.2, // between attacks; she walks only during it
     eye: { x: 11, y: -19 }, // sweep origin, relative to her centre; x mirrors with facing

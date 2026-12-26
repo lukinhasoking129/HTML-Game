@@ -22,7 +22,7 @@ export const ACHIEVEMENTS = Object.freeze({
   },
   allEvolutions: {
     name: 'Every Shape',
-    goal: 'Evolve all six weapons',
+    goal: 'Evolve every weapon',
     unlocks: 'Ink trail',
     ichor: 100,
     progress: (save) => {

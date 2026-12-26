@@ -23,6 +23,8 @@ export function snapshotPrev(world, cam) {
   snapList(world.gems.items);
   snapList(world.items.items);
   snapList(world.shots.items);
+  snapList(world.harpoons);
+  snapList(world.brood);
   snap(cam);
 }
 
@@ -64,6 +66,8 @@ export function lerpIn(world, cam, alpha) {
   lerpList(world.gems.items, a);
   lerpList(world.items.items, a);
   lerpList(world.shots.items, a);
+  lerpList(world.harpoons, a);
+  lerpList(world.brood, a);
   lerpObj(cam, a);
 }
 

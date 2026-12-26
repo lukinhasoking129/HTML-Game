@@ -46,6 +46,7 @@ export function defaultSave() {
     achievements: {},
     counters: { eliteKills: 0, evolvedWeapons: [] },
     cosmetics: { color: null, accessory: null, effect: null },
+    startWeapon: null, // the last starting weapon picked; null is the claw
     noAdsPurchased: false,
     ads: { runsFinished: 0, runsSinceAd: 0 },
   };
@@ -119,7 +120,7 @@ function cleanRun(run) {
 
 const KNOWN_KEYS = new Set([
   'version', 'settings', 'ichor', 'shop', 'records', 'seenHowTo', 'achievements', 'counters', 'cosmetics',
-  'noAdsPurchased', 'ads',
+  'startWeapon', 'noAdsPurchased', 'ads',
 ]);
 
 // Turns any parsed value into a valid save: bad fields fall back to their default, unknown fields are dropped.
@@ -157,6 +158,7 @@ function cleanSave(raw) {
   out.achievements = cleanAchievements(raw.achievements);
   out.counters = cleanCounters(raw.counters);
   out.cosmetics = cleanCosmetics(raw.cosmetics);
+  if (typeof raw.startWeapon === 'string' && Object.hasOwn(WEAPONS, raw.startWeapon)) out.startWeapon = raw.startWeapon;
   out.noAdsPurchased = raw.noAdsPurchased === true;
   out.ads = cleanAds(raw.ads);
   return out;

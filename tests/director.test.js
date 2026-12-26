@@ -35,7 +35,7 @@ test('at 90 s one elite is born, with stats scaled from its type', () => {
   const [e] = elites;
   const def = ENEMIES[e.type];
   assert.ok(near(e.hp, def.hp * hpScale(1.5) * ELITE.hp), `hp ${e.hp}`);
-  assert.ok(near(e.radius, def.radius * ELITE.scale), `radius ${e.radius}`);
+  assert.ok(near(e.radius, def.radius * ELITE.scale[e.type]), `radius ${e.radius}`);
   assert.equal(world.nextEliteAt, 180);
 });
 
@@ -88,7 +88,7 @@ test('jumping from 0 to 200 s in one step gives one elite and the next one at 27
   assert.equal(world.nextEliteAt, 270);
 });
 
-test('at 120 s 30 crawlers ring the hero: all outside the view, equally far', () => {
+test('at 120 s 18 crawlers ring the hero: all outside the view, equally far', () => {
   const world = createWorld({ seed: 4 });
   world.player.x = 300;
   world.player.y = -200;
@@ -97,7 +97,7 @@ test('at 120 s 30 crawlers ring the hero: all outside the view, equally far', ()
   world.time = 120;
   updateDirector(world, spawn);
   const ring = made.filter((e) => !e.elite);
-  assert.equal(ring.length, 30);
+  assert.equal(ring.length, 18);
   const rect = visibleRect({ x: p.x, y: p.y }, world.view.w, world.view.h, world.view.zoom);
   const d0 = Math.hypot(ring[0].x - p.x, ring[0].y - p.y);
   for (const e of ring) {
@@ -107,15 +107,17 @@ test('at 120 s 30 crawlers ring the hero: all outside the view, equally far', ()
   }
 });
 
-test('running the director from 0 to 480 s: each wave leaves once, 114 non-elite enemies', () => {
-  const world = createWorld({ seed: 5 });
-  const { made, spawn } = makeSpawn(world);
-  for (let i = 0; i <= 480 * 60; i++) {
-    world.time = i / 60;
-    updateDirector(world, spawn);
+test('running the director from 0 to 480 s: each wave leaves once, 86 non-elite enemies, and 114 on Hard', () => {
+  for (const [hard, count] of [[false, 18 + 24 + 6 + 38], [true, 30 + 40 + 6 + 38]]) {
+    const world = createWorld({ seed: 5, hard });
+    const { made, spawn } = makeSpawn(world);
+    for (let i = 0; i <= 480 * 60; i++) {
+      world.time = i / 60;
+      updateDirector(world, spawn);
+    }
+    assert.equal(world.waveIndex, 4);
+    assert.equal(made.filter((e) => !e.elite).length, count);
   }
-  assert.equal(world.waveIndex, 4);
-  assert.equal(made.filter((e) => !e.elite).length, 30 + 40 + 6 + 38);
 });
 
 test('with 440 alive, the 2:00 wave makes only 10 and nothing breaks', () => {

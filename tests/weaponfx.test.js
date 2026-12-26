@@ -72,7 +72,7 @@ test('every weapon effect draws finite shapes from its first instant to its last
     const { ctx, log } = recordingCtx();
     for (const t of at(0.2)) drawBeam(ctx, { x2: 300, y2: 40, width: 10, t, life: 0.2 }, 0, 0, 300, 40, 1.5, still);
     drawBeam(ctx, { x2: 0, y2: 0, width: 10, t: 0.05, life: 0.2 }, 0, 0, 0, 0, 1.5, still); // the hero on the far end
-    for (const t of at(0.18)) for (const arcRad of [1.9, 2 * Math.PI]) drawClaw(ctx, { angle: Math.PI, arcRad, range: 70, t, life: 0.18 }, 0, 0, 1.5, false, still);
+    for (const t of at(0.18)) for (const arcRad of [1.9, 2 * Math.PI]) for (const scythe of [false, true]) drawClaw(ctx, { angle: Math.PI, arcRad, range: 70, t, life: 0.18 }, 0, 0, 1.5, false, still, scythe);
     for (const t of at(0.22)) for (const angle of [0, 1.57, -2]) drawLashes(ctx, [{ length: 200, width: 24, vertical: true, angle, t, life: 0.22 }], 0, 0, 1.5, still, -1);
     for (const t of [-0.3, 0, ...at(0.4)]) drawNova(ctx, { x: 5, y: 5, t, grow: 0.25, radius: 120 }, 5, 5, 1.5, still);
     for (const t of at(4)) for (const pull of [0, 60]) drawPool(ctx, { x: 9, y: 9, t, life: 4, radius: 70, tick: 0.5, pull }, 9, 9, 1.5, still);
@@ -108,7 +108,7 @@ test('the tentacles come out from under the cloak: their feet and the tips on th
 function world(over) {
   return {
     player: { x: 0, y: 0, hp: 100, animT: 0, moving: false, facing: 1 }, heroStats: { maxHp: 100 },
-    pools: { items: [] }, gems: { items: [] }, items: { items: [] }, enemies: { items: [] }, shots: { items: [] },
+    pools: { items: [] }, harpoons: [], brood: [], gems: { items: [] }, items: { items: [] }, enemies: { items: [] }, shots: { items: [] },
     orbit: { shards: [], cycleT: 1 }, effects: [], novas: [], boss: null, ...over,
   };
 }

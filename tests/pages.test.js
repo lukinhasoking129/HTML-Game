@@ -16,8 +16,8 @@ for (const page of PAGES) {
     const html = read(page);
     assert.match(html, /<title>[^<]*Abyss Gazer<\/title>/);
     assert.match(html, /<h1>[^<]*Abyss Gazer[^<]*<\/h1>/);
-    has(page, ['lukinhasoking129', 'suporteabyssgazer@gmail.com', 'Last updated:']);
-    assert.ok(html.includes('href="mailto:suporteabyssgazer@gmail.com"'));
+    has(page, ['lukinhasoking129', 'tiltedcrowngames@gmail.com', 'Last updated:']);
+    assert.ok(html.includes('href="mailto:tiltedcrowngames@gmail.com"'));
   });
 
   test(`${page}: runs no script, loads nothing from outside, and its links lead somewhere`, () => {

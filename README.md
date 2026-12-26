@@ -220,8 +220,8 @@ Add these to the URL:
 - `?debug=1` shows a panel with FPS, frame time, entity counts, and buttons for Invincible, +1 minute, Level up, Boss (jumps the clock to 7:59), Elite (spawns an elite next to you) and All weapons (gives every weapon at level 5)
 - `?seed=N` fixes the random seed, so a run can be repeated
 - `?mode=bossrush` skips the start screen and opens the title with the Boss Rush button focused (the run starts on a click, because browsers only allow sound after one)
-- `?ads=test` turns on the ads and the *Remove Ads* purchase with stand-ins: a placeholder ad with a countdown and a store that charges nothing (see [Ads](#ads))
 - `?cloud=test` turns on the save in the player's account with a stand-in that lives in the browser (see [Save data](#save-data))
+- `?ads=test` turns on the ads and the *Remove Ads* purchase with stand-ins: a placeholder ad with a countdown and a store that charges nothing (see [Ads](#ads))
 - `?stress=1` starts a stress run straight away: 450 enemies kept alive, spawner off, hero invincible
 
 ## Ads
@@ -235,13 +235,13 @@ The site has no ads, and without an ad service none of this is on screen. The ru
 
 A real service and store plug into `createAds` (`src/ads/ads.js`) with the functions described at the top of `src/ads/simulated.js`.
 
-## Project structure
 ## Save data
 
 The progress is kept in the browser. *Settings*, *Save data* shows where it is and deletes it.
 
 The Android app can also keep a copy in the player's Google Play Games account (`src/cloud/`). If the account has a save this device has not seen, the game shows both and asks which one to keep; until then nothing is sent and nothing is replaced. The sound and screen options, the purchase and the ad counts never leave the device. `?cloud=test` shows it with a stand-in account that starts with a save from another device.
 
+## Project structure
 
 ```
 index.html            page shell and canvas
@@ -261,9 +261,9 @@ src/
                       credits, how to play, touch joystick, gamepad focus, debug panel
   ads/                ads and the Remove Ads purchase: when a full-screen ad is due, the one door to the ad service and
                       the store, and the stand-ins for tests
-  fx/                 visual effects: time freeze and slow motion, particles, decals, damage numbers, shake
   cloud/              the save in the player's account: what is sent, when to ask which save to keep, the Play Games
                       account of the Android app and a stand-in for tests
+  fx/                 visual effects: time freeze and slow motion, particles, decals, damage numbers, shake
                       (pure and tested; they read world events and never write to the world)
   audio/              sound: cue rules (pure and tested), synthesized effects, live music
 assets/               procedural SVG sprites and logo (generated), assets/icons/ (weapon and passive icons),

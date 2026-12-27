@@ -8,6 +8,7 @@ import { createTimeFx, hitstop, slowmo, tickTime, isSlow } from './fx/timefx.js'
 import { createFx, fxEvents, updateFx, stepTrail } from './fx/fxworld.js';
 import { loadSettings, saveSettings } from './core/settings.js';
 import { SAVE_KEY, defaultSave, loadSave, writeSave } from './core/save.js';
+import { takeMovedSave } from './core/movedsave.js';
 import { spawnEnemy } from './game/enemies.js';
 import { runProgress, bankRun, doubleIchor } from './game/results.js';
 import { buyAndCheck, refundAll } from './game/shop.js';
@@ -135,6 +136,15 @@ let menuT = 0; // seconds the menus have been up
 let menuMood = null; // the mode in focus on the title: 'bossRush', 'endless' or null
 let menuLook = null; // where the mouse is, -1 to 1 from the middle of the window; null on touch screens
 const coarsePointer = matchMedia('(pointer: coarse)').matches; // touch screen: the opening prompt says "Tap"
+// A player sent from the old address brings the save in the link. It comes in before anything reads the storage.
+if (location.hash.startsWith('#save=')) {
+  try {
+    takeMovedSave(location.hash, window.localStorage);
+  } catch {
+    // storage blocked: nothing to keep it in
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+}
 // Options are read each frame, so the settings screen can change them live.
 let settings;
 try {

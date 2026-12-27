@@ -1,8 +1,8 @@
 # Abyss Gazer
 
-![CI](https://github.com/lukinhasoking129/HTML-Game/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/tiltedcrowngames/abyss-gazer/actions/workflows/ci.yml/badge.svg)
 
-**[Play now](https://lukinhasoking129.github.io/HTML-Game/)**
+**[Play now](https://tiltedcrowngames.github.io/abyss-gazer/)**
 
 ![Gameplay: The Watcher fighting the horde, taking a weapon evolution and facing the Matriarch](docs/gameplay.gif)
 
@@ -38,7 +38,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Hunting**: she walks faster (90, up from 40), and only between attacks. If you are more than 600 units away when a pause starts (at most every 6 seconds), she sinks into the ground and a warning disc comes after you; she erupts where it locks, so keep moving
   - **Off-screen arrow**: when she is out of view, an arrow on the edge of the screen points to her
   - Beating her ends the run with a slow-motion death and the victory screen, *The Abyss Blinks*
-- **Boss Rush**: from the title, start at 7:30 at level 20 with a random build (three weapons and two to four passives at uneven levels, sometimes with one weapon already evolved), and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://lukinhasoking129.github.io/HTML-Game/?mode=bossrush)**
+- **Boss Rush**: from the title, start at 7:30 at level 20 with a random build (three weapons and two to four passives at uneven levels, sometimes with one weapon already evolved), and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://tiltedcrowngames.github.io/abyss-gazer/?mode=bossrush)**
 - **Endless**: unlocked by beating the Matriarch. After 8:00 she comes back every 5 minutes, each round with more health and harder hits. From round 2 the rounds take turns: a double sweep, a brute brood and a double burrow. The horde grows every minute past 8:00, and only half of the Ichor earned after 8:00 is kept. When a level-up has only heals and Ichor left to offer, it gives stacking rewards instead, and the Matriarch's chest gives big ones. Only here, foes can drop a **bomb** (at most one a minute, from 1:00 on): it kills every foe on the screen and takes 15% of the Matriarch's max health, but it never kills her
 - **Hard**: a switch on the title, unlocked by beating Boss Rush (*Rush Breaker*). It applies to normal runs only. The horde is much denser, elites come every 45 seconds instead of 90, crystals give less XP so the hero levels at a normal pace, and the Matriarch's sweep fires twice. Hard has its own records
 - **Starting weapon**: pick it before a run. Claw Swipe and Gaze Beam are open from the start; evolve any other weapon once and you can start with it too. Retry keeps your pick, and Boss Rush still draws its own build

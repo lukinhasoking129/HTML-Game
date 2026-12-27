@@ -3,6 +3,8 @@ const RIGHT = ['KeyD', 'ArrowRight'];
 const UP = ['KeyW', 'ArrowUp'];
 const DOWN = ['KeyS', 'ArrowDown'];
 
+const SCROLL_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']); // the browser scrolls with these
+
 const any = (down, codes) => codes.some((c) => down.has(c)) ? 1 : 0;
 
 // Pure: movement vector from held keys. y grows downward (W/ArrowUp = -1). Length is at most 1.
@@ -18,11 +20,13 @@ export function keysToVector(down) {
 }
 
 // Browser only: call createKeyboard in the page, not at import time.
-export function createKeyboard(target = window) {
+// claims(code) says whether the game takes a scroll key now; otherwise a page that holds the game in a frame scrolls under it.
+export function createKeyboard(target = window, claims = () => false) {
   const down = new Set();
   const pressed = new Set(); // presses not yet consumed
 
   const onDown = (e) => {
+    if (SCROLL_KEYS.has(e.code) && claims(e.code)) e.preventDefault();
     if (!down.has(e.code) && !e.repeat) pressed.add(e.code); // held keys repeat: not a new press
     down.add(e.code);
   };

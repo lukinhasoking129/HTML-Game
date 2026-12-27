@@ -45,6 +45,28 @@ test('a repeated keydown (held key) is not a new press', () => {
   kb.dispose();
 });
 
+// On a page that holds the game in a frame, an arrow the game does not claim scrolls that page.
+test('arrows and Space are kept from scrolling the page only while the game asks for them', () => {
+  const listeners = {};
+  const target = {
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    removeEventListener: () => {},
+  };
+  let playing = true;
+  const kb = createKeyboard(target, () => playing);
+  const kept = (code, repeat = false) => {
+    let prevented = false;
+    listeners.keydown({ code, repeat, preventDefault: () => { prevented = true; } });
+    return prevented;
+  };
+  for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']) assert.equal(kept(code), true, code);
+  assert.equal(kept('ArrowDown', true), true, 'held down');
+  for (const code of ['KeyW', 'F5', 'F11', 'Tab', 'Escape']) assert.equal(kept(code), false, code);
+  playing = false; // a menu: the arrows move sliders and scroll lists
+  assert.equal(kept('ArrowDown'), false);
+  kb.dispose();
+});
+
 // ---- Gamepad and touch ----
 
 // Minimal DOM stand-in: focusnav.js only uses children, tagName, disabled, getClientRects, focus and document.activeElement.

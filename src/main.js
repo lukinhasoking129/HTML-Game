@@ -354,7 +354,8 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-const keyboard = createKeyboard();
+const PLAY_MODES = new Set(['rise', 'run', 'levelup', 'death', 'cutscene']); // a key held from the run is often still down here
+const keyboard = createKeyboard(window, (code) => (code === 'Space' ? mode === 'run' || mode === 'rise' : PLAY_MODES.has(mode))); // Space presses the buttons elsewhere
 const cam = createCamera();
 // The input used last: How to play shows the controls for it. A synthetic Escape from the pad is not a key press.
 let lastDevice = 'keyboard';

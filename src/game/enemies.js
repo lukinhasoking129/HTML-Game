@@ -1,4 +1,4 @@
-import { ENEMIES, ELITE, hpScale } from '../data/enemies.js';
+import { ENEMIES, ELITE, hpScale, hitScale } from '../data/enemies.js';
 import { KNOCK_DECAY } from '../data/balance.js';
 import { visibleRect } from '../core/camera.js';
 import { spawnPoint } from './spawner.js';
@@ -46,7 +46,8 @@ export function spawnEnemy(world, type, x, y, { elite = false } = {}) {
   e.orbitHitAt = -Infinity;
   e.facing = 1;
   e.phase = world.rng.range(0, 2 * Math.PI);
-  e.damage = (elite ? def.damage * ELITE.damage : def.damage) * horde('damagePerMinute');
+  const hit = type === 'matriarch' ? 1 : hitScale(world.time / 60, world.hard);
+  e.damage = def.damage * (elite ? ELITE.damage : 1) * hit * horde('damagePerMinute');
   e.shotT = def.shot ? world.rng.range(0, def.shot.every) : 0; // staggered, so a flock does not fire together
   e.windup = false;
   return e;

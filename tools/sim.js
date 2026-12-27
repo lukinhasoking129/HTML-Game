@@ -301,6 +301,7 @@ export function runEndless({ seed, bot, minutes = 20, mortal = false, dt = 1 / 6
 export function runBossRush({ seed, bot, mortal = false, dt = 1 / 60, limit = 600, shop = {} }) {
   if (!BOTS[bot]) throw new Error(`unknown bot: ${bot}`);
   const world = createWorld({ seed, view: { w: 1920, h: 1080, zoom: 1, dpr: 1 }, shop });
+  world.bossCutsceneShown = true; // headless: no birth cutscene, she is placed when she is due
   world.invincible = !mortal;
   setupBossRush(world);
   const owned = (table) => Object.fromEntries(Object.entries(table).filter(([, lv]) => lv > 0));

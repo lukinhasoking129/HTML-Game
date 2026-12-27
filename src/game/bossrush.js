@@ -56,7 +56,6 @@ function rollBuild(world) {
 
 export function setupBossRush(world) {
   world.mode = 'bossrush';
-  world.bossCutsceneShown = true; // Boss Rush opens with its own intro (rushIntro): no birth cutscene here
   world.time = START;
   // Skip the special waves that fell before 7:30; the 7:30 one then fires on the first step.
   const first = SPECIAL_WAVES.findIndex((w) => w.at >= START);

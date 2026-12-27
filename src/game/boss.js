@@ -71,7 +71,7 @@ function placeBoss(world, x, y) {
   // x, y, angle, dir and hit are the lock of the attack in progress; clock is seconds since birth or the last burrow;
   // burrowDue is set when a pause starts and decides whether that pause ends in a burrow.
   // aim is the warning that is still going after the hero: { fx, until (seconds of it left when it locks), speed or turn }, or null.
-  // trick is this round's endless trick (or null); pass counts the sweeps of a doubleSweep (1 or 2); burrowsLeft is the sinks still to come.
+  // trick is the one of this phase, or of this round in Endless (or null); pass counts the sweeps of a doubleSweep (1 or 2); burrowsLeft is the sinks still to come.
   e.ai = { phase: 1, n: 0, stage: 'pause', t: A.pause, dur: A.pause, attack: null, x: 0, y: 0, angle: 0, dir: 1, hit: false, aim: null, clock: 0, burrowDue: false, trick: bossTrick(world), pass: 1, burrowsLeft: 0 };
   world.boss = e;
   world.bossSpawned = true;
@@ -167,6 +167,7 @@ function nextStage(world, b, ai) {
   };
   switch (ai.stage) {
     case 'pause': {
+      ai.trick = bossTrick(world, ai.phase); // a new phase's trick starts here, so no attack changes halfway
       const cycle = A.cycles[ai.phase - 1];
       // With doubleBurrow, the last slot of the cycle is two burrows in place of its attack.
       const doubleBurrow = ai.trick === 'doubleBurrow' && ai.n % cycle.length === cycle.length - 1;

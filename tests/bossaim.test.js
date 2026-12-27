@@ -141,8 +141,7 @@ test('the gaze follows by the short way round, across the seam of the angle', ()
 });
 
 test('the second pass of a double sweep does not follow: it turns back from where the first one stopped', () => {
-  const world = bossWorld(68);
-  world.boss.ai.trick = 'doubleSweep';
+  const world = bossWorld(68, SHARES[2]); // a normal fight has the double sweep in phase 3
   untilWarn(world, 'sweepWarn', 250);
   while (world.boss.ai.stage !== 'sweep') step(world);
   while (world.boss.ai.stage === 'sweep') step(world);

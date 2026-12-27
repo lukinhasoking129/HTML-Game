@@ -18,11 +18,13 @@ export function bossRound(world) {
 
 const TRICKS = ['doubleSweep', 'bruteBrood', 'doubleBurrow'];
 
-// The trick of the round that starts now: none outside endless and in round 1, then the three in turn.
-// Hard (normal mode) gives the double sweep in every fight.
-export function bossTrick(world) {
-  if (world.hard && world.mode === 'normal') return 'doubleSweep';
-  if (world.mode !== 'endless') return null;
+// Hard is a switch of the normal mode, with a fight of its own.
+const fightMode = (world) => (world.hard && world.mode === 'normal' ? 'hard' : world.mode);
+
+// The trick of the Endless round that starts now: none in round 1, then the three in turn.
+// The other modes go by her phase (1 to 3).
+export function bossTrick(world, phase = 1) {
+  if (world.mode !== 'endless') return BOSS.tricks[fightMode(world)][phase - 1];
   const n = bossRound(world);
   return n === 1 ? null : TRICKS[(n - 2) % 3];
 }
@@ -37,9 +39,9 @@ export function bossHp(world) {
   return BOSS.hp * extra * (1 + BOSS.endless.hpPerRound * (bossRound(world) - 1));
 }
 
-// Multiplier for every hit of hers in the current round.
+// Multiplier for every hit of hers: by the mode, and by the round in Endless.
 export function bossDamageScale(world) {
-  return 1 + BOSS.endless.damagePerRound * (bossRound(world) - 1);
+  return (BOSS.hit[fightMode(world)] ?? 1) * (1 + BOSS.endless.damagePerRound * (bossRound(world) - 1));
 }
 
 // Endless only: the horde's multiplier (hp or damage, by key) grows each minute past BOSS.at. 1 otherwise,

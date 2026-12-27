@@ -8,7 +8,7 @@ import { applyDamage, updateContact } from '../src/game/combat.js';
 import { bankRun } from '../src/game/results.js';
 import { defaultSave } from '../src/core/save.js';
 import { BOSS } from '../src/data/boss.js';
-import { ENEMIES, hpScale } from '../src/data/enemies.js';
+import { ENEMIES, hpScale, hitScale } from '../src/data/enemies.js';
 
 const DT = 1 / 60;
 const NO_MOVE = { x: 0, y: 0 };
@@ -527,11 +527,11 @@ test('spawnEnemy: at 18:00 in endless a crawler gets the horde hp and damage, no
 
     const normal = spawnAt18(undefined, 'crawler');
     close(normal.hp, crawler.hp * hpScale(18));
-    close(normal.damage, crawler.damage);
+    close(normal.damage, crawler.damage * hitScale(18));
 
     const endless = spawnAt18('endless', 'crawler');
     close(endless.hp, crawler.hp * hpScale(18) * (1 + 0.1 * minutesPast8));
-    close(endless.damage, crawler.damage * (1 + 0.05 * minutesPast8));
+    close(endless.damage, crawler.damage * hitScale(18) * (1 + 0.05 * minutesPast8));
 
     const matriarch = spawnAt18('endless', 'matriarch');
     close(matriarch.hp, ENEMIES.matriarch.hp * hpScale(18));

@@ -32,9 +32,10 @@ export const spawnRate = (minute, hard = false) => (hard || minute >= 8 ? fullRa
 // because fewer of them lie within reach. The hero levels at the pace of the full horde.
 export const xpWorth = (minute) => 1 + 1.4 * (fullRate(minute) / spawnRate(minute) - 1);
 
-// Hard (normal mode only): many more enemies, and elites come twice as often. Enemy damage and speed are unchanged.
+// Hard (normal mode only): many more enemies, and elites come twice as often. Their hits are harder too (hitScale); speed is unchanged.
 // Each crystal is worth `xp` of its value, or the bigger horde would level the hero faster and make Hard easier.
-export const HARD = { spawn: 2.2, eliteEvery: 45, xp: 0.556 };
+// heal: the same for the hearts, which drop per kill.
+export const HARD = { spawn: 2.2, eliteEvery: 45, xp: 0.556, heal: 0.5 };
 
 // Composition bands (table 5.8). A band applies while minute < until; the last one is open-ended.
 export const COMPOSITION = [

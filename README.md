@@ -13,7 +13,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 ## Features
 
 - **Shafts of light**: light falls through holes far above and lands in an oval pool on the floor. The hero, the enemies, the Matriarch, shots, crystals and pickups light up when they stand in the pool (not behind the shaft) and cast a second shadow away from it, and whatever moves through stirs the dust and the mist. *Mist and lights* in Settings turns it all off
-- **Cutscenes** in cut-paper shadow style: the opening, the Matriarch's birth in the middle of the fight, the Boss Rush intro and win, and the normal and Hard endings. All of them can be skipped
+- **Cutscenes** in cut-paper shadow style: the opening, the Matriarch's birth in the middle of the fight, the Boss Rush intro and win, and the normal and Hard endings. The birth plays in every mode, Boss Rush included. All of them can be skipped
 - **Cut-paper effects**: every weapon, enemy death, elite, Spitter shot, chest, level up and attack of the Matriarch is drawn as cut paper, in the same style as the figures
 - **Death and arrival**: a run starts with The Watcher rising out of the abyss and ends with the abyss taking him back. The defeat screen shows what killed him and how close the run came to the Matriarch
 - **Paper-puppet enemies**: every regular enemy is cut into paper pieces (legs, wings, arms, a spout) that turn on their own joints. Crawlers scuttle, flyers flap, brutes stomp and spitters rear their spout before they spit. A hit jolts the whole body, and a kill breaks the foe into its pieces, which tumble away and fade. Elites are puppets of their own, on the same joints
@@ -40,7 +40,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - Beating her ends the run with a slow-motion death and the victory screen, *The Abyss Blinks*
 - **Boss Rush**: from the title, start at 7:30 at level 20 with a random build (three weapons and two to four passives at uneven levels, sometimes with one weapon already evolved), and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://tiltedcrowngames.github.io/abyss-gazer/?mode=bossrush)**
 - **Endless**: unlocked by beating the Matriarch. After 8:00 she comes back every 5 minutes, each round with more health and harder hits. From round 2 the rounds take turns: a double sweep, a brute brood and a double burrow. The horde grows every minute past 8:00, and only half of the Ichor earned after 8:00 is kept. When a level-up has only heals and Ichor left to offer, it gives stacking rewards instead, and the Matriarch's chest gives big ones. Only here, foes can drop a **bomb** (at most one a minute, from 1:00 on): it kills every foe on the screen and takes 15% of the Matriarch's max health, but it never kills her
-- **Hard**: a switch on the title, unlocked by beating Boss Rush (*Rush Breaker*). It applies to normal runs only. The horde is much denser, elites come every 45 seconds instead of 90, crystals give less XP so the hero levels at a normal pace, and the Matriarch's sweep fires twice. Hard has its own records
+- **Hard**: a switch on the title, unlocked by beating Boss Rush (*Rush Breaker*). It applies to normal runs only. The horde is much denser, elites come every 45 seconds instead of 90, crystals give less XP so the hero levels at a normal pace, hearts drop half as often, foes hit harder, and the Matriarch has a new trick in each phase: a double sweep, a brute brood, then a double burrow. Hard has its own records
 - **Starting weapon**: pick it before a run. Claw Swipe and Gaze Beam are open from the start; evolve any other weapon once and you can start with it too. Retry keeps your pick, and Boss Rush still draws its own build
 - Eight weapons that fire on their own, each with 5 levels and an evolution:
   - **Claw Swipe** slashes in an arc at the nearest foe; from level 3 it also swings back the opposite way
@@ -55,6 +55,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - Eight passives: Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger, Racing Pulse (weapons strike 6% faster per level) and Weak Spots (6% chance per level to deal double damage). With Sharp Bone at level 5 the claw becomes a scythe, and Claw Swipe cuts in one wide slash instead of three
 - **Evolutions**: a weapon at level 5 evolves when you also hold its paired passive (at any level). The next level-up always offers the evolution as a gold card, and a chest can give it too. The evolved weapon keeps its slot and gets a new effect (see the table below)
 - Four enemy types: Crawler, Flyer, Brute and the **Spitter**, a ranged enemy that keeps its distance and spits acid shots you can dodge
+- Foes hit harder as the run goes on: up to twice as hard at 8:00, and two and a half times on Hard
 - Elites every 90 seconds (every 45 on Hard): an evolved form of each enemy with a drawing of its own, much tougher; they hit harder and drop a chest
 - **Chests you cannot miss**: a gold beam and rays mark each one, and an arrow on the edge of the screen points to the ones out of view
 - Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (the shop's currency), chests (a free upgrade plus 25 ichor, announced with a toast) and, in Endless only, the bomb (clears the screen)
@@ -204,15 +205,15 @@ node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5
 
 Add `--shop max` to any mode to play with every shop upgrade bought. With it, the mortal `dodger` bot reaches 8:00 on 4 of seeds 1 to 5; without it, it dies between 239 and 292 s on all five.
 
-The Matriarch has 3000 health, and up to 4500 as you buy shop upgrades. With the mortal `survivor` bot and the full shop, 12 normal runs gave fights of 25 to 55 seconds. In Boss Rush she always has 2370, and the invincible `circle` bot gives fights of about a minute, depending on the build:
+The Matriarch has 3400 health, and up to 5100 as you buy shop upgrades. With the mortal `survivor` bot and the full shop, 12 normal runs gave fights of 30 to 97 seconds. In Boss Rush she always has 3060, and the invincible `circle` bot gives fights of 50 to 100 seconds, depending on the build:
 
 | Seed | Build | Fight |
 | --- | --- | --- |
-| 1 | Vein Pools 4, Claw Swipe 4, Blood Nova 4 | 60.9 s |
-| 2 | Vein Pools 3, Bone Orbit 5, Gaze Beam 4 | 74.6 s |
-| 3 | Abyssal Maw, Claw Swipe 3, Tentacle Lash 3 | 46.6 s |
-| 4 | Ravenous Brood, Bone Orbit 3, Gaze Beam 3 | 43.7 s |
-| 5 | Vein Pools 4, Bone Harpoon 4, Gaze Beam 4 | 54.2 s |
+| 1 | Vein Pools 4, Claw Swipe 4, Blood Nova 4 | 83.6 s |
+| 2 | Vein Pools 3, Bone Orbit 5, Gaze Beam 4 | 97.2 s |
+| 3 | Abyssal Maw, Claw Swipe 3, Tentacle Lash 3 | 62.2 s |
+| 4 | Ravenous Brood, Bone Orbit 3, Gaze Beam 3 | 53.1 s |
+| 5 | Vein Pools 4, Bone Harpoon 4, Gaze Beam 4 | 70.1 s |
 
 ## Benchmark
 

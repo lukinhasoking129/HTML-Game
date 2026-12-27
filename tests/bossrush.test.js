@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, stepWorld } from '../src/game/world.js';
 import { setupBossRush } from '../src/game/bossrush.js';
+import { birthSpot, finishBirth } from '../src/game/boss.js';
 import { WEAPONS, WEAPON_ORDER } from '../src/data/weapons.js';
 import { PASSIVES, computeStats } from '../src/data/passives.js';
 import { HERO } from '../src/data/balance.js';
@@ -109,6 +110,7 @@ test('first step fires only the 7:30 wave, not the earlier ones', () => {
 
 test('the Matriarch is born only once the clock passes 480 s', () => {
   const w = rush(1);
+  w.bossCutsceneShown = true; // headless: no birth cutscene
   w.spawning = false; // no regular spawns: this test is about the boss clock
   w.invincible = true;
   let guard = 0;
@@ -185,13 +187,17 @@ test('title: Play has focus by default, Boss Rush with focusBossRush', () => {
   title.unmount();
 });
 
-test('Boss Rush has its own intro: she is placed directly, never through the birth cutscene', () => {
+test('Boss Rush: she comes through the birth cutscene, and the fight timer starts when it ends', () => {
   const w = createWorld({ seed: 7 });
   setupBossRush(w);
   w.invincible = true;
   w.time = BOSS.at;
   stepWorld(w, 1 / 60, { x: 0, y: 0 });
-  assert.equal(w.events.filter((ev) => ev.type === 'bossBirthDue').length, 0);
-  assert.equal(w.bossSpawned, true);
-  assert.ok(w.boss);
+  assert.equal(w.events.filter((ev) => ev.type === 'bossBirthDue').length, 1);
+  assert.equal(w.bossBirthPending, true);
+  assert.equal(w.boss, null, 'the cutscene has not placed her yet');
+  const spot = birthSpot(w);
+  finishBirth(w, spot);
+  assert.deepEqual([w.boss.x, w.boss.y], [spot.x, spot.y]);
+  assert.equal(w.bossBornAt, w.time);
 });

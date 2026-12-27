@@ -270,7 +270,8 @@ test('Phase 2 and phase 3 use their own cycles', () => {
   const three = bossWorld(24);
   three.invincible = true;
   three.boss.hp = BOSS.hp * 0.3;
-  assert.deepEqual(attacksFor(three, 30).slice(0, 6), ['sweep', 'brood', 'slam', 'slam', 'sweep', 'sweep']);
+  // In phase 3 each sweep comes back once (BOSS.tricks), so it is announced twice.
+  assert.deepEqual(attacksFor(three, 30).slice(0, 7), ['sweep', 'sweep', 'brood', 'slam', 'slam', 'sweep', 'sweep']);
 });
 
 test('Phase 2 divides the times by 1.25, all but the lock: warning 1.18 s, and sweep to brood takes 3.1 s instead of 3.7 s', () => {

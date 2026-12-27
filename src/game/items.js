@@ -1,5 +1,6 @@
 // Heal, magnet, ichor, bomb and chest pickups: dropped by kills, pulled in and collected by the hero. Pure logic.
 import { ITEMS } from '../data/items.js';
+import { HARD } from '../data/waves.js';
 import { visibleRect } from '../core/camera.js';
 import { applyDamage } from './combat.js';
 import { grantCard, rollCards } from './levelup.js';
@@ -20,7 +21,8 @@ export function spawnItem(world, kind, x, y) {
 // Each drop is an independent roll. Chests are not dropped by kills. Bombs fall in Endless only, at most one per gap.
 export function rollDrops(world, x, y) {
   for (const kind of ['heal', 'magnet', 'ichor']) {
-    if (world.rng.chance(ITEMS[kind].chance)) spawnItem(world, kind, x, y);
+    const less = kind === 'heal' && world.hard ? HARD.heal : 1;
+    if (world.rng.chance(ITEMS[kind].chance * less)) spawnItem(world, kind, x, y);
   }
   if (world.mode === 'endless' && world.time >= world.nextBombAt && world.rng.chance(ITEMS.bomb.chance)) {
     if (spawnItem(world, 'bomb', x, y)) world.nextBombAt = world.time + ITEMS.bomb.gap;

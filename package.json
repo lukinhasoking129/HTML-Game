@@ -2,7 +2,7 @@
   "name": "abyss-gazer",
   "description": "A survival arena game in the style of Vampire Survivors, in plain HTML5 Canvas.",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "test": "node --test"

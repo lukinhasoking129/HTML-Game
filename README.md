@@ -327,4 +327,4 @@ The script uses Python 3 and only the standard library, with fixed seeds, so the
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Copyright (c) 2026 Tilted Crown. All rights reserved. The code is public to read, not to reuse: see [LICENSE](LICENSE).

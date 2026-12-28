@@ -46,7 +46,8 @@ test('privacy: covers the save in the account, purchases, retention, deletion, c
 });
 
 test('terms: ads, the purchase, refunds, restoring it, the save, and the rights the law keeps', () => {
-  has('terms.html', ['one payment, not a subscription', 'refund', 'Restore Purchases', 'cannot recover it', '13 and over', 'MIT license', 'rights that the law gives you']);
+  has('terms.html', ['one payment, not a subscription', 'refund', 'Restore Purchases', 'cannot recover it', '13 and over', 'All rights reserved', 'rights that the law gives you']);
+  assert.doesNotMatch(read('terms.html'), /\bMIT\b/);
 });
 
 test('delete data: the steps use the names of the buttons, and it says what stays', async () => {

@@ -6,12 +6,23 @@ export const SPAWN_MARGIN = 64;
 export const SPAWNABLE = ['crawler', 'flyer', 'brute', 'spitter'];
 
 // Scripted bursts, each leaving once when `at` seconds pass. 'ring' surrounds the hero; 'side' comes from one edge.
-// hard: the count on Hard, where it differs.
+// A wave comes in small bursts a few seconds apart, so fewer foes are on screen at once. The entries are in order of time.
+// hard: the count on Hard, where it differs (0 leaves the group out).
+const ring = (at, type, count, extra = {}) => ({ at, groups: [{ shape: 'ring', type, count, ...extra }] });
+const side = (at, type, count, extra = {}) => ({ at, groups: [{ shape: 'side', type, count, ...extra }] });
+
 export const SPECIAL_WAVES = [
-  { at: 120, groups: [{ shape: 'ring', type: 'crawler', count: 18, hard: 30 }] },
-  { at: 240, groups: [{ shape: 'side', type: 'flyer', count: 24, hard: 40 }] },
-  { at: 360, groups: [{ shape: 'side', type: 'brute', count: 6 }] },
-  { at: 450, groups: [{ shape: 'ring', type: 'crawler', count: 15 }, { shape: 'side', type: 'flyer', count: 20 }, { shape: 'side', type: 'brute', count: 3 }] },
+  side(40, 'crawler', 1, { elite: true, hard: 0 }), // an early chest
+  ...[120, 125, 130].map((at) => ring(at, 'crawler', 6, { hard: 10 })),
+  ...[240, 244, 248, 252].map((at) => side(at, 'flyer', 6, { hard: 10 })),
+  ...[360, 366, 372].map((at) => side(at, 'brute', 2)),
+  ring(450, 'crawler', 5),
+  ring(454, 'crawler', 5),
+  side(458, 'flyer', 7),
+  ring(462, 'crawler', 5),
+  side(465, 'flyer', 7),
+  side(468, 'brute', 3),
+  side(472, 'flyer', 6),
 ];
 
 // Value at x on the line through points [x, y], in order of x.
@@ -36,6 +47,10 @@ export const xpWorth = (minute) => 1 + 1.4 * (fullRate(minute) / spawnRate(minut
 // Each crystal is worth `xp` of its value, or the bigger horde would level the hero faster and make Hard easier.
 // heal: the same for the hearts, which drop per kill.
 export const HARD = { spawn: 2.2, eliteEvery: 45, xp: 0.556, heal: 0.5 };
+
+// Boss Rush: the run opens at 7:30, where the usual horde would flood the screen at once. It gets this share of it, and
+// each crystal is worth that much more, so the build still grows as it did.
+export const RUSH = { spawn: 0.5 };
 
 // Composition bands (table 5.8). A band applies while minute < until; the last one is open-ended.
 export const COMPOSITION = [

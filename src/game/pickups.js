@@ -1,5 +1,5 @@
 // XP crystals dropped by dead enemies, pulled in and collected by the hero. Pure logic.
-import { xpWorth } from '../data/waves.js';
+import { RUSH, xpWorth } from '../data/waves.js';
 import { addXp } from './levelup.js';
 
 const GEM_ACCEL = 1200; // units/s^2 while pulled
@@ -80,7 +80,8 @@ export function updateGems(world, dt) {
     if (g.pulled) pullToward(g, p, dt);
 
     if (Math.hypot(p.x - g.x, p.y - g.y) < p.radius) {
-      addXp(world, world.hard ? g.value : g.value * xpWorth(world.time / 60));
+      const share = world.mode === 'bossrush' ? RUSH.spawn : 1;
+      addXp(world, world.hard ? g.value : (g.value * xpWorth(world.time / 60)) / share);
       world.events.push({ type: 'gem', value: g.value });
       world.gems.release(g);
     }

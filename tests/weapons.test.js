@@ -11,9 +11,9 @@ test('Claw Swipe levels 1 to 5 match the sheet', () => {
   const lv = WEAPONS.clawSwipe.levels;
   assert.equal(lv.length, 6); // levels 1 to 5, then the evolution at level 6
   assert.deepEqual(lv[0], { cooldown: 1.0, damage: 15, range: 70, arcDeg: 120, knockback: 160, backSwing: false });
-  assert.deepEqual(lv[1], { cooldown: 1.0, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: false });
-  assert.deepEqual(lv[2], { cooldown: 1.0, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: true });
-  assert.deepEqual(lv[3], { cooldown: 0.85, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: true });
+  assert.deepEqual(lv[1], { cooldown: 1.0, damage: 15, range: 85, arcDeg: 120, knockback: 160, backSwing: false });
+  assert.deepEqual(lv[2], { cooldown: 1.0, damage: 18, range: 85, arcDeg: 120, knockback: 160, backSwing: true });
+  assert.deepEqual(lv[3], { cooldown: 0.85, damage: 18, range: 85, arcDeg: 120, knockback: 160, backSwing: true });
   assert.deepEqual(lv[4], { cooldown: 0.85, damage: 22, range: 91, arcDeg: 120, knockback: 160, backSwing: true });
 });
 

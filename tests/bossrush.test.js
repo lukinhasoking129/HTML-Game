@@ -99,13 +99,13 @@ test('setupBossRush: 5 different seeds give at least 2 different loadouts', () =
   assert.ok(seen.size >= 2, `only ${seen.size} distinct loadout(s)`);
 });
 
-test('first step fires only the 7:30 wave, not the earlier ones', () => {
+test('first step fires only the first 7:30 burst, not the earlier waves', () => {
   const w = rush(1);
-  assert.equal(w.waveIndex, 3); // SPECIAL_WAVES[3] is the 450 s wave; 0..2 are skipped
+  const first = SPECIAL_WAVES.findIndex((wave) => wave.at === 450);
+  assert.equal(w.waveIndex, first);
   stepWorld(w, 1 / 60, STILL);
-  assert.equal(w.waveIndex, SPECIAL_WAVES.length);
-  const expected = SPECIAL_WAVES[3].groups.reduce((sum, g) => sum + g.count, 0); // 38
-  assert.ok(w.enemies.count >= expected && w.enemies.count <= expected + 1, `enemies ${w.enemies.count}`);
+  assert.equal(w.waveIndex, first + 1);
+  assert.ok(w.enemies.count >= 5 && w.enemies.count <= 6, `enemies ${w.enemies.count}`);
 });
 
 test('the Matriarch is born only once the clock passes 480 s', () => {

@@ -28,7 +28,7 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - **Save** in the browser: options, Ichor, shop levels, records, achievements and wardrobe choices under one key, with a version number (now 3). Older saves are read and migrated, and a blocked storage (private mode) never stops the game
 - **Gamepad**: left stick or D-pad to move, Start to pause, and full menu navigation (A confirms, B goes back)
 - **Touch**: a floating joystick appears where your finger lands (anywhere on the screen except the pause button), with a pause button on touch screens
-- **Living title screen**: the menu sits inside the opening scene, with the Watcher on his ledge and the Matriarch's eye below. The eye sleeps until you start, then blinks and follows the mouse. The first time the menu opens, the letters of the logo fly in like cut paper and the eye in the A opens and looks around. The scene reacts to the mode in focus: Endless brings the horde, Boss Rush moves closer to the eye, and Hard turns the light red. Each mode shows its own record, or how to unlock it. On an upright phone the buttons are in the lower half, within reach of the thumb. A one-time *How to play* shows the controls of the device you are using
+- **Living title screen**: the menu sits inside the opening scene, with the Watcher on his ledge and the Matriarch's eye below. The eye sleeps until you start, then blinks and follows the mouse. The first time the menu opens, the letters of the logo fly in like cut paper and the eye in the A opens and looks around. The scene reacts to the mode in focus: Endless brings the horde, Boss Rush moves closer to the eye, and Hard turns the light red. Each mode shows its own record, or how to unlock it. On an upright phone the buttons are in the lower half, within reach of the thumb. A first Play goes straight into a run with the claw, and two short lines over the game show how to move (on the device you are using) and how to level up; a first Boss Rush opens *How to play*
 - **The Matriarch**, the boss at 8:00: the spawner stops, she rises from above and every attack is telegraphed first. She is a paper puppet as well: she sinks into the ground and rises out of it
   - **Aim**: the warnings of the sweep, the slam and the burrow follow you, a little slower than you run. Then they flash and lock, with a sound, and the blow lands there about 0.7 seconds later. A disc never catches a hero who keeps running; the sweep is dodged by crossing back over its line
   - **Sweep**: a thin red line follows you; when it locks it shows the wedge her eye will sweep, then a beam turns 90 degrees
@@ -41,9 +41,9 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
 - **Boss Rush**: from the title, start at 7:30 at level 20 with a random build (three weapons and two to four passives at uneven levels, sometimes with one weapon already evolved), and go straight to the boss. The end screen shows the fight time, and Retry keeps the mode. Link: **[Boss Rush](https://tiltedcrowngames.github.io/abyss-gazer/?mode=bossrush)**
 - **Endless**: unlocked by beating the Matriarch. After 8:00 she comes back every 5 minutes, each round with more health and harder hits. From round 2 the rounds take turns: a double sweep, a brute brood and a double burrow. The horde grows every minute past 8:00, and only half of the Ichor earned after 8:00 is kept. When a level-up has only heals and Ichor left to offer, it gives stacking rewards instead, and the Matriarch's chest gives big ones. Only here, foes can drop a **bomb** (at most one a minute, from 1:00 on): it kills every foe on the screen and takes 15% of the Matriarch's max health, but it never kills her
 - **Hard**: a switch on the title, unlocked by beating Boss Rush (*Rush Breaker*). It applies to normal runs only. The horde is much denser, elites come every 45 seconds instead of 90, crystals give less XP so the hero levels at a normal pace, hearts drop half as often, foes hit harder, and the Matriarch has a new trick in each phase: a double sweep, a brute brood, then a double burrow. Hard has its own records
-- **Starting weapon**: pick it before a run. Claw Swipe and Gaze Beam are open from the start; evolve any other weapon once and you can start with it too. Retry keeps your pick, and Boss Rush still draws its own build
+- **Starting weapon**: from your second Play on, pick it before a run. Claw Swipe and Gaze Beam are open from the start; evolve any other weapon once and you can start with it too. Retry keeps your pick, and Boss Rush still draws its own build
 - Eight weapons that fire on their own, each with 5 levels and an evolution:
-  - **Claw Swipe** slashes in an arc at the nearest foe; from level 3 it also swings back the opposite way
+  - **Claw Swipe** slashes in an arc at the nearest foe; it reaches farther from level 2, and from level 3 it also swings back the opposite way
   - **Gaze Beam** fires a piercing beam from the drawn eye at the nearest foe
   - **Bone Orbit** keeps bone shards circling you
   - **Tentacle Lash** whips the nearest foe and the one behind you
@@ -52,14 +52,14 @@ You play as **The Watcher**, a hooded creature of the abyss with one enormous ey
   - **Bone Harpoon** runs a line of foes through, then comes back through them
   - **Brood Eyes** lets out small eyes that hunt foes and burst on them
   - Up to 4 weapons and 4 passives per run
-- Eight passives: Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger, Racing Pulse (weapons strike 6% faster per level) and Weak Spots (6% chance per level to deal double damage). With Sharp Bone at level 5 the claw becomes a scythe, and Claw Swipe cuts in one wide slash instead of three
+- Eight passives: Thick Hide, Quick Tendrils, Abyssal Pull, Sharp Bone, Many Eyes, Hunger, Racing Pulse (weapons strike 6% faster per level) and Weak Spots (6% chance per level to deal double damage). Sharp Bone and Weak Spots are offered from 1:30 on. With Sharp Bone at level 5 the claw becomes a scythe, and Claw Swipe cuts in one wide slash instead of three
 - **Evolutions**: a weapon at level 5 evolves when you also hold its paired passive (at any level). The next level-up always offers the evolution as a gold card, and a chest can give it too. The evolved weapon keeps its slot and gets a new effect (see the table below)
 - Four enemy types: Crawler, Flyer, Brute and the **Spitter**, a ranged enemy that keeps its distance and spits acid shots you can dodge
 - Foes hit harder as the run goes on: up to twice as hard at 8:00, and two and a half times on Hard
-- Elites every 90 seconds (every 45 on Hard): an evolved form of each enemy with a drawing of its own, much tougher; they hit harder and drop a chest
+- Elites every 90 seconds (every 45 on Hard), and outside Hard an early crawler elite at 0:40: an evolved form of each enemy with a drawing of its own, much tougher; they hit harder and drop a chest
 - **Chests you cannot miss**: a gold beam and rays mark each one, and an arrow on the edge of the screen points to the ones out of view
 - Pickups: heal (+30 HP), magnet (pulls every XP crystal on the map), ichor (the shop's currency), chests (a free upgrade plus 25 ichor, announced with a toast) and, in Endless only, the bomb (clears the screen)
-- Special waves at 2:00, 4:00, 6:00 and 7:30: rings of crawlers, flyer swarms from one side, a brute pack, and a mixed final wave
+- Special waves at 2:00, 4:00, 6:00 and 7:30, each in small bursts a few seconds apart: rings of crawlers, flyer swarms from one side, brute pairs, and a mixed final wave
 - Weapon and passive icons on the level-up cards and in the HUD slots
 - Continuous spawner that ramps up over time, gently until the middle of the run
 - Contact damage and HP, with XP crystals that fly to you; old crystals merge into bigger ones to keep the map readable
@@ -203,17 +203,17 @@ Boss Rush has its own mode, which reports the fight length (from the Matriarch's
 node tools/simulate.mjs --bossrush --bot circle --seeds 1,2,3,4,5
 ```
 
-Add `--shop max` to any mode to play with every shop upgrade bought. With it, the mortal `dodger` bot reaches 8:00 on 4 of seeds 1 to 5; without it, it dies between 239 and 292 s on all five.
+Add `--shop max` to any mode to play with every shop upgrade bought. With it, the mortal `dodger` bot reaches 8:00 on 2 of seeds 1 to 5; without it, on 1 of them, and dies between 207 and 381 s on the others.
 
-The Matriarch has 3400 health, and up to 5100 as you buy shop upgrades. With the mortal `survivor` bot and the full shop, 12 normal runs gave fights of 30 to 97 seconds. In Boss Rush she always has 3060, and the invincible `circle` bot gives fights of 50 to 100 seconds, depending on the build:
+The Matriarch has 4080 health, and up to 6120 as you buy shop upgrades. With the mortal `survivor` bot and the full shop, 12 normal runs gave fights of 39 to 83 seconds. In Boss Rush she always has 3672, and the invincible `circle` bot gives fights of 52 to 117 seconds, depending on the build:
 
 | Seed | Build | Fight |
 | --- | --- | --- |
-| 1 | Vein Pools 4, Claw Swipe 4, Blood Nova 4 | 83.6 s |
-| 2 | Vein Pools 3, Bone Orbit 5, Gaze Beam 4 | 97.2 s |
-| 3 | Abyssal Maw, Claw Swipe 3, Tentacle Lash 3 | 62.2 s |
-| 4 | Ravenous Brood, Bone Orbit 3, Gaze Beam 3 | 53.1 s |
-| 5 | Vein Pools 4, Bone Harpoon 4, Gaze Beam 4 | 70.1 s |
+| 1 | Vein Pools 4, Claw Swipe 4, Blood Nova 4 | 78.0 s |
+| 2 | Vein Pools 3, Bone Orbit 5, Gaze Beam 4 | 108.4 s |
+| 3 | Abyssal Maw, Claw Swipe 3, Tentacle Lash 3 | 64.5 s |
+| 4 | Ravenous Brood, Bone Orbit 3, Gaze Beam 3 | 52.3 s |
+| 5 | Vein Pools 4, Bone Harpoon 4, Gaze Beam 4 | 80.6 s |
 
 ## Benchmark
 

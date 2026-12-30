@@ -91,3 +91,9 @@ test('Hard: the bigger horde does not drop more hearts than a normal one', () =>
   assert.equal(chances(true), ITEMS.heal.chance * HARD.heal);
   assert.ok(HARD.heal * HARD.spawn <= 1.25);
 });
+
+test('foes hit harder minute by minute, and the Matriarch takes some bringing down', () => {
+  assert.deepEqual([0, 2, 4, 6, 8].map((m) => hitScale(m)), [1, 1.5, 2.1, 2.5, 2.8]);
+  assert.deepEqual([0, 2, 4, 6, 8].map((m) => hitScale(m, true)), [1.2, 1.8, 2.5, 3, 3.4]);
+  assert.equal(BOSS.hp, 4080);
+});

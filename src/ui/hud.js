@@ -7,6 +7,24 @@ import { hudSlots, cardIconSrc, weaponName, weaponIconSrc } from './labels.js';
 
 const TOAST_MS = 2500;
 const AWAKEN_MS = 2500;
+export const WALKED = 40; // world units from the start: by then the move control is learnt
+
+const COACH_MOVE = {
+  keyboard: 'WASD / Arrows to move',
+  gamepad: 'Left stick to move',
+  touch: 'Drag to move',
+};
+const COACH_GEMS = 'Pick up crystals to level up';
+
+// The lines a player's first run shows over the game, in place of a How to play screen.
+export const createCoach = (world) => ({ x: world.player.x, y: world.player.y, walked: false });
+
+// The line to show now: the move control until the hero walks, then the crystals until the first one; else null.
+export function coachLine(world, device, coach) {
+  if (!coach || world.level > 1 || world.xp > 0) return null;
+  coach.walked ||= Math.hypot(world.player.x - coach.x, world.player.y - coach.y) >= WALKED;
+  return coach.walked ? COACH_GEMS : (COACH_MOVE[device] ?? COACH_MOVE.keyboard);
+}
 
 let els = null;
 let hudRoot = null;
@@ -69,11 +87,13 @@ export function mount(root, { onPause } = {}) {
     bossTrack,
     bossFill: bossFillEl,
     awaken: awakenEl,
+    coach: make('div', 'ag-coach'),
   };
+  els.coach.setAttribute('role', 'status');
   const hp = make('div', 'ag-hp');
   hp.append(els.hpText, hpTrack);
   // The boss bar sits before the toast so the .ag-boss.on ~ .ag-toast rule can move the toast down.
-  hud.append(xpTrack, els.lv, els.timer, els.kills, els.ichor, hp, els.slots, boss, els.toast, els.awaken);
+  hud.append(xpTrack, els.lv, els.timer, els.kills, els.ichor, hp, els.slots, boss, els.toast, els.awaken, els.coach);
   if (onPause) {
     pauseBtn = make('button', 'ag-pause-btn', 'II');
     pauseBtn.type = 'button';
@@ -130,6 +150,15 @@ export function toast(lines) {
   els.toast.classList.add('on');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => els.toast.classList.remove('on'), TOAST_MS);
+}
+
+// The first run's line (coachLine); null hides it.
+export function coach(line) {
+  if (!els) return;
+  set('coach', line ?? '', (text) => {
+    if (text) els.coach.textContent = text; // the old words stay while it fades out
+    els.coach.classList.toggle('on', text !== '');
+  });
 }
 
 // One slot: the item icon at 32 px with its level in the corner; an empty slot is a dim frame.

@@ -112,7 +112,7 @@ test('a new world never offers newWeapon for clawSwipe (already owned)', () => {
   }
 });
 
-test('weaponUp of clawSwipe from level 1 to 2 says "Damage 15 → 18"', () => {
+test('weaponUp of clawSwipe from level 1 to 2 says "Range 70 → 85"', () => {
   let found = 0;
   for (let seed = 1; seed <= 200; seed++) {
     for (const c of rollCards(createWorld({ seed }))) {
@@ -120,9 +120,29 @@ test('weaponUp of clawSwipe from level 1 to 2 says "Damage 15 → 18"', () => {
         found++;
         assert.equal(c.from, 1);
         assert.equal(c.to, 2);
-        assert.ok(c.text.includes('Damage 15 → 18'), c.text);
+        assert.equal(c.text, 'Range 70 → 85');
       }
     }
   }
   assert.ok(found > 0, 'no clawSwipe weaponUp card seen in 200 seeds');
+});
+
+test('weaponDiff clawSwipe 2 to 3 says "Damage 15 → 18"', () => {
+  const lv = WEAPONS.clawSwipe.levels;
+  assert.ok(weaponDiff(lv[1], lv[2]).includes('Damage 15 → 18'), weaponDiff(lv[1], lv[2]));
+});
+
+test('Sharp Bone and Weak Spots are not offered before 1:30, and are from then on', () => {
+  const offered = (time) => {
+    const seen = new Set();
+    for (let seed = 1; seed <= 200; seed++) {
+      const world = createWorld({ seed });
+      world.time = time;
+      for (const c of rollCards(world)) seen.add(c.id);
+    }
+    return ['sharpBone', 'weakSpots'].filter((id) => seen.has(id));
+  };
+  assert.deepEqual(offered(0), []);
+  assert.deepEqual(offered(89.9), []);
+  assert.deepEqual(offered(90), ['sharpBone', 'weakSpots']);
 });

@@ -19,8 +19,8 @@ export const hpScale = (minute, hard = false) => (hard || minute >= 8 ? fullScal
 
 // Damage multiplier of a foe by the minute it is born in: the hero's health, armor and healing grow, so the same hit
 // weighs less and less. It stops at 8:00; Endless goes on from there with its own rate (BOSS.endless.horde).
-const HIT_SCALE = [[0, 1], [2, 1.1], [4, 1.4], [6, 1.7], [8, 2]];
-const HARD_HIT_SCALE = [[0, 1.2], [2, 1.4], [4, 1.8], [6, 2.2], [8, 2.5]];
+const HIT_SCALE = [[0, 1], [2, 1.5], [4, 2.1], [6, 2.5], [8, 2.8]];
+const HARD_HIT_SCALE = [[0, 1.2], [2, 1.8], [4, 2.5], [6, 3], [8, 3.4]];
 export const hitScale = (minute, hard = false) => along(hard ? HARD_HIT_SCALE : HIT_SCALE, Math.min(minute, 8));
 
 // Elites appear every `every` seconds: bigger, tougher, hit harder, drop more XP and a chest.

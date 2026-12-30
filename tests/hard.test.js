@@ -49,10 +49,10 @@ test('hard spawns about 2.2x as many enemies as normal over the same time', () =
   assert.ok(Math.abs(hard / normal - 2.2) < 0.02, `hard ${hard} vs normal ${normal}`);
 });
 
-test('hard: the first elite is at 45 s and the next at 90 s; normal keeps 90 s', () => {
+test('hard: the first elite is at 45 s and the next at 90 s; normal has its early one at 40 s, then every 90 s', () => {
   const hard = eliteTimes(true, 100);
   assert.deepEqual(hard.slice(0, 2), [45, 90]);
-  assert.equal(eliteTimes(false, 100)[0], 90);
+  assert.deepEqual(eliteTimes(false, 100).map(Math.round), [40, 90]);
 });
 
 test('hard: each crystal is worth less XP, normal keeps its full value', () => {

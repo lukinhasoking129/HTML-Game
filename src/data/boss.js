@@ -4,7 +4,7 @@
 // An aimed warning goes after the hero for `follow` seconds, then stays put for `lock` seconds, and the blow lands. It
 // follows slower than he runs at base speed (150), so one who keeps running always gets out: tests/bossaim.test.js.
 export const BOSS = {
-  at: 480, hp: 3400,
+  at: 480, hp: 4080,
   shopHp: 0.5, // this much more with the full shop, in step with the levels bought: a hero with every upgrade felled her in 10 seconds
   rushHp: 0.9, // Boss Rush gives a weaker ready-made build, and the shop adds nothing there, so the best times stay fair
   speed: 90, damage: 30, radius: 88, height: 302, victoryDelay: 1.5,

@@ -492,6 +492,26 @@ body {
   font-size: 18px;
 }
 
+/* The first run's line, under the hero. */
+.ag-coach {
+  position: absolute;
+  top: calc(50% + 72px);
+  left: 16px;
+  right: 16px;
+  text-align: center;
+  font-family: var(--ag-title);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-shadow: 2px 2px 0 var(--ag-ink);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.ag-coach.on {
+  opacity: 1;
+}
+
 .ag-toast-line + .ag-toast-line {
   font-size: 15px;
   color: var(--ag-glow);

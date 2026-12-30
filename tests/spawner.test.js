@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { spawnRate, xpWorth, pickEnemyType, MAX_ALIVE, SPAWN_MARGIN } from '../src/data/waves.js';
+import { spawnRate, xpWorth, pickEnemyType, MAX_ALIVE, SPAWN_MARGIN, RUSH } from '../src/data/waves.js';
 import { xpToNext } from '../src/data/balance.js';
 import { spawnPoint, updateSpawner } from '../src/game/spawner.js';
 
@@ -113,4 +113,15 @@ test('updateSpawner: 60 s at minute 2.5 spawns spitters too', () => {
   }
   assert.ok(types.length > 100, `spawned ${types.length}`);
   assert.equal(types.includes('spitter'), true);
+});
+
+test('updateSpawner: Boss Rush brings only its share of the usual horde', () => {
+  const count = (mode) => {
+    const world = makeWorld({ time: 450, mode, nextBossAt: 480 });
+    let n = 0;
+    for (let i = 0; i < 1200; i++) updateSpawner(world, 1 / 60, () => (n++, {}));
+    return n;
+  };
+  assert.ok(RUSH.spawn > 0 && RUSH.spawn < 1);
+  assert.ok(Math.abs(count('bossrush') - count('normal') * RUSH.spawn) <= 1, `${count('bossrush')} of ${count('normal')}`);
 });

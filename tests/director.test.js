@@ -7,7 +7,7 @@ import { updateDirector } from '../src/game/spawner.js';
 import { splitXp } from '../src/game/pickups.js';
 import { visibleRect } from '../src/core/camera.js';
 import { ENEMIES, ELITE, hpScale } from '../src/data/enemies.js';
-import { MAX_ALIVE } from '../src/data/waves.js';
+import { MAX_ALIVE, SPECIAL_WAVES } from '../src/data/waves.js';
 
 const DT = 1 / 60;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -28,6 +28,7 @@ const chests = (world) => world.items.items.filter((i) => i.kind === 'chest').le
 test('at 90 s one elite is born, with stats scaled from its type', () => {
   const world = createWorld({ seed: 3 });
   const { made, spawn } = makeSpawn(world);
+  world.waveIndex = 1; // the 0:40 burst has already left
   world.time = 90;
   updateDirector(world, spawn);
   const elites = made.filter((e) => e.elite);
@@ -82,50 +83,80 @@ test('an elite killed twice in one step gives one chest, one XP drop and one kil
 test('jumping from 0 to 200 s in one step gives one elite and the next one at 270 s', () => {
   const world = createWorld({ seed: 2 });
   const { made, spawn } = makeSpawn(world);
+  world.waveIndex = SPECIAL_WAVES.length; // only the timed elites here
   world.time = 200;
   updateDirector(world, spawn);
   assert.equal(made.filter((e) => e.elite).length, 1);
   assert.equal(world.nextEliteAt, 270);
 });
 
-test('at 120 s 18 crawlers ring the hero: all outside the view, equally far', () => {
+// Runs the director alone up to `until` seconds and lists what each scripted burst made, without the timed elites.
+function waveLog(hard, until = 480) {
+  const world = createWorld({ seed: 5, hard });
+  world.nextEliteAt = Infinity;
+  const log = [];
+  for (let s = 0; s <= until; s++) {
+    const { made, spawn } = makeSpawn(world);
+    world.time = s;
+    updateDirector(world, spawn);
+    for (const e of made) {
+      const last = log[log.length - 1];
+      if (last && last[0] === s && last[1] === e.type && last[3] === Boolean(e.elite)) last[2]++;
+      else log.push([s, e.type, 1, Boolean(e.elite)]);
+    }
+  }
+  return { world, log };
+}
+
+test('the scripted waves come in small bursts: the same totals, spread out, plus one elite at 0:40', () => {
+  const { world, log } = waveLog(false);
+  assert.deepEqual(log, [
+    [40, 'crawler', 1, true],
+    [120, 'crawler', 6, false], [125, 'crawler', 6, false], [130, 'crawler', 6, false],
+    [240, 'flyer', 6, false], [244, 'flyer', 6, false], [248, 'flyer', 6, false], [252, 'flyer', 6, false],
+    [360, 'brute', 2, false], [366, 'brute', 2, false], [372, 'brute', 2, false],
+    [450, 'crawler', 5, false], [454, 'crawler', 5, false], [458, 'flyer', 7, false], [462, 'crawler', 5, false],
+    [465, 'flyer', 7, false], [468, 'brute', 3, false], [472, 'flyer', 6, false],
+  ]);
+  assert.equal(world.waveIndex, SPECIAL_WAVES.length);
+});
+
+test('Hard keeps its own totals, also in bursts, and has no elite at 0:40', () => {
+  const { log } = waveLog(true);
+  assert.equal(log.some(([, , , elite]) => elite), false);
+  const at = (from, to) => log.filter(([s]) => s >= from && s < to).map(([s, , n]) => [s, n]);
+  assert.deepEqual(at(120, 240), [[120, 10], [125, 10], [130, 10]]);
+  assert.deepEqual(at(240, 360), [[240, 10], [244, 10], [248, 10], [252, 10]]);
+  assert.equal(log.reduce((sum, [, , n]) => sum + n, 0), 30 + 40 + 6 + 38);
+});
+
+test('a ring burst is all outside the view and equally far from the hero', () => {
   const world = createWorld({ seed: 4 });
   world.player.x = 300;
   world.player.y = -200;
+  world.nextEliteAt = Infinity;
   const p = world.player;
+  world.waveIndex = SPECIAL_WAVES.findIndex((w) => w.at === 120);
   const { made, spawn } = makeSpawn(world);
   world.time = 120;
   updateDirector(world, spawn);
-  const ring = made.filter((e) => !e.elite);
-  assert.equal(ring.length, 18);
+  assert.equal(made.length, 6);
   const rect = visibleRect({ x: p.x, y: p.y }, world.view.w, world.view.h, world.view.zoom);
-  const d0 = Math.hypot(ring[0].x - p.x, ring[0].y - p.y);
-  for (const e of ring) {
+  const d0 = Math.hypot(made[0].x - p.x, made[0].y - p.y);
+  for (const e of made) {
     const inside = e.x >= rect.x0 && e.x <= rect.x1 && e.y >= rect.y0 && e.y <= rect.y1;
     assert.equal(inside, false, `(${e.x}, ${e.y}) is inside the view`);
     assert.ok(Math.abs(Math.hypot(e.x - p.x, e.y - p.y) - d0) < 1e-6);
   }
 });
 
-test('running the director from 0 to 480 s: each wave leaves once, 86 non-elite enemies, and 114 on Hard', () => {
-  for (const [hard, count] of [[false, 18 + 24 + 6 + 38], [true, 30 + 40 + 6 + 38]]) {
-    const world = createWorld({ seed: 5, hard });
-    const { made, spawn } = makeSpawn(world);
-    for (let i = 0; i <= 480 * 60; i++) {
-      world.time = i / 60;
-      updateDirector(world, spawn);
-    }
-    assert.equal(world.waveIndex, 4);
-    assert.equal(made.filter((e) => !e.elite).length, count);
-  }
-});
-
-test('with 440 alive, the 2:00 wave makes only 10 and nothing breaks', () => {
+test('with 440 alive, the 2:00 bursts stop at the limit and nothing breaks', () => {
   const world = createWorld({ seed: 6 });
   for (let i = 0; i < 440; i++) spawnEnemy(world, 'crawler', 0, 0);
   world.nextEliteAt = Infinity; // keeps the elite out of this count
+  world.waveIndex = SPECIAL_WAVES.findIndex((w) => w.at === 120);
   const { made, spawn } = makeSpawn(world);
-  world.time = 120;
+  world.time = 130;
   assert.doesNotThrow(() => updateDirector(world, spawn));
   assert.equal(made.length, 10);
   assert.equal(world.enemies.count, 450);
@@ -135,6 +166,7 @@ test('a full enemy pool keeps nextEliteAt until a slot frees, then the elite is 
   const world = createWorld({ seed: 8 });
   for (let i = 0; i < MAX_ALIVE; i++) spawnEnemy(world, 'crawler', 0, 0);
   const { made, spawn } = makeSpawn(world);
+  world.waveIndex = 1; // the 0:40 burst has already left
   world.time = 90;
   updateDirector(world, spawn);
   assert.equal(made.length, 0);

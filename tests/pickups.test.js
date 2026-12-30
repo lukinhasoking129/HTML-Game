@@ -1,4 +1,4 @@
-import { HARD, xpWorth } from '../src/data/waves.js';
+import { HARD, RUSH, xpWorth } from '../src/data/waves.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/game/world.js';
@@ -100,4 +100,18 @@ test('above 300 gems the oldest calm ones merge into one, down to 250; flying ge
     assert.equal(g.x, x);
     assert.equal(g.y, y);
   }
+});
+
+test('in Boss Rush a crystal makes up for the foes that do not come', () => {
+  const xpFrom = (mode) => {
+    const world = createWorld({ seed: 1 });
+    world.mode = mode;
+    world.time = 450;
+    world.level = 20;
+    addGem(world, 5, 0, 5);
+    updateGems(world, DT);
+    return world.xp;
+  };
+  const usual = xpFrom('normal');
+  assert.ok(Math.abs(xpFrom('bossrush') - usual / RUSH.spawn) < 1e-9, `${xpFrom('bossrush')} against ${usual}`);
 });

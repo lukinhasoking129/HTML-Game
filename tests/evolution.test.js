@@ -179,8 +179,14 @@ test('a weapon card says which passive it evolves with', () => {
   assert.ok(found > 0, 'weapon cards were drawn');
 });
 
+// Sharp Bone is only offered once the run is far enough along.
+const late = (weapons) => (world) => {
+  setInventory(weapons, {})(world);
+  world.time = PASSIVES.sharpBone.from;
+};
+
 test('a passive card says which weapon it evolves, only when that weapon is owned', () => {
-  const owned = handsFor(setInventory({ clawSwipe: 2 }, {}));
+  const owned = handsFor(late({ clawSwipe: 2 }));
   let withHint = 0;
   for (const hand of owned) {
     for (const c of hand) {
@@ -191,7 +197,7 @@ test('a passive card says which weapon it evolves, only when that weapon is owne
   }
   assert.ok(withHint > 0, 'sharpBone was drawn with Claw Swipe owned');
 
-  const notOwned = handsFor(setInventory({ gazeBeam: 2 }, {}));
+  const notOwned = handsFor(late({ gazeBeam: 2 }));
   let withoutHint = 0;
   for (const hand of notOwned) {
     for (const c of hand) {

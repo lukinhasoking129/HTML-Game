@@ -478,6 +478,7 @@ function wearSaved() {
 // Screens: start -> cutscene -> title -> run <-> paused / levelup -> cutscene (normal and Boss Rush wins; Boss Rush starts with one) -> gameover; a death goes run -> death -> gameover (with ads, run -> revive -> run or death), and the other modes start with rise -> run. The HUD is up in every mode except start, title and gameover.
 // Settings comes from the title or the pause; the HUD shows over it only when it comes from the pause.
 let hudOn = false;
+let coach = null; // the lines of a player's first run (hud.coachLine); null in every other
 const HUD_MODES = new Set(['run', 'paused', 'levelup', 'revive', 'death', 'rise']); // hidden while the hero dies or comes in (CSS)
 
 // runAs is only read by the How to play screen; focusId and notice only by the Upgrades screen.
@@ -526,7 +527,7 @@ function show(next, { focusId = null, runAs = 'normal', notice = null, hand = nu
     const normal = save.records.normal;
     const endless = save.records.endless;
     title.mount(ui, {
-      onPlay: () => show('starter'), // the starting weapon first; Retry keeps the last one
+      onPlay: playNormal,
       onBossRush: () => beginRun({ mode: 'bossrush' }),
       onEndless: () => show('starter', { runAs: 'endless' }),
       onUpgrades: () => show('upgrades'),
@@ -777,7 +778,7 @@ function stress(w) {
 
 // 'bossrush' starts the run at 7:30 with the seeded level-20 build (see src/game/bossrush.js); 'endless' repeats the Matriarch.
 // retry skips the Boss Rush opening scene, already seen this session, and shortens the start of the other modes.
-function startRun({ mode = 'normal', retry = false } = {}) {
+function startRun({ mode = 'normal', retry = false, teach = false } = {}) {
   runMode = mode;
   const save = readSave();
   world = createWorld({
@@ -789,6 +790,7 @@ function startRun({ mode = 'normal', retry = false } = {}) {
   });
   if (mode === 'bossrush') setupBossRush(world);
   if (mode === 'endless') setupEndless(world);
+  coach = teach ? hud.createCoach(world) : null;
   pendingChestToast = null;
   tf = createTimeFx();
   fx = createFx();
@@ -898,7 +900,20 @@ function stepRaster() {
   }
 }
 
-// The first run of a player goes through How to play; later runs start at once.
+// A player's first Play goes straight into a run with the claw, taught by lines over the game. Later ones pick the
+// starting weapon first; Retry keeps the last one.
+function playNormal() {
+  const save = readSave();
+  if (save.seenHowTo) {
+    show('starter');
+    return;
+  }
+  save.seenHowTo = true;
+  persist(save);
+  startRun({ teach: true });
+}
+
+// Boss Rush and Endless as a first run go through How to play; later runs start at once.
 function beginRun({ mode = 'normal' } = {}) {
   if (readSave().seenHowTo) startRun({ mode });
   else show('howto', { runAs: mode });
@@ -1240,7 +1255,10 @@ startLoop({
       hud.toast(pendingChestToast);
       pendingChestToast = null;
     }
-    if (hudOn) hud.update(world);
+    if (hudOn) {
+      hud.update(world);
+      hud.coach(hud.coachLine(world, lastDevice, coach));
+    }
     perf.drawWork += performance.now() - t0;
     perf.frames++;
 

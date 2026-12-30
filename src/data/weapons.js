@@ -11,9 +11,9 @@ export const WEAPONS = {
     blurb: 'Slashes in an arc where you face.',
     levels: [
       { cooldown: 1.0, damage: 15, range: 70, arcDeg: 120, knockback: 160, backSwing: false },
-      { cooldown: 1.0, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: false },
-      { cooldown: 1.0, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: true },
-      { cooldown: 0.85, damage: 18, range: 70, arcDeg: 120, knockback: 160, backSwing: true },
+      { cooldown: 1.0, damage: 15, range: 85, arcDeg: 120, knockback: 160, backSwing: false },
+      { cooldown: 1.0, damage: 18, range: 85, arcDeg: 120, knockback: 160, backSwing: true },
+      { cooldown: 0.85, damage: 18, range: 85, arcDeg: 120, knockback: 160, backSwing: true },
       { cooldown: 0.85, damage: 22, range: 91, arcDeg: 120, knockback: 160, backSwing: true },
       { cooldown: 0.75, damage: 30, range: 100, arcDeg: 360, knockback: 160, backSwing: false },
     ],

@@ -22,7 +22,7 @@ async function setup(ticks, zoom) {
   window.__ui.setMode('title');
   await wait(300);
   document.querySelector('.ag-mode--play .ag-strip').click();
-  document.querySelector('button.ag-starter').click(); // the claw
+  document.querySelector('button.ag-starter')?.click(); // the claw; a first run starts with it at once
   if (window.__ui.mode === 'howto') [...document.querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)).click();
   window.__ui.setMode('run'); // past the scene that starts a run
   window.requestAnimationFrame = () => 0; // freeze the game's own loop
@@ -84,6 +84,7 @@ async function setup(ticks, zoom) {
   const draw = () => {
     Object.assign(g.view, { zoom, dpr: 1 });
     drawFrame(ctx, g, cam, g.view, cache, g.player.animT, fx, { shake: false, numbers: true, atmosphere: true, puppets });
+    hud.coach(null); // a first run's line has no place in the picture
     hud.update(g);
   };
 

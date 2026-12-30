@@ -130,7 +130,7 @@ function candidates(world) {
   if (ownedPassives < HERO.passiveSlots) {
     for (const id of Object.keys(PASSIVES)) {
       const p = PASSIVES[id];
-      if ((inv.passives[id] ?? 0) === 0) {
+      if ((inv.passives[id] ?? 0) === 0 && world.time >= (p.from ?? 0)) {
         cands.push([
           { kind: 'newPassive', id, from: 0, to: 1, name: p.name, text: p.blurb, hint: synergyHint(inv, 'newPassive', id) },
           1,

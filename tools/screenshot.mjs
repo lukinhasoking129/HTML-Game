@@ -23,7 +23,7 @@ async function playGame(dpr) {
     await new Promise((resolve) => setTimeout(resolve, 100)); // title screen still mounting
   }
   document.querySelector('.ag-mode--play .ag-strip').click();
-  document.querySelector('button.ag-starter').click(); // the claw
+  document.querySelector('button.ag-starter')?.click(); // the claw; a first run starts with it at once
   if (window.__ui.mode === 'howto') {
     // A first run shows How to play (a fresh profile every time): press its button, as a player would, so the run starts.
     [...document.querySelectorAll('button')].find((b) => /got it/i.test(b.textContent)).click();
@@ -95,6 +95,7 @@ async function playGame(dpr) {
     reducedMotion: true,
     puppets,
   });
+  hud.coach(null); // a first run's line has no place in the picture
   hud.update(g);
   await Promise.all([...document.images].map((img) => img.decode().catch(() => {}))); // HUD icons
   const types = {};

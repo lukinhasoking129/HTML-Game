@@ -3,15 +3,16 @@ import { SHOP, SHOP_ORDER } from './shop.js';
 
 // per[stat] is added for each passive level. speed and pickupRadius are fractions of
 // the base value; damageMul, areaMul and haste are added to 1; armor, regen and critChance are flat.
+// from: seconds into the run before which it is not offered, as it would change nothing about the first foes.
 export const PASSIVES = {
   thickHide: { id: 'thickHide', name: 'Thick Hide', blurb: 'Take 1 less damage per hit.', maxLevel: 5, per: { armor: 1 } },
   quickTendrils: { id: 'quickTendrils', name: 'Quick Tendrils', blurb: 'Move 8% faster.', maxLevel: 5, per: { speed: 0.08 } },
   abyssalPull: { id: 'abyssalPull', name: 'Abyssal Pull', blurb: 'Pull XP from farther away.', maxLevel: 5, per: { pickupRadius: 0.25 } },
-  sharpBone: { id: 'sharpBone', name: 'Sharp Bone', blurb: 'Deal 10% more damage.', maxLevel: 5, per: { damageMul: 0.1 } },
+  sharpBone: { id: 'sharpBone', name: 'Sharp Bone', blurb: 'Deal 10% more damage.', maxLevel: 5, per: { damageMul: 0.1 }, from: 90 },
   manyEyes: { id: 'manyEyes', name: 'Many Eyes', blurb: 'Weapons hit 10% wider.', maxLevel: 5, per: { areaMul: 0.1 } },
   hunger: { id: 'hunger', name: 'Hunger', blurb: 'Regenerate 0.3 HP per second.', maxLevel: 5, per: { regen: 0.3 } },
   racingPulse: { id: 'racingPulse', name: 'Racing Pulse', blurb: 'Weapons strike 6% faster.', maxLevel: 5, per: { haste: 0.06 } },
-  weakSpots: { id: 'weakSpots', name: 'Weak Spots', blurb: '6% chance to deal double damage.', maxLevel: 5, per: { critChance: 0.06 } },
+  weakSpots: { id: 'weakSpots', name: 'Weak Spots', blurb: '6% chance to deal double damage.', maxLevel: 5, per: { critChance: 0.06 }, from: 90 },
 };
 
 // Endless rewards: they stack without limit. big ones come from the Matriarch's chest, small ones from level-ups.

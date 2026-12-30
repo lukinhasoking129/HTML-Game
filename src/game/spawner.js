@@ -1,6 +1,6 @@
 import { visibleRect } from '../core/camera.js';
 import { ELITE } from '../data/enemies.js';
-import { MAX_ALIVE, SPAWN_MARGIN, SPAWNABLE, SPECIAL_WAVES, HARD, spawnRate, pickEnemyType } from '../data/waves.js';
+import { MAX_ALIVE, SPAWN_MARGIN, SPAWNABLE, SPECIAL_WAVES, HARD, RUSH, spawnRate, pickEnemyType } from '../data/waves.js';
 
 const RING_PAD = 16; // ring enemies sit this far beyond the view's half-diagonal
 const SIDE_JITTER = 8; // side enemies are scattered this far along their edge
@@ -27,7 +27,8 @@ export function spawnPoint(rect, rng, margin = SPAWN_MARGIN) {
 // Accumulates spawn credit and spawns one enemy per whole unit. `spawn` is injected by stepWorld.
 export function updateSpawner(world, dt, spawn) {
   if (world.enemies.count >= MAX_ALIVE || world.time >= world.nextBossAt) return; // the Matriarch takes over when she is due
-  world.spawnAcc += spawnRate(world.time / 60) * dt * (world.hard ? HARD.spawn : 1);
+  const share = world.hard ? HARD.spawn : world.mode === 'bossrush' ? RUSH.spawn : 1;
+  world.spawnAcc += spawnRate(world.time / 60) * dt * share;
   const rect = visibleRect({ x: world.player.x, y: world.player.y }, world.view.w, world.view.h, world.view.zoom);
   while (world.spawnAcc >= 1) {
     world.spawnAcc -= 1;
@@ -57,14 +58,15 @@ export function updateDirector(world, spawn) {
 // 'ring': evenly around the hero, outside the view. 'side': along one random edge of the view grown by SPAWN_MARGIN.
 function spawnGroup(world, group, spawn) {
   const { player: p, view } = world;
-  const count = (world.hard && group.hard) || group.count;
+  const count = world.hard ? (group.hard ?? group.count) : group.count;
+  const opts = group.elite ? { elite: true } : undefined;
   const rect = visibleRect({ x: p.x, y: p.y }, view.w, view.h, view.zoom);
   if (group.shape === 'ring') {
     const r = Math.hypot(rect.x1 - rect.x0, rect.y1 - rect.y0) / 2 + RING_PAD;
     const start = world.rng.range(0, 2 * Math.PI);
     for (let i = 0; i < count; i++) {
       const a = start + (2 * Math.PI * i) / count;
-      spawn(group.type, p.x + r * Math.cos(a), p.y + r * Math.sin(a));
+      spawn(group.type, p.x + r * Math.cos(a), p.y + r * Math.sin(a), opts);
     }
     return;
   }
@@ -77,9 +79,9 @@ function spawnGroup(world, group, spawn) {
     const t = (i + 0.5) / count;
     const jitter = world.rng.range(-SIDE_JITTER, SIDE_JITTER);
     if (side === 'top' || side === 'bottom') {
-      spawn(group.type, x0 + (x1 - x0) * t + jitter, side === 'top' ? y0 : y1);
+      spawn(group.type, x0 + (x1 - x0) * t + jitter, side === 'top' ? y0 : y1, opts);
     } else {
-      spawn(group.type, side === 'left' ? x0 : x1, y0 + (y1 - y0) * t + jitter);
+      spawn(group.type, side === 'left' ? x0 : x1, y0 + (y1 - y0) * t + jitter, opts);
     }
   }
 }
